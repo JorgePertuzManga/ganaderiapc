@@ -110,7 +110,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!profile) return null;
 
-  const isGlobalAdmin = profile.role === 'admin';
+  // Normalizamos el rol para el chequeo de administrador
+  const userRole = profile.role?.toLowerCase() || "";
+  const isGlobalAdmin = userRole === 'admin' || userRole === 'administrator';
 
   const menuItems = [
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
@@ -119,23 +121,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { title: "Reproducción", icon: Heart, href: "/dashboard/breeding" },
   ];
 
+  const adminItems = isGlobalAdmin ? [
+    { title: "Empresas", icon: Building2, href: "/dashboard/admin/empresas" },
+    { title: "Gestión Global", icon: ShieldAlert, href: "/dashboard/admin/global" },
+  ] : [];
+
   const manageItems = [
     { title: "Eventos", icon: CalendarDays, href: "/dashboard/events" },
     { title: "Pesajes", icon: Scale, href: "/dashboard/weights" },
     { title: "Reportes", icon: FileBarChart, href: "/dashboard/reports" },
   ];
 
-  const adminItems = isGlobalAdmin ? [
-    { title: "Empresas", icon: Building2, href: "/dashboard/admin/empresas" },
-    { title: "Gestión Global", icon: ShieldAlert, href: "/dashboard/admin/global" },
-  ] : [];
-
-  const roleLabel = {
+  const roleLabels: Record<string, string> = {
     admin: "Administrador Global",
+    administrator: "Administrador Global",
     manager: "Gerente de Empresa",
     rancher: "Ganadero",
     employee: "Empleado"
-  }[profile.role as keyof typeof roleLabel] || profile.role;
+  };
+  
+  const currentRoleLabel = roleLabels[userRole] || profile.role || "Usuario";
 
   return (
     <SidebarProvider defaultOpen={true}>
@@ -151,6 +156,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </SidebarHeader>
           <SidebarContent className="py-4">
             <SidebarGroup>
+              <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">Principal</SidebarGroupLabel>
               <SidebarMenu>
                 {menuItems.map((item) => (
                   <SidebarMenuItem key={item.title}>
@@ -167,7 +173,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
             {isGlobalAdmin && (
               <SidebarGroup>
-                <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">Administración</SidebarGroupLabel>
+                <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-widest text-accent mb-2">Administración Global</SidebarGroupLabel>
                 <SidebarMenu>
                   {adminItems.map((item) => (
                     <SidebarMenuItem key={item.title}>
@@ -232,7 +238,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     </Avatar>
                     <div className="hidden sm:block text-left">
                       <p className="text-xs font-bold text-primary leading-tight">{profile.displayName}</p>
-                      <p className="text-[10px] text-muted-foreground leading-tight uppercase font-bold tracking-tighter">{roleLabel}</p>
+                      <p className="text-[10px] text-muted-foreground leading-tight uppercase font-bold tracking-tighter">{currentRoleLabel}</p>
                     </div>
                     <ChevronDown className="w-4 h-4 text-muted-foreground" />
                   </button>
