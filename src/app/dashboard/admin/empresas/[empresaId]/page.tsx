@@ -18,7 +18,6 @@ import {
 } from "@/components/ui/table";
 import { 
   Loader2, 
-  Building2, 
   Map, 
   Users2, 
   Shield, 
@@ -27,12 +26,9 @@ import {
   Phone, 
   MapPin, 
   Plus, 
-  ExternalLink,
   Edit,
-  Trash2,
   Settings,
-  CheckCircle2,
-  XCircle
+  CheckCircle2
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -49,7 +45,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, updateDoc, doc, serverTimestamp, Timestamp, setDoc } from "firebase/firestore";
+import { collection, addDoc, doc, Timestamp, setDoc } from "firebase/firestore";
 
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
@@ -64,6 +60,11 @@ export default function EmpresaDetailPage() {
   const [isFincaOpen, setIsFincaOpen] = useState(false);
   const [isTerceroOpen, setIsTerceroOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Calcular el siguiente código disponible
+  const nextCodigo = fincas && fincas.length > 0 
+    ? Math.max(...fincas.map(f => (f as any).codigo || 0)) + 1 
+    : 1;
 
   if (loadingEmpresa) {
     return (
@@ -85,7 +86,7 @@ export default function EmpresaDetailPage() {
     
     try {
       const fincaData = {
-        codigo: Number(formData.get("codigo")),
+        codigo: nextCodigo, // Código autogenerado
         nombre: formData.get("nombre"),
         propietario: formData.get("propietario"),
         direccion: formData.get("direccion"),
@@ -118,7 +119,7 @@ export default function EmpresaDetailPage() {
         divisorIndiceVaca: 0
       });
 
-      toast({ title: "Finca Registrada", description: "Se ha creado la finca y su configuración base." });
+      toast({ title: "Finca Registrada", description: `Se ha creado la finca con código #${nextCodigo}.` });
       setIsFincaOpen(false);
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: "No se pudo crear la finca." });
@@ -248,8 +249,8 @@ export default function EmpresaDetailPage() {
                       </DialogHeader>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
                         <div className="space-y-2">
-                          <Label>Código Hacienda</Label>
-                          <Input name="codigo" type="number" required placeholder="Ej: 1" />
+                          <Label>Código Hacienda (Automático)</Label>
+                          <Input disabled value={nextCodigo} className="bg-muted font-bold text-primary" />
                         </div>
                         <div className="space-y-2">
                           <Label>Nombre Hacienda</Label>
