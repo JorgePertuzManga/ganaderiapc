@@ -33,12 +33,14 @@ export default function LoginPage() {
       router.push("/dashboard");
     } catch (err: any) {
       console.error("Error en login:", err);
-      let friendlyMessage = "Credenciales inválidas. Por favor intente de nuevo.";
+      let friendlyMessage = "Error al intentar iniciar sesión.";
       
       if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
-        friendlyMessage = "Correo o contraseña incorrectos.";
-      } else if (err.message?.includes('API key not valid')) {
-        friendlyMessage = "Error de configuración: La API Key de Firebase no es válida.";
+        friendlyMessage = "Correo o contraseña incorrectos. Verifica tus credenciales.";
+      } else if (err.code === 'auth/invalid-email') {
+        friendlyMessage = "El formato del correo electrónico no es válido.";
+      } else if (err.code === 'auth/too-many-requests') {
+        friendlyMessage = "Demasiados intentos fallidos. Tu cuenta ha sido temporalmente bloqueada.";
       }
       
       setError(friendlyMessage);

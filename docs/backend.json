@@ -26,7 +26,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "Perfiles de usuario. Reglas: Permitir a cualquier usuario autenticado CREAR su propio documento si el ID coincide con su auth.uid. Permitir LEER y ACTUALIZAR si request.auth.uid == userId."
+      "description": "REGLAS CRÍTICAS: 1. Permitir CREAR (create) si request.auth.uid == userId. 2. Permitir LEER (get) y ACTUALIZAR (update) si request.auth.uid == userId. Esta colección es vital para el funcionamiento del Dashboard."
     }
   }
 }

@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser, useFirestore, useDoc } from "@/firebase";
 import { SidebarProvider, Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
@@ -22,12 +22,13 @@ import {
   UserCheck,
   Loader2,
   AlertCircle
-} from "lucide-react";
+} from "lucide-center";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
 import { useAuth } from "@/firebase";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { LucideIcon } from "lucide-react";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useUser();
@@ -35,13 +36,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const db = useFirestore();
   const router = useRouter();
   
+  // Obtenemos el perfil. Si el perfil no existe después de que la carga terminó, 
+  // daremos un margen de tiempo para la sincronización inicial.
   const { data: profile, loading: profileLoading } = useDoc(user ? `users/${user.uid}` : null);
+  const [showError, setShowError] = useState(false);
 
   useEffect(() => {
     if (!authLoading && !user) {
       router.push("/login");
     }
   }, [user, authLoading, router]);
+
+  useEffect(() => {
+    let timer: NodeJS.Timeout;
+    if (!profileLoading && user && !profile) {
+      // Damos 3 segundos de margen antes de mostrar el error de perfil
+      // por si es un registro nuevo sincronizándose.
+      timer = setTimeout(() => {
+        setShowError(true);
+      }, 3000);
+    } else {
+      setShowError(false);
+    }
+    return () => clearTimeout(timer);
+  }, [profile, profileLoading, user]);
 
   const handleLogout = async () => {
     if (auth) {
@@ -50,7 +68,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     }
   };
 
-  if (authLoading || profileLoading) {
+  if (authLoading || (profileLoading && !profile)) {
     return (
       <div className="h-screen w-screen flex flex-col items-center justify-center bg-background gap-4">
         <Loader2 className="w-12 h-12 text-primary animate-spin" />
@@ -61,26 +79,36 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!user) return null;
 
-  if (!profile) {
+  if (showError && !profile) {
     return (
       <div className="h-screen w-screen flex items-center justify-center p-4 bg-background">
-        <Card className="max-w-md w-full">
+        <Card className="max-w-md w-full shadow-lg border-destructive/20">
           <CardHeader>
             <CardTitle className="text-destructive flex items-center gap-2">
               <AlertCircle className="w-6 h-6" /> Error de Perfil
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="text-muted-foreground">
-              Tu cuenta de acceso fue creada, pero no pudimos encontrar o crear tu perfil de datos en la base de datos. 
-              Esto puede deberse a un problema temporal de permisos.
+            <p className="text-muted-foreground text-sm">
+              Tu cuenta de acceso fue creada, pero no pudimos encontrar tu perfil de datos en la base de datos. 
+              Esto puede deberse a un problema temporal de sincronización o permisos de Firestore.
             </p>
-            <div className="flex flex-col gap-2">
-              <Button onClick={() => window.location.reload()} className="w-full">Reintentar</Button>
+            <div className="flex flex-col gap-2 pt-2">
+              <Button onClick={() => window.location.reload()} className="w-full bg-primary">Reintentar</Button>
               <Button variant="outline" onClick={handleLogout} className="w-full">Cerrar Sesión</Button>
             </div>
           </CardContent>
         </Card>
+      </div>
+    );
+  }
+
+  // Mientras profile sea null pero showError sea false, mostramos cargando
+  if (!profile) {
+    return (
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-background gap-4">
+        <Loader2 className="w-12 h-12 text-primary animate-spin" />
+        <p className="text-primary font-bold animate-pulse">Sincronizando perfil...</p>
       </div>
     );
   }
@@ -227,5 +255,3 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </SidebarProvider>
   );
 }
-
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
