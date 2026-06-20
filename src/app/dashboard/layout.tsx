@@ -21,13 +21,15 @@ import {
   LogOut,
   UserCheck,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  User
 } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
 import { useAuth } from "@/firebase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useUser();
@@ -35,8 +37,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const db = useFirestore();
   const router = useRouter();
   
-  // Obtenemos el perfil. Si el perfil no existe después de que la carga terminó, 
-  // daremos un margen de tiempo para la sincronización inicial.
   const { data: profile, loading: profileLoading } = useDoc(user ? `users/${user.uid}` : null);
   const [showError, setShowError] = useState(false);
 
@@ -49,11 +49,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (!profileLoading && user && !profile) {
-      // Damos 3 segundos de margen antes de mostrar el error de perfil
-      // por si es un registro nuevo sincronizándose.
       timer = setTimeout(() => {
         setShowError(true);
-      }, 3000);
+      }, 5000);
     } else {
       setShowError(false);
     }
@@ -90,7 +88,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <CardContent className="space-y-4">
             <p className="text-muted-foreground text-sm">
               Tu cuenta de acceso fue creada, pero no pudimos encontrar tu perfil de datos en la base de datos. 
-              Esto puede deberse a un problema temporal de sincronización o permisos de Firestore.
+              Esto puede deberse a un problema temporal de sincronización.
             </p>
             <div className="flex flex-col gap-2 pt-2">
               <Button onClick={() => window.location.reload()} className="w-full bg-primary">Reintentar</Button>
@@ -102,15 +100,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  // Mientras profile sea null pero showError sea false, mostramos cargando
-  if (!profile) {
-    return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center bg-background gap-4">
-        <Loader2 className="w-12 h-12 text-primary animate-spin" />
-        <p className="text-primary font-bold animate-pulse">Sincronizando perfil...</p>
-      </div>
-    );
-  }
+  if (!profile) return null;
 
   const menuItems = [
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
@@ -125,12 +115,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { title: "Eventos", icon: CalendarDays, href: "/dashboard/events" },
     { title: "Pesajes", icon: Scale, href: "/dashboard/weights" },
     ...(canSeeReports ? [{ title: "Reportes", icon: FileBarChart, href: "/dashboard/reports" }] : []),
-  ];
-
-  const farmItems = [
-    { title: "Potreros", icon: Home, href: "/dashboard/pastures" },
-    { title: "Lotes", icon: Layers, href: "/dashboard/lots" },
-    { title: "Grupos", icon: Target, href: "/dashboard/groups" },
   ];
 
   const roleLabel = {
@@ -184,24 +168,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </SidebarMenu>
             </SidebarGroup>
 
-            <SidebarGroup>
-              <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">Estructura</SidebarGroupLabel>
-              <SidebarMenu>
-                {farmItems.map((item) => (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild tooltip={item.title} className="hover:bg-accent/10">
-                      <Link href={item.href} className="flex items-center gap-3 py-2 text-primary/80 font-medium">
-                        <item.icon className="w-5 h-5" />
-                        <span>{item.title}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroup>
-
             <div className="mt-auto px-4 py-4 space-y-2 border-t">
-              <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild tooltip="Mi Perfil" className="hover:bg-accent/10">
+                    <Link href="/dashboard/profile" className="flex items-center gap-3 py-2 text-primary/80 font-medium">
+                      <User className="w-5 h-5" />
+                      <span>Mi Perfil</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+              <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2 pt-2">
                 <UserCheck className="w-4 h-4" /> Sesión Activa
               </div>
               <Button 
@@ -235,15 +213,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-white"></span>
               </button>
               <div className="h-8 w-[1px] bg-border mx-2"></div>
-              <div className="flex items-center gap-2 pr-3">
-                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white text-xs font-bold uppercase">
-                  {profile.displayName?.charAt(0) || user.email?.charAt(0)}
-                </div>
+              <Link href="/dashboard/profile" className="flex items-center gap-2 pr-3 hover:opacity-80 transition-opacity">
+                <Avatar className="w-8 h-8">
+                  <AvatarImage src={profile.photoURL} />
+                  <AvatarFallback className="bg-primary text-white text-[10px] font-bold uppercase">
+                    {profile.displayName?.charAt(0) || user.email?.charAt(0)}
+                  </AvatarFallback>
+                </Avatar>
                 <div className="hidden sm:block text-left">
                   <p className="text-xs font-bold text-primary leading-tight">{profile.displayName}</p>
                   <p className="text-[10px] text-muted-foreground leading-tight uppercase font-bold tracking-tighter">{roleLabel}</p>
                 </div>
-              </div>
+              </Link>
             </div>
           </header>
           <main className="flex-1 p-6 overflow-y-auto">
