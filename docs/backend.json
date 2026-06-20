@@ -26,7 +26,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "REGLAS CRÍTICAS: 1. Permitir CREAR (create) si request.auth.uid == userId. 2. Permitir LEER (get) y ACTUALIZAR (update) si request.auth.uid == userId. Esta colección es vital para el funcionamiento del Dashboard."
+      "description": "REGLAS DE SEGURIDAD: 1. Permitir 'create' si el usuario está autenticado y su uid coincide con el ID del documento (request.auth.uid == userId). 2. Permitir 'read' y 'update' bajo la misma condición de propiedad (request.auth.uid == userId). Esto garantiza que los perfiles sean privados y seguros."
     }
   }
 }
