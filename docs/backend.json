@@ -26,7 +26,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "Perfiles de usuario almacenados por su UID de Firebase Auth. Reglas: permitir lectura/escritura si request.auth.uid == userId."
+      "description": "Perfiles de usuario. Reglas: Permitir a cualquier usuario autenticado CREAR su propio documento si el ID coincide con su auth.uid. Permitir LEER y ACTUALIZAR si request.auth.uid == userId."
     }
   }
 }

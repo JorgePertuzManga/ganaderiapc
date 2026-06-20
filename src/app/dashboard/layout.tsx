@@ -20,12 +20,14 @@ import {
   Heart,
   LogOut,
   UserCheck,
-  Loader2
+  Loader2,
+  AlertCircle
 } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
 import { useAuth } from "@/firebase";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useUser();
@@ -33,7 +35,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const db = useFirestore();
   const router = useRouter();
   
-  // Obtener el perfil del usuario desde Firestore para verificar el rol
   const { data: profile, loading: profileLoading } = useDoc(user ? `users/${user.uid}` : null);
 
   useEffect(() => {
@@ -58,7 +59,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
   }
 
-  if (!user || !profile) return null;
+  if (!user) return null;
+
+  if (!profile) {
+    return (
+      <div className="h-screen w-screen flex items-center justify-center p-4 bg-background">
+        <Card className="max-w-md w-full">
+          <CardHeader>
+            <CardTitle className="text-destructive flex items-center gap-2">
+              <AlertCircle className="w-6 h-6" /> Error de Perfil
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-muted-foreground">
+              Tu cuenta de acceso fue creada, pero no pudimos encontrar o crear tu perfil de datos en la base de datos. 
+              Esto puede deberse a un problema temporal de permisos.
+            </p>
+            <div className="flex flex-col gap-2">
+              <Button onClick={() => window.location.reload()} className="w-full">Reintentar</Button>
+              <Button variant="outline" onClick={handleLogout} className="w-full">Cerrar Sesión</Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const menuItems = [
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
@@ -67,7 +92,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { title: "Reproducción", icon: Heart, href: "/dashboard/breeding" },
   ];
 
-  // Restricciones basadas en roles (Ejemplo: Solo Administrador y Manager ven reportes completos)
   const canSeeReports = ["admin", "manager"].includes(profile.role);
 
   const manageItems = [
@@ -203,3 +227,5 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     </SidebarProvider>
   );
 }
+
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
