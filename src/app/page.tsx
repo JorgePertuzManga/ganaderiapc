@@ -1,4 +1,3 @@
-
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -18,6 +17,7 @@ import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export default function LandingPage() {
   const getImg = (id: string) => PlaceHolderImages.find(img => img.id === id);
+  const DEFAULT_IMAGE = "https://picsum.photos/seed/placeholder/800/600";
 
   return (
     <div className="flex flex-col min-h-screen">
@@ -63,7 +63,7 @@ export default function LandingPage() {
             </div>
             <div className="relative aspect-video lg:aspect-square rounded-2xl overflow-hidden shadow-2xl border-4 border-white animate-fade-in-up delay-100">
               <Image 
-                src={getImg('hero-farm')?.imageUrl || ""}
+                src={getImg('hero-farm')?.imageUrl || DEFAULT_IMAGE}
                 alt="Ganadería Moderna"
                 fill
                 className="object-cover"
@@ -135,7 +135,13 @@ export default function LandingPage() {
               </ul>
             </div>
             <div className="flex-1 rounded-2xl overflow-hidden shadow-xl aspect-video relative">
-              <Image src={getImg('breeding')?.imageUrl || "https://picsum.photos/seed/breeding/800/600"} alt="Reproduction Management" fill className="object-cover" />
+              <Image 
+                src={getImg('grazing')?.imageUrl || "https://picsum.photos/seed/grazing/800/600"} 
+                alt="Reproduction Management" 
+                fill 
+                className="object-cover" 
+                data-ai-hint="pasture cattle"
+              />
             </div>
           </div>
 
@@ -150,7 +156,13 @@ export default function LandingPage() {
               </ul>
             </div>
             <div className="flex-1 rounded-2xl overflow-hidden shadow-xl aspect-video relative">
-              <Image src={getImg('weight')?.imageUrl || "https://picsum.photos/seed/weight/800/600"} alt="Weight Monitoring" fill className="object-cover" />
+              <Image 
+                src={getImg('cattle-portrait')?.imageUrl || "https://picsum.photos/seed/weight/800/600"} 
+                alt="Weight Monitoring" 
+                fill 
+                className="object-cover" 
+                data-ai-hint="cattle livestock"
+              />
             </div>
           </div>
         </section>
@@ -163,19 +175,19 @@ export default function LandingPage() {
           </div>
           <div className="container mx-auto px-4 grid md:grid-cols-3 gap-8">
             <TestimonialCard 
-              image={getImg('testimonial-1')?.imageUrl || ""}
+              image={getImg('testimonial-1')?.imageUrl || "https://picsum.photos/seed/person1/200/200"}
               name="Ricardo Pertuz"
               role="Propietario, Finca El Recreo"
               quote="Desde que usamos GanaderíaPC, hemos reducido los días abiertos en un 25%. La IA realmente predice los celos con precisión."
             />
             <TestimonialCard 
-              image={getImg('testimonial-2')?.imageUrl || ""}
+              image={getImg('testimonial-2')?.imageUrl || "https://picsum.photos/seed/person2/200/200"}
               name="Dra. Sofía Méndez"
               role="Médico Veterinaria"
               quote="El asesor de salud IA es una herramienta increíble para el monitoreo preventivo. Facilita mucho mi trabajo con los clientes."
             />
             <TestimonialCard 
-              image={getImg('testimonial-3')?.imageUrl || ""}
+              image={getImg('testimonial-3')?.imageUrl || "https://picsum.photos/seed/person3/200/200"}
               name="Juan Carlos Mesa"
               role="Administrador de Hato"
               quote="La trazabilidad de pesaje es impecable. Puedo ver el rendimiento de cada lote en mi celular mientras estoy en el campo."
