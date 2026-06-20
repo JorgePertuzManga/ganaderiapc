@@ -11,10 +11,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAuth, useFirestore } from "@/firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
-import { Loader2, Sparkles, Star, Users } from "lucide-react";
+import { Loader2, Sparkles, Star, Users, AlertCircle } from "lucide-react";
 import Image from "next/image";
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -30,9 +31,12 @@ export default function RegisterPage() {
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth || !db) return;
+    
     setLoading(true);
     setError("");
+
     try {
+      // 1. Crear usuario en Firebase Auth
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
@@ -44,9 +48,9 @@ export default function RegisterPage() {
         createdAt: new Date().toISOString(),
       };
 
+      // 2. Guardar perfil en Firestore
       const userDocRef = doc(db, "users", user.uid);
       
-      // Iniciamos el guardado del perfil sin bloquear la UI con await excesivo
       setDoc(userDocRef, profileData)
         .catch(async (serverError) => {
           const permissionError = new FirestorePermissionError({
@@ -57,17 +61,24 @@ export default function RegisterPage() {
           errorEmitter.emit('permission-error', permissionError);
         });
 
-      // Redirigimos inmediatamente aprovechando la caché local de Firestore
+      // 3. Redirigir al Dashboard
       router.push("/dashboard");
     } catch (err: any) {
-      setError(err.message || "Error al crear la cuenta. Intente de nuevo.");
+      console.error("Error en registro:", err);
+      let friendlyMessage = "Error al crear la cuenta. Intente de nuevo.";
+      
+      if (err.code === 'auth/email-already-in-use') friendlyMessage = "Este correo ya está registrado.";
+      if (err.code === 'auth/invalid-email') friendlyMessage = "El correo no es válido.";
+      if (err.code === 'auth/weak-password') friendlyMessage = "La contraseña es muy débil (mínimo 6 caracteres).";
+      if (err.message?.includes('API key not valid')) friendlyMessage = "Error de configuración: La API Key de Firebase no es válida. Por favor, revisa tu configuración.";
+
+      setError(friendlyMessage);
       setLoading(false);
     }
   };
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row-reverse">
-      {/* Lado Izquierdo: Formulario */}
       <div className="flex-1 flex items-center justify-center p-8 bg-background">
         <div className="w-full max-w-md space-y-8">
           <div className="flex items-center gap-2 mb-8">
@@ -81,6 +92,14 @@ export default function RegisterPage() {
             <h1 className="text-3xl font-bold tracking-tight text-primary">Comience hoy gratis</h1>
             <p className="text-muted-foreground">Únase a la revolución tecnológica del campo.</p>
           </div>
+
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
           <form onSubmit={handleRegister} className="space-y-4">
             <div className="space-y-2">
@@ -127,11 +146,9 @@ export default function RegisterPage() {
                   <SelectItem value="employee">Empleado (Acceso Limitado)</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-[10px] text-muted-foreground italic">Nota: El rol de Administrador es solo para uso interno del proyecto.</p>
             </div>
-            {error && <p className="text-destructive text-sm font-medium">{error}</p>}
             <Button type="submit" className="w-full h-11 text-lg font-bold" disabled={loading}>
-              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Crear Cuenta"}
+              {loading ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Creando cuenta...</> : "Crear Cuenta"}
             </Button>
           </form>
 
@@ -142,7 +159,6 @@ export default function RegisterPage() {
         </div>
       </div>
 
-      {/* Lado Derecho: Marketing / Promociones */}
       <div className="hidden md:flex flex-1 bg-secondary relative overflow-hidden items-center justify-center text-white p-12">
         <div className="absolute inset-0 opacity-20">
           <Image 
@@ -150,6 +166,7 @@ export default function RegisterPage() {
             alt="Marketing Register" 
             fill 
             className="object-cover"
+            data-ai-hint="farm livestock"
           />
         </div>
         <div className="relative z-10 max-w-lg space-y-8">
@@ -163,7 +180,7 @@ export default function RegisterPage() {
             <div className="p-6 bg-white/10 rounded-2xl backdrop-blur-sm border border-white/10">
               <Star className="w-8 h-8 text-accent mb-4" />
               <p className="text-lg italic leading-relaxed">
-                "Desde que implementamos GanaderíaPC, la organización de nuestros lotes y el seguimiento sanitario es impecable. ¡Esencial para cualquier ganadero serio!"
+                "Desde que implementamos GanaderíaPC, la organización de nuestros lotes y el seguimiento sanitario es impecable."
               </p>
               <div className="mt-4 flex items-center gap-3">
                 <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center font-bold text-primary">RP</div>
@@ -176,10 +193,6 @@ export default function RegisterPage() {
             <div className="flex items-center gap-4 p-4 bg-primary/20 rounded-xl border border-primary/30">
               <Users className="w-6 h-6 text-accent" />
               <p className="text-sm font-medium">Más de <span className="text-accent font-bold">2,500 ganaderos</span> ya confían en nosotros.</p>
-            </div>
-            <div className="flex items-center gap-4 p-4 bg-primary/20 rounded-xl border border-primary/30">
-              <Sparkles className="w-6 h-6 text-accent" />
-              <p className="text-sm font-medium">Implementación de <span className="text-accent font-bold">IA</span> en todos nuestros planes.</p>
             </div>
           </div>
         </div>

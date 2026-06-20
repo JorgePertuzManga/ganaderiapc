@@ -6,12 +6,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/firebase";
 import { signInWithEmailAndPassword } from "firebase/auth";
-import { Loader2, CheckCircle2, TrendingUp, ShieldCheck } from "lucide-react";
+import { Loader2, CheckCircle2, TrendingUp, ShieldCheck, AlertCircle } from "lucide-react";
 import Image from "next/image";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -24,20 +24,30 @@ export default function LoginPage() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth) return;
+    
     setLoading(true);
     setError("");
+
     try {
       await signInWithEmailAndPassword(auth, email, password);
       router.push("/dashboard");
     } catch (err: any) {
-      setError("Credenciales inválidas. Por favor intente de nuevo.");
+      console.error("Error en login:", err);
+      let friendlyMessage = "Credenciales inválidas. Por favor intente de nuevo.";
+      
+      if (err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password' || err.code === 'auth/invalid-credential') {
+        friendlyMessage = "Correo o contraseña incorrectos.";
+      } else if (err.message?.includes('API key not valid')) {
+        friendlyMessage = "Error de configuración: La API Key de Firebase no es válida.";
+      }
+      
+      setError(friendlyMessage);
       setLoading(false);
     }
   };
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row">
-      {/* Lado Izquierdo: Formulario */}
       <div className="flex-1 flex items-center justify-center p-8 bg-background">
         <div className="w-full max-w-md space-y-8">
           <div className="flex items-center gap-2 mb-8">
@@ -51,6 +61,14 @@ export default function LoginPage() {
             <h1 className="text-3xl font-bold tracking-tight text-primary">Bienvenido de nuevo</h1>
             <p className="text-muted-foreground">Ingrese sus credenciales para acceder a su hato.</p>
           </div>
+
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error de Acceso</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-2">
@@ -77,9 +95,8 @@ export default function LoginPage() {
                 required 
               />
             </div>
-            {error && <p className="text-destructive text-sm font-medium">{error}</p>}
             <Button type="submit" className="w-full h-11 text-lg font-bold" disabled={loading}>
-              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Iniciar Sesión"}
+              {loading ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" /> Iniciando sesión...</> : "Iniciar Sesión"}
             </Button>
           </form>
 
@@ -90,7 +107,6 @@ export default function LoginPage() {
         </div>
       </div>
 
-      {/* Lado Derecho: Marketing / Promociones */}
       <div className="hidden md:flex flex-1 bg-primary relative overflow-hidden items-center justify-center text-white p-12">
         <div className="absolute inset-0 opacity-20">
           <Image 
@@ -98,6 +114,7 @@ export default function LoginPage() {
             alt="Marketing" 
             fill 
             className="object-cover"
+            data-ai-hint="farm cattle"
           />
         </div>
         <div className="relative z-10 max-w-lg space-y-8">
@@ -114,7 +131,7 @@ export default function LoginPage() {
               </div>
               <div>
                 <h4 className="font-bold text-xl">Gestión de Precisión</h4>
-                <p className="opacity-80">Control total de pesajes, salud y eventos reproductivos en tiempo real.</p>
+                <p className="opacity-80">Control total de pesajes, salud y eventos reproductivos.</p>
               </div>
             </div>
             <div className="flex gap-4">
@@ -123,16 +140,7 @@ export default function LoginPage() {
               </div>
               <div>
                 <h4 className="font-bold text-xl">Reportes Predictivos</h4>
-                <p className="opacity-80">Anticípate a los celos y optimiza los ciclos de monta para mayor rentabilidad.</p>
-              </div>
-            </div>
-            <div className="flex gap-4">
-              <div className="bg-white/10 p-2 rounded-lg h-fit">
-                <ShieldCheck className="w-6 h-6 text-accent" />
-              </div>
-              <div>
-                <h4 className="font-bold text-xl">Datos Seguros</h4>
-                <p className="opacity-80">Toda tu información sincronizada y protegida en la nube las 24 horas.</p>
+                <p className="opacity-80">Anticípate a los celos y optimiza los ciclos de monta.</p>
               </div>
             </div>
           </div>

@@ -1,6 +1,12 @@
 
 'use client';
 
+/**
+ * Configuración de Firebase.
+ * 
+ * IMPORTANTE: Estos valores deben ser reemplazados por los de tu proyecto real
+ * en el archivo .env.local o directamente aquí para pruebas locales.
+ */
 export const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "placeholder-api-key",
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "placeholder-project.firebaseapp.com",
