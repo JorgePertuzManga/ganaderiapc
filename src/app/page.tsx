@@ -1,3 +1,4 @@
+
 import Link from 'next/link';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -10,10 +11,14 @@ import {
   Settings, 
   BarChart3, 
   Calendar, 
-  Smartphone 
+  Smartphone,
+  Quote
 } from 'lucide-react';
+import { PlaceHolderImages } from '@/lib/placeholder-images';
 
 export default function LandingPage() {
+  const getImg = (id: string) => PlaceHolderImages.find(img => img.id === id);
+
   return (
     <div className="flex flex-col min-h-screen">
       {/* Header */}
@@ -26,10 +31,10 @@ export default function LandingPage() {
             <span className="text-2xl font-headline font-bold text-primary">GanaderíaPC</span>
           </div>
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium">
-            <Link href="#features" className="hover:text-primary transition-colors">Características</Link>
-            <Link href="#pricing" className="hover:text-primary transition-colors">Planes</Link>
-            <Link href="#testimonials" className="hover:text-primary transition-colors">Testimonios</Link>
-            <Link href="/dashboard" className="text-primary-foreground bg-primary px-4 py-2 rounded-md hover:bg-secondary transition-colors">
+            <Link href="#features" className="hover:text-primary transition-colors text-primary/70">Características</Link>
+            <Link href="#pricing" className="hover:text-primary transition-colors text-primary/70">Planes</Link>
+            <Link href="#testimonials" className="hover:text-primary transition-colors text-primary/70">Testimonios</Link>
+            <Link href="/dashboard" className="text-primary-foreground bg-primary px-4 py-2 rounded-md hover:bg-secondary transition-colors font-bold">
               Ir al Dashboard
             </Link>
           </nav>
@@ -58,7 +63,7 @@ export default function LandingPage() {
             </div>
             <div className="relative aspect-video lg:aspect-square rounded-2xl overflow-hidden shadow-2xl border-4 border-white animate-fade-in-up delay-100">
               <Image 
-                src="https://picsum.photos/seed/farmtech/800/800"
+                src={getImg('hero-farm')?.imageUrl || ""}
                 alt="Ganadería Moderna"
                 fill
                 className="object-cover"
@@ -130,7 +135,7 @@ export default function LandingPage() {
               </ul>
             </div>
             <div className="flex-1 rounded-2xl overflow-hidden shadow-xl aspect-video relative">
-              <Image src="https://picsum.photos/seed/breeding/800/600" alt="Reproduction Management" fill className="object-cover" />
+              <Image src={getImg('breeding')?.imageUrl || "https://picsum.photos/seed/breeding/800/600"} alt="Reproduction Management" fill className="object-cover" />
             </div>
           </div>
 
@@ -145,8 +150,36 @@ export default function LandingPage() {
               </ul>
             </div>
             <div className="flex-1 rounded-2xl overflow-hidden shadow-xl aspect-video relative">
-              <Image src="https://picsum.photos/seed/weight/800/600" alt="Weight Monitoring" fill className="object-cover" />
+              <Image src={getImg('weight')?.imageUrl || "https://picsum.photos/seed/weight/800/600"} alt="Weight Monitoring" fill className="object-cover" />
             </div>
+          </div>
+        </section>
+
+        {/* Testimonials Section */}
+        <section id="testimonials" className="py-24 bg-muted/30">
+          <div className="container mx-auto px-4 text-center mb-16">
+            <h2 className="text-4xl font-headline font-bold text-primary mb-4">Lo que dicen nuestros ganaderos</h2>
+            <p className="text-muted-foreground max-w-2xl mx-auto">Cientos de productores ya están transformando sus fincas con GanaderíaPC.</p>
+          </div>
+          <div className="container mx-auto px-4 grid md:grid-cols-3 gap-8">
+            <TestimonialCard 
+              image={getImg('testimonial-1')?.imageUrl || ""}
+              name="Ricardo Pertuz"
+              role="Propietario, Finca El Recreo"
+              quote="Desde que usamos GanaderíaPC, hemos reducido los días abiertos en un 25%. La IA realmente predice los celos con precisión."
+            />
+            <TestimonialCard 
+              image={getImg('testimonial-2')?.imageUrl || ""}
+              name="Dra. Sofía Méndez"
+              role="Médico Veterinaria"
+              quote="El asesor de salud IA es una herramienta increíble para el monitoreo preventivo. Facilita mucho mi trabajo con los clientes."
+            />
+            <TestimonialCard 
+              image={getImg('testimonial-3')?.imageUrl || ""}
+              name="Juan Carlos Mesa"
+              role="Administrador de Hato"
+              quote="La trazabilidad de pesaje es impecable. Puedo ver el rendimiento de cada lote en mi celular mientras estoy en el campo."
+            />
           </div>
         </section>
 
@@ -191,9 +224,9 @@ export default function LandingPage() {
           <div>
             <h4 className="font-bold mb-4 uppercase text-accent tracking-widest text-xs">Producto</h4>
             <ul className="space-y-2 text-sm opacity-80">
-              <li><Link href="#">Funcionalidades</Link></li>
-              <li><Link href="#">Precios</Link></li>
-              <li><Link href="#">Historias de Éxito</Link></li>
+              <li><Link href="#features">Funcionalidades</Link></li>
+              <li><Link href="#pricing">Precios</Link></li>
+              <li><Link href="#testimonials">Testimonios</Link></li>
             </ul>
           </div>
           <div>
@@ -232,6 +265,26 @@ function BenefitCard({ icon, title, description }: { icon: React.ReactNode, titl
         <div className="bg-background p-4 rounded-2xl group-hover:scale-110 transition-transform">{icon}</div>
         <h3 className="text-2xl font-headline font-bold text-primary">{title}</h3>
         <p className="text-muted-foreground">{description}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function TestimonialCard({ image, name, role, quote }: { image: string, name: string, role: string, quote: string }) {
+  return (
+    <Card className="border-none shadow-md bg-white p-8 relative overflow-hidden">
+      <Quote className="absolute -top-2 -right-2 w-24 h-24 text-primary/5 -rotate-12" />
+      <CardContent className="p-0 flex flex-col gap-6 relative z-10">
+        <p className="text-primary/90 italic leading-relaxed">"{quote}"</p>
+        <div className="flex items-center gap-4 pt-4 border-t">
+          <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-accent">
+            <Image src={image} alt={name} fill className="object-cover" />
+          </div>
+          <div>
+            <h4 className="font-bold text-primary text-sm">{name}</h4>
+            <p className="text-[10px] uppercase font-bold text-muted-foreground tracking-widest">{role}</p>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

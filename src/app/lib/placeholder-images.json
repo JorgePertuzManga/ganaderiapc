@@ -1,3 +1,4 @@
+
 {
   "placeholderImages": [
     {
@@ -17,6 +18,24 @@
       "description": "Cattle grazing in green pastures",
       "imageUrl": "https://picsum.photos/seed/grazing/800/600",
       "imageHint": "pasture cattle"
+    },
+    {
+      "id": "testimonial-1",
+      "description": "Farmer portrait for testimonial",
+      "imageUrl": "https://picsum.photos/seed/farmer1/200/200",
+      "imageHint": "farmer portrait"
+    },
+    {
+      "id": "testimonial-2",
+      "description": "Veterinary portrait for testimonial",
+      "imageUrl": "https://picsum.photos/seed/vet1/200/200",
+      "imageHint": "veterinary portrait"
+    },
+    {
+      "id": "testimonial-3",
+      "description": "Rancher portrait for testimonial",
+      "imageUrl": "https://picsum.photos/seed/rancher1/200/200",
+      "imageHint": "rancher portrait"
     }
   ]
 }
