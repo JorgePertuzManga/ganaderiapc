@@ -1,3 +1,9 @@
+
+"use client";
+
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useUser, useFirestore, useDoc } from "@/firebase";
 import { SidebarProvider, Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarGroup, SidebarGroupLabel, SidebarTrigger, SidebarInset } from "@/components/ui/sidebar";
 import { 
   LayoutDashboard, 
@@ -5,20 +11,54 @@ import {
   CalendarDays, 
   Scale, 
   FileBarChart, 
-  Users, 
   Home, 
   Layers, 
   Target, 
-  Settings,
   Bell,
   Search,
-  User,
   Stethoscope,
-  Heart
+  Heart,
+  LogOut,
+  UserCheck,
+  Loader2
 } from "lucide-react";
 import Link from "next/link";
+import { signOut } from "firebase/auth";
+import { useAuth } from "@/firebase";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const { user, loading: authLoading } = useUser();
+  const { auth } = useAuth();
+  const db = useFirestore();
+  const router = useRouter();
+  
+  // Obtener el perfil del usuario desde Firestore para verificar el rol
+  const { data: profile, loading: profileLoading } = useDoc(user ? `users/${user.uid}` : null);
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.push("/login");
+    }
+  }, [user, authLoading, router]);
+
+  const handleLogout = async () => {
+    if (auth) {
+      await signOut(auth);
+      router.push("/login");
+    }
+  };
+
+  if (authLoading || profileLoading) {
+    return (
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-background gap-4">
+        <Loader2 className="w-12 h-12 text-primary animate-spin" />
+        <p className="text-primary font-bold animate-pulse">Cargando GanaderíaPC...</p>
+      </div>
+    );
+  }
+
+  if (!user || !profile) return null;
+
   const menuItems = [
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
     { title: "Animales", icon: Cow, href: "/dashboard/animals" },
@@ -26,10 +66,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { title: "Reproducción", icon: Heart, href: "/dashboard/breeding" },
   ];
 
+  // Restricciones basadas en roles (Ejemplo: Solo Administrador y Manager ven reportes completos)
+  const canSeeReports = ["admin", "manager"].includes(profile.role);
+
   const manageItems = [
     { title: "Eventos", icon: CalendarDays, href: "/dashboard/events" },
     { title: "Pesajes", icon: Scale, href: "/dashboard/weights" },
-    { title: "Reportes", icon: FileBarChart, href: "/dashboard/reports" },
+    ...(canSeeReports ? [{ title: "Reportes", icon: FileBarChart, href: "/dashboard/reports" }] : []),
   ];
 
   const farmItems = [
@@ -37,6 +80,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { title: "Lotes", icon: Layers, href: "/dashboard/lots" },
     { title: "Grupos", icon: Target, href: "/dashboard/groups" },
   ];
+
+  const roleLabel = {
+    admin: "Administrador (P.O.)",
+    manager: "Manager (Propietario)",
+    rancher: "Ganadero",
+    employee: "Empleado"
+  }[profile.role as keyof typeof roleLabel] || profile.role;
 
   return (
     <SidebarProvider defaultOpen={true}>
@@ -97,6 +147,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 ))}
               </SidebarMenu>
             </SidebarGroup>
+
+            <div className="mt-auto px-4 py-4 space-y-2 border-t">
+              <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
+                <UserCheck className="w-4 h-4" /> Sesión Activa
+              </div>
+              <Button 
+                variant="ghost" 
+                className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10 gap-3 px-2"
+                onClick={handleLogout}
+              >
+                <LogOut className="w-5 h-5" />
+                <span>Cerrar Sesión</span>
+              </Button>
+            </div>
           </SidebarContent>
         </Sidebar>
 
@@ -119,15 +183,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-white"></span>
               </button>
               <div className="h-8 w-[1px] bg-border mx-2"></div>
-              <button className="flex items-center gap-2 hover:bg-muted p-1 rounded-full pr-3 transition-colors">
-                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white text-xs font-bold">
-                  RP
+              <div className="flex items-center gap-2 pr-3">
+                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-white text-xs font-bold uppercase">
+                  {profile.displayName?.charAt(0) || user.email?.charAt(0)}
                 </div>
                 <div className="hidden sm:block text-left">
-                  <p className="text-xs font-bold text-primary leading-tight">Ricardo Pertuz</p>
-                  <p className="text-[10px] text-muted-foreground leading-tight uppercase font-bold tracking-tighter">Admin Empresa</p>
+                  <p className="text-xs font-bold text-primary leading-tight">{profile.displayName}</p>
+                  <p className="text-[10px] text-muted-foreground leading-tight uppercase font-bold tracking-tighter">{roleLabel}</p>
                 </div>
-              </button>
+              </div>
             </div>
           </header>
           <main className="flex-1 p-6 overflow-y-auto">

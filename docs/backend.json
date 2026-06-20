@@ -1,0 +1,32 @@
+
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Perfil de Usuario",
+      "description": "Información del perfil de usuario y asignación de roles en GanaderíaPC.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "ID único de Firebase Auth" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { 
+          "type": "string", 
+          "enum": ["admin", "manager", "rancher", "employee"],
+          "description": "Rol del usuario en el sistema" 
+        },
+        "managerId": { "type": "string", "description": "ID del Manager (para Ganaderos y Empleados)" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    }
+  },
+  "auth": {
+    "providers": ["password"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Perfiles de usuario almacenados por su UID de Firebase Auth"
+    }
+  }
+}
