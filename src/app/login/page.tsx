@@ -18,7 +18,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const { auth } = useAuth();
+  const auth = useAuth();
   const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
@@ -31,7 +31,6 @@ export default function LoginPage() {
       router.push("/dashboard");
     } catch (err: any) {
       setError("Credenciales inválidas. Por favor intente de nuevo.");
-    } finally {
       setLoading(false);
     }
   };

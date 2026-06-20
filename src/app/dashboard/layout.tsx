@@ -25,10 +25,11 @@ import {
 import Link from "next/link";
 import { signOut } from "firebase/auth";
 import { useAuth } from "@/firebase";
+import { Button } from "@/components/ui/button";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useUser();
-  const { auth } = useAuth();
+  const auth = useAuth();
   const db = useFirestore();
   const router = useRouter();
   

@@ -13,6 +13,8 @@ import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
 import { Loader2, Sparkles, Star, Users } from "lucide-react";
 import Image from "next/image";
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
@@ -21,7 +23,7 @@ export default function RegisterPage() {
   const [role, setRole] = useState("manager");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const { auth } = useAuth();
+  const auth = useAuth();
   const db = useFirestore();
   const router = useRouter();
 
@@ -34,18 +36,31 @@ export default function RegisterPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
-      await setDoc(doc(db, "users", user.uid), {
+      const profileData = {
         uid: user.uid,
         email: user.email,
         displayName: name,
         role: role,
         createdAt: new Date().toISOString(),
-      });
+      };
 
+      const userDocRef = doc(db, "users", user.uid);
+      
+      // Iniciamos el guardado del perfil sin bloquear la UI con await excesivo
+      setDoc(userDocRef, profileData)
+        .catch(async (serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: userDocRef.path,
+            operation: 'create',
+            requestResourceData: profileData,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
+
+      // Redirigimos inmediatamente aprovechando la caché local de Firestore
       router.push("/dashboard");
     } catch (err: any) {
       setError(err.message || "Error al crear la cuenta. Intente de nuevo.");
-    } finally {
       setLoading(false);
     }
   };
