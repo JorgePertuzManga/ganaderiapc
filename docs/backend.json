@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "UserProfile": {
@@ -14,7 +13,6 @@
           "enum": ["admin", "manager", "rancher", "employee"],
           "description": "Rol del usuario en el sistema" 
         },
-        "managerId": { "type": "string", "description": "ID del Manager (para Ganaderos y Empleados)" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "email", "role"]
@@ -26,7 +24,7 @@
   "firestore": {
     "/users/{userId}": {
       "schema": "UserProfile",
-      "description": "REGLAS DE SEGURIDAD: 1. Permitir 'create' si el usuario está autenticado y su uid coincide con el ID del documento (request.auth.uid == userId). 2. Permitir 'read' y 'update' si el usuario está autenticado y es el dueño del documento (request.auth.uid == userId). Esto es crítico para que el registro funcione correctamente."
+      "description": "REGLAS: El usuario autenticado puede crear, leer y actualizar solo su propio documento de perfil (request.auth.uid == userId)."
     }
   }
 }

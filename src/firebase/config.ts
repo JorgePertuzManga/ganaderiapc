@@ -1,9 +1,7 @@
-
 'use client';
 
 /**
- * Configuración de Firebase obtenida de la consola del proyecto.
- * Estos valores permiten que la aplicación se conecte a Authentication y Firestore.
+ * Configuración de Firebase real de GanaderíaPC.
  */
 export const firebaseConfig = {
   apiKey: "AIzaSyC3c48PhpprTUAr9zkmZ56ZkeYHcHPqrpo",
