@@ -1,0 +1,22 @@
+{
+  "placeholderImages": [
+    {
+      "id": "hero-farm",
+      "description": "Modern livestock farm with technology",
+      "imageUrl": "https://picsum.photos/seed/farm1/1200/800",
+      "imageHint": "livestock technology"
+    },
+    {
+      "id": "cattle-portrait",
+      "description": "High-quality cattle portrait",
+      "imageUrl": "https://picsum.photos/seed/cattle/600/400",
+      "imageHint": "cattle livestock"
+    },
+    {
+      "id": "grazing",
+      "description": "Cattle grazing in green pastures",
+      "imageUrl": "https://picsum.photos/seed/grazing/800/600",
+      "imageHint": "pasture cattle"
+    }
+  ]
+}

@@ -11,7 +11,8 @@ export default {
     extend: {
       fontFamily: {
         body: ['Inter', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
+        headline: ['Playfair Display', 'serif'],
+        data: ['DM Sans', 'sans-serif'],
         code: ['monospace'],
       },
       colors: {
