@@ -20,7 +20,6 @@ import {
   Settings,
   ChevronDown,
   Building2,
-  Users2,
   ShieldAlert,
   Loader2,
   AlertCircle
@@ -110,7 +109,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!profile) return null;
 
-  // Normalizamos el rol para el chequeo de administrador
+  // Soporte para variaciones de rol Administrator/admin
   const userRole = profile.role?.toLowerCase() || "";
   const isGlobalAdmin = userRole === 'admin' || userRole === 'administrator';
 
