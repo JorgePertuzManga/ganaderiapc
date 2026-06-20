@@ -22,13 +22,12 @@ import {
   UserCheck,
   Loader2,
   AlertCircle
-} from "lucide-center";
+} from "lucide-react";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
 import { useAuth } from "@/firebase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { LucideIcon } from "lucide-react";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useUser();
