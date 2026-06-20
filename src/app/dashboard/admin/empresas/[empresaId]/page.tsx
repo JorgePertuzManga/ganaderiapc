@@ -7,7 +7,27 @@ import { useParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Loader2, Building2, Map, Users2, Shield, ArrowLeft, Mail, Phone, MapPin, Plus, ExternalLink } from "lucide-react";
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from "@/components/ui/table";
+import { 
+  Loader2, 
+  Building2, 
+  Map, 
+  Users2, 
+  Shield, 
+  ArrowLeft, 
+  Mail, 
+  Phone, 
+  MapPin, 
+  Plus, 
+  ExternalLink 
+} from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 

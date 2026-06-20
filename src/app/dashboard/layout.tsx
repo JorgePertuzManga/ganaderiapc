@@ -16,15 +16,14 @@ import {
   Stethoscope,
   Heart,
   LogOut,
-  UserCheck,
-  Loader2,
-  AlertCircle,
   User,
   Settings,
   ChevronDown,
   Building2,
   Users2,
-  ShieldAlert
+  ShieldAlert,
+  Loader2,
+  AlertCircle
 } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
@@ -93,7 +92,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <CardHeader>
             <CardTitle className="text-destructive flex items-center gap-2">
               <AlertCircle className="w-6 h-6" /> Error de Perfil
-            </AlertCircle>
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground text-sm">
