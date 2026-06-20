@@ -51,18 +51,23 @@ export default function RegisterPage() {
       // 2. Guardar perfil en Firestore
       const userDocRef = doc(db, "users", user.uid);
       
-      setDoc(userDocRef, profileData)
-        .catch(async (serverError) => {
-          const permissionError = new FirestorePermissionError({
-            path: userDocRef.path,
-            operation: 'create',
-            requestResourceData: profileData,
-          });
-          errorEmitter.emit('permission-error', permissionError);
+      // Realizamos el setDoc de manera que podamos capturar errores inmediatamente
+      try {
+        await setDoc(userDocRef, profileData);
+        // 3. Redirigir al Dashboard si todo salió bien
+        router.push("/dashboard");
+      } catch (dbError: any) {
+        console.error("Error al crear perfil en Firestore:", dbError);
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'create',
+          requestResourceData: profileData,
         });
+        errorEmitter.emit('permission-error', permissionError);
+        setError("La cuenta se creó pero hubo un problema al guardar tus datos de perfil. Por favor, intenta iniciar sesión o contacta a soporte.");
+        setLoading(false);
+      }
 
-      // 3. Redirigir al Dashboard
-      router.push("/dashboard");
     } catch (err: any) {
       console.error("Error en registro:", err);
       let friendlyMessage = "Error al crear la cuenta. Intente de nuevo.";
@@ -70,7 +75,7 @@ export default function RegisterPage() {
       if (err.code === 'auth/email-already-in-use') friendlyMessage = "Este correo ya está registrado.";
       if (err.code === 'auth/invalid-email') friendlyMessage = "El correo no es válido.";
       if (err.code === 'auth/weak-password') friendlyMessage = "La contraseña es muy débil (mínimo 6 caracteres).";
-      if (err.message?.includes('API key not valid')) friendlyMessage = "Error de configuración: La API Key de Firebase no es válida. Por favor, revisa tu configuración.";
+      if (err.message?.includes('API key not valid')) friendlyMessage = "Error de configuración: La API Key de Firebase no es válida.";
 
       setError(friendlyMessage);
       setLoading(false);
