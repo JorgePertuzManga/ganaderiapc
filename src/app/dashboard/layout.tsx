@@ -11,9 +11,6 @@ import {
   CalendarDays, 
   Scale, 
   FileBarChart, 
-  Home, 
-  Layers, 
-  Target, 
   Bell,
   Search,
   Stethoscope,
@@ -22,7 +19,9 @@ import {
   UserCheck,
   Loader2,
   AlertCircle,
-  User
+  User,
+  Settings,
+  ChevronDown
 } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
@@ -30,6 +29,14 @@ import { useAuth } from "@/firebase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useUser();
@@ -167,30 +174,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 ))}
               </SidebarMenu>
             </SidebarGroup>
-
-            <div className="mt-auto px-4 py-4 space-y-2 border-t">
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton asChild tooltip="Mi Perfil" className="hover:bg-accent/10">
-                    <Link href="/dashboard/profile" className="flex items-center gap-3 py-2 text-primary/80 font-medium">
-                      <User className="w-5 h-5" />
-                      <span>Mi Perfil</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
-              <div className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2 pt-2">
-                <UserCheck className="w-4 h-4" /> Sesión Activa
-              </div>
-              <Button 
-                variant="ghost" 
-                className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10 gap-3 px-2"
-                onClick={handleLogout}
-              >
-                <LogOut className="w-5 h-5" />
-                <span>Cerrar Sesión</span>
-              </Button>
-            </div>
           </SidebarContent>
         </Sidebar>
 
@@ -213,18 +196,51 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <span className="absolute top-2 right-2 w-2 h-2 bg-accent rounded-full border border-white"></span>
               </button>
               <div className="h-8 w-[1px] bg-border mx-2"></div>
-              <Link href="/dashboard/profile" className="flex items-center gap-2 pr-3 hover:opacity-80 transition-opacity">
-                <Avatar className="w-8 h-8">
-                  <AvatarImage src={profile.photoURL} />
-                  <AvatarFallback className="bg-primary text-white text-[10px] font-bold uppercase">
-                    {profile.displayName?.charAt(0) || user.email?.charAt(0)}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="hidden sm:block text-left">
-                  <p className="text-xs font-bold text-primary leading-tight">{profile.displayName}</p>
-                  <p className="text-[10px] text-muted-foreground leading-tight uppercase font-bold tracking-tighter">{roleLabel}</p>
-                </div>
-              </Link>
+              
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className="flex items-center gap-2 pr-3 hover:bg-muted/50 p-1.5 rounded-full transition-colors outline-none">
+                    <Avatar className="w-8 h-8 border">
+                      <AvatarImage src={profile.photoURL} />
+                      <AvatarFallback className="bg-primary text-white text-[10px] font-bold uppercase">
+                        {profile.displayName?.charAt(0) || user.email?.charAt(0)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="hidden sm:block text-left">
+                      <p className="text-xs font-bold text-primary leading-tight">{profile.displayName}</p>
+                      <p className="text-[10px] text-muted-foreground leading-tight uppercase font-bold tracking-tighter">{roleLabel}</p>
+                    </div>
+                    <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56 mt-1 p-2">
+                  <DropdownMenuLabel className="font-normal">
+                    <div className="flex flex-col space-y-1">
+                      <p className="text-sm font-bold leading-none">{profile.displayName}</p>
+                      <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
+                    </div>
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild className="cursor-pointer">
+                    <Link href="/dashboard/profile" className="flex items-center gap-2">
+                      <User className="w-4 h-4" />
+                      <span>Mi Perfil</span>
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem className="cursor-pointer">
+                    <Settings className="w-4 h-4 mr-2" />
+                    <span>Configuración</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem 
+                    className="text-destructive focus:text-destructive cursor-pointer font-medium"
+                    onClick={handleLogout}
+                  >
+                    <LogOut className="w-4 h-4 mr-2" />
+                    <span>Cerrar Sesión</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </header>
           <main className="flex-1 p-6 overflow-y-auto">
