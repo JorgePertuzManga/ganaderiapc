@@ -28,7 +28,9 @@ import {
   ChevronLeft, 
   ChevronsLeft, 
   ChevronsRight, 
-  FilterX
+  FilterX,
+  AlertTriangle,
+  Clock
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { 
@@ -51,7 +53,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { collection, addDoc, updateDoc, doc, serverTimestamp, Timestamp } from "firebase/firestore";
 import Link from "next/link";
-import { format } from "date-fns";
+import { format, addDays, isBefore, isAfter } from "date-fns";
 
 export default function EmpresasAdminPage() {
   const { data: empresasRaw, loading } = useCollection("empresas");
@@ -72,7 +74,25 @@ export default function EmpresasAdminPage() {
   const [selectedEmpresa, setSelectedEmpresa] = useState<Empresa | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Filtrado Inteligente
+  // Cálculos Estadísticos
+  const stats = useMemo(() => {
+    const total = empresasRaw.length;
+    const activas = (empresasRaw as Empresa[]).filter(e => e.estado === 'ACTIVO').length;
+    const inactivas = (empresasRaw as Empresa[]).filter(e => e.estado === 'SUSPENDIDO' || e.estado === 'CANCELADO').length;
+    
+    const hoy = new Date();
+    const proximoMes = addDays(hoy, 30);
+    const proximasAVencer = (empresasRaw as Empresa[]).filter(e => {
+      const vDate = e.fechaVencimiento instanceof Timestamp 
+        ? e.fechaVencimiento.toDate() 
+        : new Date(e.fechaVencimiento as string);
+      return isAfter(vDate, hoy) && isBefore(vDate, proximoMes);
+    }).length;
+
+    return { total, activas, inactivas, proximasAVencer };
+  }, [empresasRaw]);
+
+  // Filtrado Inteligente para la Tabla
   const filteredEmpresas = useMemo(() => {
     return (empresasRaw as Empresa[]).filter((emp) => {
       const matchesSearch = 
@@ -238,40 +258,11 @@ export default function EmpresasAdminPage() {
         </Dialog>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="border-none shadow-sm">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
-              <div className="p-2 bg-primary/10 rounded-lg"><Building2 className="w-6 h-6 text-primary" /></div>
-              <div>
-                <p className="text-xs font-bold text-muted-foreground uppercase">Total Empresas</p>
-                <p className="text-2xl font-data font-bold">{empresasRaw.length}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-none shadow-sm">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
-              <div className="p-2 bg-secondary/10 rounded-lg"><Globe className="w-6 h-6 text-secondary" /></div>
-              <div>
-                <p className="text-xs font-bold text-muted-foreground uppercase">Activas</p>
-                <p className="text-2xl font-data font-bold">{(empresasRaw as Empresa[]).filter(e => e.estado === 'ACTIVO').length}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="border-none shadow-sm">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-4">
-              <div className="p-2 bg-accent/10 rounded-lg"><Calendar className="w-6 h-6 text-accent" /></div>
-              <div>
-                <p className="text-xs font-bold text-muted-foreground uppercase">Filtradas</p>
-                <p className="text-2xl font-data font-bold">{filteredEmpresas.length}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard title="Total Empresas" value={stats.total.toString()} icon={<Building2 className="w-6 h-6 text-primary" />} color="bg-primary/10" />
+        <StatCard title="Activas" value={stats.activas.toString()} icon={<Globe className="w-6 h-6 text-secondary" />} color="bg-secondary/10" />
+        <StatCard title="Inactivas" value={stats.inactivas.toString()} icon={<AlertTriangle className="w-6 h-6 text-destructive" />} color="bg-destructive/10" />
+        <StatCard title="Próximas a vencer" value={stats.proximasAVencer.toString()} icon={<Clock className="w-6 h-6 text-accent" />} color="bg-accent/10" />
       </div>
 
       <Card className="border-none shadow-sm overflow-hidden">
@@ -548,3 +539,18 @@ export default function EmpresasAdminPage() {
   );
 }
 
+function StatCard({ title, value, icon, color }: { title: string, value: string, icon: React.ReactNode, color: string }) {
+  return (
+    <Card className="border-none shadow-sm">
+      <CardContent className="pt-6">
+        <div className="flex items-center gap-4">
+          <div className={`p-2 ${color} rounded-lg`}>{icon}</div>
+          <div>
+            <p className="text-xs font-bold text-muted-foreground uppercase">{title}</p>
+            <p className="text-2xl font-data font-bold">{value}</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
