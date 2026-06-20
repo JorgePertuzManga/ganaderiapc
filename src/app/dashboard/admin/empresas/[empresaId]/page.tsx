@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useDoc, useCollection } from "@/firebase";
+import { useState } from "react";
+import { useDoc, useCollection, useFirestore } from "@/firebase";
 import { Empresa, Finca, Tercero } from "@/lib/types";
 import { useParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -26,16 +27,43 @@ import {
   Phone, 
   MapPin, 
   Plus, 
-  ExternalLink 
+  ExternalLink,
+  Edit,
+  Trash2,
+  Settings,
+  CheckCircle2,
+  XCircle
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { 
+  Dialog, 
+  DialogContent, 
+  DialogDescription, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogTrigger,
+  DialogFooter
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
+import { collection, addDoc, updateDoc, doc, serverTimestamp, Timestamp, setDoc } from "firebase/firestore";
 
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
+  const db = useFirestore();
+  const { toast } = useToast();
+  
   const { data: empresa, loading: loadingEmpresa } = useDoc(`empresas/${empresaId}`);
   const { data: fincas, loading: loadingFincas } = useCollection(`empresas/${empresaId}/fincas`);
   const { data: terceros, loading: loadingTerceros } = useCollection(`empresas/${empresaId}/terceros`);
+
+  // Estados para diálogos
+  const [isFincaOpen, setIsFincaOpen] = useState(false);
+  const [isTerceroOpen, setIsTerceroOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   if (loadingEmpresa) {
     return (
@@ -49,6 +77,91 @@ export default function EmpresaDetailPage() {
   if (!empresa) return <div className="p-12 text-center text-muted-foreground font-bold">Empresa no encontrada.</div>;
 
   const e = empresa as Empresa;
+
+  const handleCreateFinca = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    const formData = new FormData(event.currentTarget);
+    
+    try {
+      const fincaData = {
+        codigo: Number(formData.get("codigo")),
+        nombre: formData.get("nombre"),
+        propietario: formData.get("propietario"),
+        direccion: formData.get("direccion"),
+        nit: formData.get("nit"),
+        telefono: formData.get("telefono"),
+        localizacion: formData.get("localizacion"),
+        fechaInicio: Timestamp.fromDate(new Date(formData.get("fechaInicio") as string)),
+        activo: true,
+        empresaId: empresaId as string,
+        interno: formData.get("interno") === "true",
+      };
+
+      // 1. Crear la Finca
+      const fincaRef = await addDoc(collection(db, `empresas/${empresaId}/fincas`), fincaData);
+
+      // 2. Crear la Configuración por defecto para esa Finca
+      const configRef = doc(db, `empresas/${empresaId}/fincas/${fincaRef.id}/configuracion`, "default");
+      await setDoc(configRef, {
+        novillaEdadMeses: 14,
+        novillaPesoKg: 200,
+        machoEdadMeses: 14,
+        machoPesoKg: 210,
+        categorizarNovillaPor: "EDAD",
+        categorizarMachoPor: "EDAD",
+        precioLitroLeche: 1000,
+        precioKgCarne: 0,
+        diasGestacion: 280,
+        iniciarOrdeño: 8,
+        primerOrdeño: 9,
+        divisorIndiceVaca: 0
+      });
+
+      toast({ title: "Finca Registrada", description: "Se ha creado la finca y su configuración base." });
+      setIsFincaOpen(false);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "No se pudo crear la finca." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateTercero = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    const formData = new FormData(event.currentTarget);
+    
+    try {
+      const nombres = formData.get("nombres") as string;
+      const apellidos = formData.get("apellidos") as string;
+
+      const terceroData = {
+        interno: Number(formData.get("interno")),
+        identificacion: formData.get("identificacion"),
+        nombres,
+        apellidos,
+        nombreCompleto: `${nombres} ${apellidos}`.trim(),
+        telefono: formData.get("telefono"),
+        direccion: formData.get("direccion"),
+        ciudad: formData.get("ciudad"),
+        departamento: formData.get("departamento"),
+        relacion: formData.get("relacion"),
+        tipo: formData.get("tipo"),
+        activo: true,
+        empresaId: empresaId as string,
+      };
+
+      await addDoc(collection(db, `empresas/${empresaId}/terceros`), terceroData);
+
+      toast({ title: "Tercero Registrado", description: "El tercero ha sido vinculado a la empresa." });
+      setIsTerceroOpen(false);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "No se pudo registrar el tercero." });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-8 animate-fade-in-up">
@@ -98,7 +211,7 @@ export default function EmpresaDetailPage() {
               <div className="pt-4 mt-4 border-t border-white/10">
                 <p className="text-xs font-bold uppercase text-accent">Vencimiento</p>
                 <p className="text-lg font-data">
-                  {typeof e.fechaVencimiento === 'string' ? e.fechaVencimiento : e.fechaVencimiento.toDate().toLocaleDateString()}
+                  {e.fechaVencimiento instanceof Timestamp ? e.fechaVencimiento.toDate().toLocaleDateString() : e.fechaVencimiento}
                 </p>
               </div>
             </CardContent>
@@ -123,8 +236,72 @@ export default function EmpresaDetailPage() {
             <TabsContent value="fincas" className="pt-6 space-y-6">
               <div className="flex justify-between items-center">
                 <h3 className="font-headline font-bold text-xl text-primary">Haciendas Registradas</h3>
-                <Button size="sm" className="bg-primary text-white font-bold"><Plus className="w-4 h-4 mr-2" /> Nueva Finca</Button>
+                <Dialog open={isFincaOpen} onOpenChange={setIsFincaOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="bg-primary text-white font-bold"><Plus className="w-4 h-4 mr-2" /> Nueva Finca</Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+                    <form onSubmit={handleCreateFinca}>
+                      <DialogHeader>
+                        <DialogTitle>Nueva Hacienda</DialogTitle>
+                        <DialogDescription>Registra una nueva finca bajo la empresa {e.razonSocial}. Se creará una configuración técnica por defecto.</DialogDescription>
+                      </DialogHeader>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
+                        <div className="space-y-2">
+                          <Label>Código Hacienda</Label>
+                          <Input name="codigo" type="number" required placeholder="Ej: 1" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Nombre Hacienda</Label>
+                          <Input name="nombre" required placeholder="Nombre de la finca" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Propietario</Label>
+                          <Input name="propietario" required placeholder="Nombre del dueño" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>NIT Finca</Label>
+                          <Input name="nit" required placeholder="NIT o Identificación" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Teléfono</Label>
+                          <Input name="telefono" required placeholder="Contacto de la finca" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Fecha de Inicio</Label>
+                          <Input name="fechaInicio" type="date" required />
+                        </div>
+                        <div className="md:col-span-2 space-y-2">
+                          <Label>Localización / Ciudad</Label>
+                          <Input name="localizacion" placeholder="Vereda, Municipio..." />
+                        </div>
+                        <div className="md:col-span-2 space-y-2">
+                          <Label>Dirección Física</Label>
+                          <Input name="direccion" required placeholder="Ubicación exacta" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Tipo Registro</Label>
+                          <Select name="interno" defaultValue="false">
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="true">Interno</SelectItem>
+                              <SelectItem value="false">Público</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button type="button" variant="ghost" onClick={() => setIsFincaOpen(false)}>Cancelar</Button>
+                        <Button type="submit" disabled={saving}>
+                          {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+                          Crear Hacienda
+                        </Button>
+                      </DialogFooter>
+                    </form>
+                  </DialogContent>
+                </Dialog>
               </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {loadingFincas ? (
                   <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -146,12 +323,23 @@ export default function EmpresaDetailPage() {
                           </div>
                           <CardDescription className="text-xs font-bold uppercase tracking-tighter">Código: {finca.codigo}</CardDescription>
                         </CardHeader>
-                        <CardContent className="space-y-2">
-                          <p className="text-sm text-muted-foreground"><MapPin className="w-3 h-3 inline mr-1" /> {finca.localizacion || 'Sin ubicación'}</p>
-                          <p className="text-sm font-medium">Propietario: {finca.propietario}</p>
-                          <Button variant="outline" size="sm" className="w-full mt-4 border-primary text-primary font-bold hover:bg-primary hover:text-white transition-colors">
-                            Gestionar Finca <ExternalLink className="w-3 h-3 ml-2" />
-                          </Button>
+                        <CardContent className="space-y-4">
+                          <div className="space-y-1">
+                            <p className="text-sm text-muted-foreground flex items-center gap-2">
+                              <MapPin className="w-3 h-3" /> {finca.localizacion || 'Sin ubicación'}
+                            </p>
+                            <p className="text-sm font-medium">Propietario: {finca.propietario}</p>
+                            <p className="text-xs text-muted-foreground">NIT: {finca.nit}</p>
+                          </div>
+                          
+                          <div className="flex gap-2">
+                            <Button variant="outline" size="sm" className="flex-1 border-primary text-primary font-bold hover:bg-primary hover:text-white">
+                              <Settings className="w-3 h-3 mr-2" /> Config
+                            </Button>
+                            <Button variant="outline" size="sm" className="flex-1 border-primary text-primary font-bold hover:bg-primary hover:text-white">
+                              <Edit className="w-3 h-3 mr-2" /> Editar
+                            </Button>
+                          </div>
                         </CardContent>
                       </Card>
                     );
@@ -163,7 +351,70 @@ export default function EmpresaDetailPage() {
             <TabsContent value="terceros" className="pt-6 space-y-6">
               <div className="flex justify-between items-center">
                 <h3 className="font-headline font-bold text-xl text-primary">Terceros y Socios</h3>
-                <Button size="sm" className="bg-primary text-white font-bold"><Plus className="w-4 h-4 mr-2" /> Vincular Tercero</Button>
+                <Dialog open={isTerceroOpen} onOpenChange={setIsTerceroOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" className="bg-primary text-white font-bold"><Plus className="w-4 h-4 mr-2" /> Nuevo Tercero</Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[600px]">
+                    <form onSubmit={handleCreateTercero}>
+                      <DialogHeader>
+                        <DialogTitle>Registrar Tercero</DialogTitle>
+                        <DialogDescription>Añade un nuevo socio, propietario o proveedor a la base de datos de {e.razonSocial}.</DialogDescription>
+                      </DialogHeader>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
+                        <div className="space-y-2">
+                          <Label>ID Interno</Label>
+                          <Input name="interno" type="number" required placeholder="Código contable" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Identificación (CC/NIT)</Label>
+                          <Input name="identificacion" required />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Nombres</Label>
+                          <Input name="nombres" required />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Apellidos</Label>
+                          <Input name="apellidos" required />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Tipo de Tercero</Label>
+                          <Select name="tipo" defaultValue="PERSONA">
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="PERSONA">Persona Natural</SelectItem>
+                              <SelectItem value="SOCIEDAD">Sociedad / Empresa</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Relación</Label>
+                          <Input name="relacion" placeholder="PROPIETARIO, SOCIO, etc." required />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Teléfono</Label>
+                          <Input name="telefono" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Ciudad</Label>
+                          <Input name="ciudad" />
+                        </div>
+                        <div className="md:col-span-2 space-y-2">
+                          <Label>Dirección</Label>
+                          <Input name="direccion" />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button type="button" variant="ghost" onClick={() => setIsTerceroOpen(false)}>Cancelar</Button>
+                        <Button type="submit" disabled={saving}>
+                          {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Users2 className="w-4 h-4 mr-2" />}
+                          Registrar Tercero
+                        </Button>
+                      </DialogFooter>
+                    </form>
+                  </DialogContent>
+                </Dialog>
               </div>
               <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
                 <Table>
@@ -173,7 +424,7 @@ export default function EmpresaDetailPage() {
                       <TableHead className="font-bold">Nombre Completo</TableHead>
                       <TableHead className="font-bold">Relación</TableHead>
                       <TableHead className="font-bold">Ciudad</TableHead>
-                      <TableHead className="font-bold">Estado</TableHead>
+                      <TableHead className="font-bold text-center">Estado</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -188,10 +439,10 @@ export default function EmpresaDetailPage() {
                           <TableRow key={ter.id}>
                             <TableCell className="font-data font-bold">{ter.identificacion}</TableCell>
                             <TableCell className="font-medium">{ter.nombreCompleto}</TableCell>
-                            <TableCell><Badge variant="outline" className="text-[10px] font-bold">{ter.relacion}</Badge></TableCell>
-                            <TableCell className="text-xs">{ter.ciudad}</TableCell>
-                            <TableCell>
-                              <div className={`h-2 w-2 rounded-full ${ter.activo ? 'bg-secondary' : 'bg-destructive'}`}></div>
+                            <TableCell><Badge variant="outline" className="text-[10px] font-bold uppercase">{ter.relacion}</Badge></TableCell>
+                            <TableCell className="text-xs">{ter.ciudad || 'N/A'}</TableCell>
+                            <TableCell className="text-center">
+                              <div className={`h-2 w-2 rounded-full mx-auto ${ter.activo ? 'bg-secondary' : 'bg-destructive'}`}></div>
                             </TableCell>
                           </TableRow>
                         );
