@@ -53,7 +53,8 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { collection, addDoc, updateDoc, doc, serverTimestamp, Timestamp } from "firebase/firestore";
 import Link from "next/link";
-import { format, addDays, isBefore, isAfter } from "date-fns";
+import { format, addDays, isBefore, isAfter, differenceInDays } from "date-fns";
+import { cn } from "@/lib/utils";
 
 export default function EmpresasAdminPage() {
   const { data: empresasRaw, loading } = useCollection("empresas");
@@ -329,54 +330,69 @@ export default function EmpresasAdminPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              paginatedEmpresas.map((e) => (
-                <TableRow key={e.id} className="hover:bg-muted/30 transition-colors group">
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <Link href={`/dashboard/admin/empresas/${e.id}`} className="font-bold text-primary hover:text-accent transition-colors">
-                        {e.razonSocial}
-                      </Link>
-                      <span className="text-[10px] text-muted-foreground">{e.email}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-data">{e.nit}</TableCell>
-                  <TableCell><Badge variant="outline" className="font-bold text-[10px] uppercase">{e.tipoLicencia}</Badge></TableCell>
-                  <TableCell>
-                    <Badge className={
-                      e.estado === 'ACTIVO' ? 'bg-secondary' : 
-                      e.estado === 'SUSPENDIDO' ? 'bg-destructive' : 'bg-muted text-muted-foreground'
-                    }>
-                      {e.estado}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-center font-bold">{e.maxFincas}</TableCell>
-                  <TableCell className="text-right font-data">
-                    {e.fechaVencimiento instanceof Timestamp 
-                      ? format(e.fechaVencimiento.toDate(), "dd/MM/yyyy")
-                      : e.fechaVencimiento}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-end gap-2">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="h-8 w-8 text-muted-foreground hover:text-primary"
-                        onClick={() => {
-                          setSelectedEmpresa(e);
-                          setIsEditOpen(true);
-                        }}
-                      >
-                        <Edit className="w-4 h-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" asChild>
-                        <Link href={`/dashboard/admin/empresas/${e.id}`}>
-                          <ChevronRight className="w-4 h-4" />
+              paginatedEmpresas.map((e) => {
+                const expirationDate = e.fechaVencimiento instanceof Timestamp 
+                  ? e.fechaVencimiento.toDate() 
+                  : new Date(e.fechaVencimiento as string);
+                
+                const daysRemaining = differenceInDays(expirationDate, new Date());
+                
+                let expirationBadgeClass = "bg-muted text-muted-foreground";
+                if (daysRemaining < 10) {
+                  expirationBadgeClass = "bg-destructive text-white";
+                } else if (daysRemaining < 30) {
+                  expirationBadgeClass = "bg-accent text-primary";
+                }
+
+                return (
+                  <TableRow key={e.id} className="hover:bg-muted/30 transition-colors group">
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <Link href={`/dashboard/admin/empresas/${e.id}`} className="font-bold text-primary hover:text-accent transition-colors">
+                          {e.razonSocial}
                         </Link>
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
+                        <span className="text-[10px] text-muted-foreground">{e.email}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-data">{e.nit}</TableCell>
+                    <TableCell><Badge variant="outline" className="font-bold text-[10px] uppercase">{e.tipoLicencia}</Badge></TableCell>
+                    <TableCell>
+                      <Badge className={
+                        e.estado === 'ACTIVO' ? 'bg-secondary' : 
+                        e.estado === 'SUSPENDIDO' ? 'bg-destructive' : 'bg-muted text-muted-foreground'
+                      }>
+                        {e.estado}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-center font-bold">{e.maxFincas}</TableCell>
+                    <TableCell className="text-right">
+                      <Badge className={cn("font-data border-none px-3", expirationBadgeClass)}>
+                        {format(expirationDate, "dd/MM/yyyy")}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          className="h-8 w-8 text-muted-foreground hover:text-primary"
+                          onClick={() => {
+                            setSelectedEmpresa(e);
+                            setIsEditOpen(true);
+                          }}
+                        >
+                          <Edit className="w-4 h-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" asChild>
+                          <Link href={`/dashboard/admin/empresas/${e.id}`}>
+                            <ChevronRight className="w-4 h-4" />
+                          </Link>
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>
