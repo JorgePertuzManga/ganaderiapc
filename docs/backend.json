@@ -1,23 +1,24 @@
 
 {
   "entities": {
-    "UserProfile": {
-      "title": "Perfil de Usuario",
-      "description": "Información del perfil de usuario y asignación de roles en GanaderíaPC.",
-      "type": "object",
+    "Empresa": {
+      "title": "Empresa",
+      "description": "Clientes principales del sistema (Multitenant).",
       "properties": {
-        "uid": { "type": "string", "description": "ID único de Firebase Auth" },
-        "email": { "type": "string", "format": "email" },
-        "displayName": { "type": "string" },
-        "photoURL": { "type": "string", "description": "URL de la imagen de perfil en Cloudinary" },
-        "role": { 
-          "type": "string", 
-          "enum": ["admin", "manager", "rancher", "employee"],
-          "description": "Rol del usuario en el sistema" 
-        },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["uid", "email", "role"]
+        "razonSocial": { "type": "string" },
+        "nit": { "type": "string" },
+        "estado": { "enum": ["ACTIVO", "SUSPENDIDO", "CANCELADO"] },
+        "maxFincas": { "type": "number" }
+      }
+    },
+    "Finca": {
+      "title": "Finca",
+      "description": "Haciendas pertenecientes a una empresa.",
+      "properties": {
+        "nombre": { "type": "string" },
+        "codigo": { "type": "number" },
+        "activo": { "type": "boolean" }
+      }
     }
   },
   "auth": {
@@ -25,8 +26,13 @@
   },
   "firestore": {
     "/users/{userId}": {
-      "schema": "UserProfile",
-      "description": "REGLAS: Los usuarios pueden leer y escribir su propio perfil. Se permite la creación inicial del documento por el usuario autenticado (request.auth.uid == userId)."
+      "description": "Perfiles globales de usuario. El rol 'admin' permite gestionar la colección /empresas."
+    },
+    "/empresas/{empresaId}": {
+      "description": "REGLAS: Lectura/Escritura permitida si el usuario es 'admin' global o si su perfil tiene vinculado este empresaId."
+    },
+    "/empresas/{empresaId}/fincas/{fincaId}": {
+      "description": "REGLAS: Acceso basado en fincasAsignadas del usuario dentro de la empresa."
     }
   }
 }

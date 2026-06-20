@@ -1,17 +1,56 @@
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Permite que cualquier usuario autenticado cree su propio perfil
-    // y que solo él pueda leerlo o editarlo.
+    // Función para verificar si el usuario es administrador global
+    function isGlobalAdmin() {
+      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Perfiles de usuario globales
     match /users/{userId} {
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow read, update: if request.auth != null && request.auth.uid == userId;
-      allow delete: if false; // Por seguridad, no permitimos borrar perfiles desde la app
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isGlobalAdmin();
+    }
+
+    // Colección de Empresas (Multitenant)
+    match /empresas/{empresaId} {
+      allow read, write: if isGlobalAdmin();
+      
+      // Reglas para usuarios dentro de la empresa
+      allow read: if request.auth != null && (
+        exists(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid))
+      );
+
+      // Subcolección de Fincas
+      match /fincas/{fincaId} {
+        allow read, write: if isGlobalAdmin();
+        allow read: if request.auth != null && (
+          get(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)).data.rol == 'ADMIN' ||
+          fincaId in get(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)).data.fincasAsignadas
+        );
+
+        match /configuracion/{configId} {
+          allow read: if request.auth != null;
+          allow write: if isGlobalAdmin();
+        }
+      }
+
+      // Subcolección de Terceros
+      match /terceros/{terceroId} {
+        allow read, write: if isGlobalAdmin();
+        allow read: if request.auth != null && request.auth.uid == terceroId;
+      }
+
+      // Subcolección de Usuarios de Empresa
+      match /usuarios/{usuarioId} {
+        allow read, write: if isGlobalAdmin();
+        allow read: if request.auth != null && request.auth.uid == usuarioId;
+      }
     }
     
-    // Regla por defecto: denegar todo lo demás
     match /{document=**} {
-      allow read, write: if false;
+      allow read, write: if isGlobalAdmin();
     }
   }
 }

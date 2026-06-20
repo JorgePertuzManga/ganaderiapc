@@ -21,7 +21,10 @@ import {
   AlertCircle,
   User,
   Settings,
-  ChevronDown
+  ChevronDown,
+  Building2,
+  Users2,
+  ShieldAlert
 } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
@@ -90,12 +93,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <CardHeader>
             <CardTitle className="text-destructive flex items-center gap-2">
               <AlertCircle className="w-6 h-6" /> Error de Perfil
-            </CardTitle>
+            </AlertCircle>
           </CardHeader>
           <CardContent className="space-y-4">
             <p className="text-muted-foreground text-sm">
               Tu cuenta de acceso fue creada, pero no pudimos encontrar tu perfil de datos en la base de datos. 
-              Esto puede deberse a un problema temporal de sincronización.
             </p>
             <div className="flex flex-col gap-2 pt-2">
               <Button onClick={() => window.location.reload()} className="w-full bg-primary">Reintentar</Button>
@@ -109,6 +111,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!profile) return null;
 
+  const isGlobalAdmin = profile.role === 'admin';
+
   const menuItems = [
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
     { title: "Animales", icon: Cow, href: "/dashboard/animals" },
@@ -116,17 +120,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { title: "Reproducción", icon: Heart, href: "/dashboard/breeding" },
   ];
 
-  const canSeeReports = ["admin", "manager"].includes(profile.role);
-
   const manageItems = [
     { title: "Eventos", icon: CalendarDays, href: "/dashboard/events" },
     { title: "Pesajes", icon: Scale, href: "/dashboard/weights" },
-    ...(canSeeReports ? [{ title: "Reportes", icon: FileBarChart, href: "/dashboard/reports" }] : []),
+    { title: "Reportes", icon: FileBarChart, href: "/dashboard/reports" },
   ];
 
+  const adminItems = isGlobalAdmin ? [
+    { title: "Empresas", icon: Building2, href: "/dashboard/admin/empresas" },
+    { title: "Gestión Global", icon: ShieldAlert, href: "/dashboard/admin/global" },
+  ] : [];
+
   const roleLabel = {
-    admin: "Administrador (P.O.)",
-    manager: "Manager (Propietario)",
+    admin: "Administrador Global",
+    manager: "Gerente de Empresa",
     rancher: "Ganadero",
     employee: "Empleado"
   }[profile.role as keyof typeof roleLabel] || profile.role;
@@ -148,10 +155,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <SidebarMenu>
                 {menuItems.map((item) => (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild tooltip={item.title} className="hover:bg-accent/10">
-                      <Link href={item.href} className="flex items-center gap-3 py-2 text-primary/80 font-medium">
-                        <item.icon className="w-5 h-5" />
-                        <span>{item.title}</span>
+                    <SidebarMenuButton asChild tooltip={item.title}>
+                      <Link href={item.href} className="flex items-center gap-3 py-2">
+                        <item.icon className="w-5 h-5 text-primary/70" />
+                        <span className="font-medium text-primary/80">{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -159,15 +166,33 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </SidebarMenu>
             </SidebarGroup>
 
+            {isGlobalAdmin && (
+              <SidebarGroup>
+                <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">Administración</SidebarGroupLabel>
+                <SidebarMenu>
+                  {adminItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton asChild tooltip={item.title}>
+                        <Link href={item.href} className="flex items-center gap-3 py-2">
+                          <item.icon className="w-5 h-5 text-accent" />
+                          <span className="font-medium text-primary/80">{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroup>
+            )}
+
             <SidebarGroup>
               <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-2">Operaciones</SidebarGroupLabel>
               <SidebarMenu>
                 {manageItems.map((item) => (
                   <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton asChild tooltip={item.title} className="hover:bg-accent/10">
-                      <Link href={item.href} className="flex items-center gap-3 py-2 text-primary/80 font-medium">
-                        <item.icon className="w-5 h-5" />
-                        <span>{item.title}</span>
+                    <SidebarMenuButton asChild tooltip={item.title}>
+                      <Link href={item.href} className="flex items-center gap-3 py-2">
+                        <item.icon className="w-5 h-5 text-primary/70" />
+                        <span className="font-medium text-primary/80">{item.title}</span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -178,7 +203,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </Sidebar>
 
         <SidebarInset className="flex flex-col">
-          <header className="h-16 border-b bg-white flex items-center justify-between px-6 sticky top-0 z-10 shadow-sm">
+          <header className="h-16 border-b bg-white flex items-center justify-between px-6 sticky top-0 z-10">
             <div className="flex items-center gap-4">
               <SidebarTrigger />
               <div className="relative hidden md:block">
