@@ -11,7 +11,8 @@ import {
   ChevronRight, 
   Info, 
   LayoutDashboard,
-  Users2
+  Users2,
+  Dog as Cow
 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
