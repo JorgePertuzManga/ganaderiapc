@@ -40,7 +40,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { format } from "date-fns";
-import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts';
 
 export default function LotesPage() {
   const { empresaId, fincaId } = useParams();
@@ -114,24 +113,6 @@ export default function LotesPage() {
       carneCarga
     };
   }, [lotes]);
-
-  // Generamos datos de tendencia basados en la carga actual para que el gráfico no sea estático
-  const trendData = useMemo(() => {
-    const generateTrend = (baseValue: number) => [
-      { v: baseValue * 0.7 },
-      { v: baseValue * 0.9 },
-      { v: baseValue * 0.8 },
-      { v: baseValue * 1.1 },
-      { v: baseValue * 0.95 },
-      { v: baseValue } // El último punto es el valor real actual
-    ];
-
-    return {
-      total: generateTrend(stats.totalCarga),
-      leche: generateTrend(stats.lecheCarga),
-      carne: generateTrend(stats.carneCarga)
-    };
-  }, [stats.totalCarga, stats.lecheCarga, stats.carneCarga]);
 
   const filteredLotes = useMemo(() => {
     return lotes.filter(l => {
@@ -267,8 +248,6 @@ export default function LotesPage() {
           subValue={stats.totalCarga.toFixed(1)}
           icon={<LoteIcon className="text-primary" />} 
           color="bg-primary/10" 
-          chartData={trendData.total}
-          chartColor="hsl(var(--primary))"
         />
         <KPICard 
           title="Producción Leche" 
@@ -276,8 +255,6 @@ export default function LotesPage() {
           subValue={stats.lecheCarga.toFixed(1)}
           icon={<LayoutDashboard className="text-secondary" />} 
           color="bg-secondary/10" 
-          chartData={trendData.leche}
-          chartColor="hsl(var(--secondary))"
         />
         <KPICard 
           title="Engorde / Carne" 
@@ -285,8 +262,6 @@ export default function LotesPage() {
           subValue={stats.carneCarga.toFixed(1)}
           icon={<Filter className="text-accent" />} 
           color="bg-accent/10" 
-          chartData={trendData.carne}
-          chartColor="hsl(var(--accent))"
         />
       </div>
 
@@ -552,22 +527,18 @@ function KPICard({
   value, 
   subValue, 
   icon, 
-  color, 
-  chartData, 
-  chartColor 
+  color
 }: { 
   title: string, 
   value: string, 
   subValue: string, 
   icon: React.ReactNode, 
-  color: string,
-  chartData: any[],
-  chartColor: string
+  color: string
 }) {
   return (
     <Card className="border-none shadow-sm bg-white overflow-hidden">
-      <CardContent className="pt-6 pb-2">
-        <div className="flex items-start justify-between mb-2">
+      <CardContent className="pt-6 pb-6">
+        <div className="flex items-start justify-between">
           <div className="space-y-1">
             <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest leading-none mb-1">{title}</p>
             <div className="flex items-baseline gap-2">
@@ -578,40 +549,11 @@ function KPICard({
           <div className={cn("p-2.5 rounded-xl", color)}>{icon}</div>
         </div>
         
-        <div className="flex items-end justify-between gap-4 mt-2">
-          <div className="space-y-0.5">
-            <p className="text-[9px] font-black uppercase text-muted-foreground opacity-60">Carga Total</p>
-            <p className="text-sm font-data font-bold text-primary flex items-center gap-1">
-              <Activity className="w-3 h-3 text-accent" /> {subValue} <span className="text-[9px] opacity-70">U.G.G</span>
-            </p>
-          </div>
-          <div className="h-10 w-24 -mb-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData}>
-                <Tooltip 
-                  content={({ active, payload }) => {
-                    if (active && payload && payload.length) {
-                      return (
-                        <div className="bg-white px-2 py-1 border rounded shadow-md text-[10px] font-bold text-primary">
-                          {Number(payload[0].value).toFixed(1)} U.G.G
-                        </div>
-                      );
-                    }
-                    return null;
-                  }}
-                  cursor={{ stroke: chartColor, strokeWidth: 1, strokeDasharray: '3 3' }}
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="v" 
-                  stroke={chartColor} 
-                  strokeWidth={2} 
-                  dot={false} 
-                  activeDot={{ r: 4, strokeWidth: 0 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+        <div className="mt-4 pt-4 border-t border-dashed">
+          <p className="text-[9px] font-black uppercase text-muted-foreground opacity-60 mb-1">Carga Total Consolidada</p>
+          <p className="text-lg font-data font-bold text-primary flex items-center gap-2">
+            <Activity className="w-4 h-4 text-accent" /> {subValue} <span className="text-[10px] opacity-70">U.G.G</span>
+          </p>
         </div>
       </CardContent>
     </Card>
