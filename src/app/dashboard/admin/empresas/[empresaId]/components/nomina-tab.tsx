@@ -58,6 +58,18 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
     tipoPeriodo: "Q1"
   });
 
+  // Extraer años únicos de los registros reales para el filtro
+  const availableYears = useMemo(() => {
+    const years = new Set<string>();
+    nomina.forEach(n => {
+      const year = n.periodo?.split('-')[0];
+      if (year) years.add(year);
+    });
+    // Aseguramos que el año actual esté si no hay datos
+    years.add(new Date().getFullYear().toString());
+    return Array.from(years).sort((a, b) => b.localeCompare(a));
+  }, [nomina]);
+
   // Cálculos de ley dinámicos
   const calculated = useMemo(() => {
     const config = globalConfig || { smmlv: 1300000, auxTransporte: 162000, pctSalud: 4, pctPension: 4, limiteAuxilio: 2 };
@@ -108,7 +120,11 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
   };
 
   const handleOpenEdit = (record: NominaRegistro) => {
-    const [year, month, q] = record.periodo.split("-");
+    const parts = record.periodo.split("-");
+    const year = parts[0];
+    const month = parts[1];
+    const q = parts[2] || "MES";
+    
     setSelectedRecord(record);
     setFormData({
       terceroId: record.terceroId,
@@ -184,9 +200,9 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
           <SelectTrigger className="w-[100px] h-9 text-xs font-bold"><SelectValue placeholder="Año" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">Todo</SelectItem>
-            <SelectItem value="2023">2023</SelectItem>
-            <SelectItem value="2024">2024</SelectItem>
-            <SelectItem value="2025">2025</SelectItem>
+            {availableYears.map(year => (
+              <SelectItem key={year} value={year}>{year}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={monthFilter} onValueChange={setMonthFilter}>
@@ -231,7 +247,7 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
                   </TableCell>
                   <TableCell className="text-xs font-medium text-muted-foreground">{n.fincaNombre}</TableCell>
                   <TableCell className="text-right font-data text-xs text-primary/80">${(n.devengado || 0).toLocaleString()}</TableCell>
-                  <TableCell className="text-right font-data text-xs text-destructive">-${(n.deduccionSalud + n.deduccionPension + n.otrosDescuentos).toLocaleString()}</TableCell>
+                  <TableCell className="text-right font-data text-xs text-destructive">-${((n.deduccionSalud || 0) + (n.deduccionPension || 0) + (n.otrosDescuentos || 0)).toLocaleString()}</TableCell>
                   <TableCell className="text-right font-data text-sm font-bold text-secondary">
                     ${(n.netoPagar || 0).toLocaleString()}
                   </TableCell>
@@ -261,7 +277,7 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
       />
 
       {/* DIALOG DE CREACIÓN / EDICIÓN */}
-      <Dialog open={isNominaOpen || isEditOpen} onOpenChange={(v) => { setIsNominaOpen(v); setIsEditOpen(v); }}>
+      <Dialog open={isNominaOpen || isEditOpen} onOpenChange={(v) => { if(!v) { setIsNominaOpen(false); setIsEditOpen(false); } }}>
         <DialogContent className="sm:max-w-[750px] overflow-hidden">
           <form onSubmit={(e) => { e.preventDefault(); handleSave(isEditOpen); }}>
             <DialogHeader>
@@ -385,7 +401,7 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
               ¿Eliminar registro de nómina?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Esta acción no se puede deshacer. El registro de <strong>{selectedRecord?.terceroNombre}</strong> por valor de <strong>${selectedRecord?.netoPagar.toLocaleString()}</strong> será borrado permanentemente de los costos de la empresa.
+              Esta acción no se puede deshacer. El registro de <strong>{selectedRecord?.terceroNombre}</strong> por valor de <strong>${selectedRecord?.netoPagar?.toLocaleString()}</strong> será borrado permanentemente de los costos de la empresa.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -397,4 +413,3 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
     </Card>
   );
 }
-
