@@ -56,7 +56,7 @@ export default function CategoriasGlobalPage() {
   const [propositoFilter, setPropositoFilter] = useState("ALL");
   
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
