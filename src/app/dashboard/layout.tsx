@@ -26,7 +26,8 @@ import {
   DollarSign,
   Calculator,
   History,
-  FileText
+  FileText,
+  MapPin
 } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
@@ -114,10 +115,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const isGlobalAdmin = profile.role === 'Administrator';
   const isBusinessman = profile.role === 'Businessman';
+  const isRancher = profile.role === 'Rancher';
+  const isEmployee = profile.role === 'Employee';
+
   const hasPayrollAccess = isGlobalAdmin || isBusinessman;
+  const hasFarmAccess = isGlobalAdmin || isBusinessman || isRancher || isEmployee;
 
   const menuItems = [
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
+    { title: "Haciendas", icon: MapPin, href: isGlobalAdmin ? "/dashboard/admin/empresas" : "/dashboard/fincas" },
     { title: "Animales", icon: Cow, href: "/dashboard/animals" },
     { title: "Salud e IA", icon: Stethoscope, href: "/dashboard/ai-advisor" },
     { title: "Reproducción", icon: Heart, href: "/dashboard/breeding" },
