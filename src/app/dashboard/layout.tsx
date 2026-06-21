@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -21,7 +22,11 @@ import {
   Building2,
   ShieldAlert,
   Loader2,
-  AlertCircle
+  AlertCircle,
+  DollarSign,
+  Calculator,
+  History,
+  FileText
 } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
@@ -41,7 +46,6 @@ import {
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading: authLoading } = useUser();
   const auth = useAuth();
-  const db = useFirestore();
   const router = useRouter();
   
   const { data: profile, loading: profileLoading } = useDoc(user ? `users/${user.uid}` : null);
@@ -108,8 +112,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!profile) return null;
 
-  // Unificación del rol de administrador global
   const isGlobalAdmin = profile.role === 'Administrator';
+  const isBusinessman = profile.role === 'Businessman';
+  const hasPayrollAccess = isGlobalAdmin || isBusinessman;
 
   const menuItems = [
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
@@ -117,6 +122,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     { title: "Salud e IA", icon: Stethoscope, href: "/dashboard/ai-advisor" },
     { title: "Reproducción", icon: Heart, href: "/dashboard/breeding" },
   ];
+
+  const payrollItems = hasPayrollAccess ? [
+    { title: "Dashboard Nómina", icon: LayoutDashboard, href: "/dashboard/payroll" },
+    { title: "Liquidación", icon: Calculator, href: "/dashboard/payroll/liquidation" },
+    { title: "Novedades", icon: History, href: "/dashboard/payroll/novedades" },
+    { title: "Reportes", icon: FileText, href: "/dashboard/payroll/reports" },
+  ] : [];
 
   const adminItems = isGlobalAdmin ? [
     { title: "Empresas", icon: Building2, href: "/dashboard/admin/empresas" },
@@ -130,13 +142,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   ];
 
   const roleLabels: Record<string, string> = {
-    Administrator: "Administrator",
-    Businessman: "Businessman",
-    Rancher: "Rancher",
-    Employee: "Employee"
+    Administrator: "Administrador",
+    Businessman: "Gerente",
+    Rancher: "Mayordomo",
+    Employee: "Operario"
   };
   
-  const currentRoleLabel = roleLabels[profile.role] || profile.role || "User";
+  const currentRoleLabel = roleLabels[profile.role] || profile.role || "Usuario";
 
   return (
     <SidebarProvider defaultOpen={true}>
@@ -166,6 +178,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 ))}
               </SidebarMenu>
             </SidebarGroup>
+
+            {hasPayrollAccess && (
+              <SidebarGroup>
+                <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-widest text-secondary mb-2">Módulo Nóminas</SidebarGroupLabel>
+                <SidebarMenu>
+                  {payrollItems.map((item) => (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton asChild tooltip={item.title}>
+                        <Link href={item.href} className="flex items-center gap-3 py-2">
+                          <item.icon className="w-5 h-5 text-secondary" />
+                          <span className="font-medium text-primary/80">{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroup>
+            )}
 
             {isGlobalAdmin && (
               <SidebarGroup>

@@ -43,21 +43,6 @@ export interface Finca {
   activo: boolean;
 }
 
-export interface FincaConfiguracion {
-  novillaEdadMeses: number;
-  novillaPesoKg: number;
-  machoEdadMeses: number;
-  machoPesoKg: number;
-  categorizarNovillaPor: 'EDAD' | 'PESO' | 'AMBOS';
-  categorizarMachoPor: 'EDAD' | 'PESO' | 'AMBOS';
-  precioLitroLeche: number;
-  precioKgCarne: number;
-  diasGestacion: number;
-  iniciarOrdeño: number;
-  primerOrdeño: number;
-  divisorIndiceVaca: number;
-}
-
 export interface Tercero {
   id?: string;
   interno: number;
@@ -79,52 +64,65 @@ export interface NominaRegistro {
   terceroNombre: string;
   fincaId: string;
   fincaNombre: string;
-  periodo: string;
+  año: number;
+  mes: number;
+  periodo: 'Q1' | 'Q2' | 'MES';
+  estado: 'BORRADOR' | 'APROBADO' | 'PAGADO';
   salarioBasico: number;
   diasTrabajados: number;
-  auxilioTransporte: number;
-  deduccionSalud: number;
-  deduccionPension: number;
-  otrosIngresos: number;
-  otrosDescuentos: number;
-  devengado: number;
+  
+  ingresos: {
+    sueldoDevengado: number;
+    auxilioTransporte: number;
+    otrosIngresos: number;
+  };
+  
+  deducciones: {
+    saludEmpleado: number;
+    pensionEmpleado: number;
+    otrosDescuentos: number;
+  };
+  
+  costoPatronal: {
+    seguridadSocial: {
+      saludPatron: number;
+      pensionPatron: number;
+      arl: number;
+    };
+    parafiscales: {
+      cajaCompensacion: number;
+      sena: number;
+      icbf: number;
+    };
+    prestacionesSociales: {
+      prima: number;
+      cesantias: number;
+      interesesCesantias: number;
+      vacaciones: number;
+    };
+  };
+  
   netoPagar: number;
   costoTotalEmpresa: number;
+  
+  // Opción B: Snapshotting de la configuración legal vigente al momento del registro
+  configSnapshot?: GlobalConfig;
+  
   fechaProceso: string | Timestamp;
-  estado: 'BORRADOR' | 'PAGADO';
-  // Desglose de carga prestacional
-  prestaciones: {
-    prima: number;
-    cesantias: number;
-    interesesCesantias: number;
-    vacaciones: number;
-  };
-  seguridadSocialEmpresa: {
-    salud: number;
-    pension: number;
-    arl: number;
-  };
-  parafiscales: {
-    sena: number;
-    icbf: number;
-    cajaCompensacion: number;
-  };
+  ultimaActualizacion?: string | Timestamp;
 }
 
 export interface GlobalConfig {
   smmlv: number;
   auxTransporte: number;
-  // Deducciones Empleado
   pctSaludEmpleado: number;
   pctPensionEmpleado: number;
-  // Carga Patrón
   pctSaludPatron: number;
   pctPensionPatron: number;
   pctARL: number;
   pctSena: number;
   pctICBF: number;
   pctCajaCompensacion: number;
-  // Prestaciones
   pctPrima: number;
   pctCesantias: number;
   pctInteresesCesantias: number;
