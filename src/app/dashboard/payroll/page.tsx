@@ -14,7 +14,10 @@ import {
   Loader2,
   Calendar,
   Building2,
-  ChevronDown
+  ChevronDown,
+  ShieldCheck,
+  Briefcase,
+  Layers
 } from "lucide-react";
 import { 
   BarChart, 
@@ -36,38 +39,56 @@ export default function PayrollDashboard() {
   const { user } = useUser();
   const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   
-  // En un sistema real, necesitaríamos saber a qué empresa pertenece el gerente.
+  // En un sistema real, el empresaId vendría del contexto. 
   const empresaId = "6xLa1pEjoGcfDxiS9kIt"; 
   
   const { data: nominaRaw, loading: loadingNomina } = useCollection(`empresas/${empresaId}/nomina`);
   const { data: fincasRaw } = useCollection(`empresas/${empresaId}/fincas`);
 
-  const [yearFilter, setYearFilter] = useState("2024");
+  const currentYear = new Date().getFullYear().toString();
+  const [yearFilter, setYearFilter] = useState(currentYear);
   const [fincaFilter, setFincaFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
 
   const nomina = nominaRaw as NominaRegistro[];
-  const fincas = fincasRaw as Finca[];
+  const fincas = (fincasRaw as Finca[]).filter(f => f.activo);
+
+  // Extraer años únicos de los registros existentes
+  const availableYears = useMemo(() => {
+    const yearsSet = new Set<string>();
+    nomina.forEach(n => {
+      if (n.año) yearsSet.add(n.año.toString());
+    });
+    const years = Array.from(yearsSet);
+    // Asegurar que el año actual esté en la lista para que el default no falle
+    if (!years.includes(currentYear)) years.push(currentYear);
+    return years.sort((a, b) => b.localeCompare(a));
+  }, [nomina, currentYear]);
 
   const filteredData = useMemo(() => {
     return nomina.filter(n => {
       const matchesYear = yearFilter === "ALL" || n.año?.toString() === yearFilter;
       const matchesFinca = fincaFilter === "ALL" || n.fincaId === fincaFilter;
-      return matchesYear && matchesFinca;
+      const matchesStatus = statusFilter === "ALL" || n.estado === statusFilter;
+      return matchesYear && matchesFinca && matchesStatus;
     });
-  }, [nomina, yearFilter, fincaFilter]);
+  }, [nomina, yearFilter, fincaFilter, statusFilter]);
 
   const stats = useMemo(() => {
     const totalNeto = filteredData.reduce((acc, curr) => acc + (curr.netoPagar || 0), 0);
     const totalCosto = filteredData.reduce((acc, curr) => acc + (curr.costoTotalEmpresa || 0), 0);
-    const totalDeducciones = filteredData.reduce((acc, curr) => 
-      acc + (curr.deducciones?.saludEmpleado || 0) + (curr.deducciones?.pensionEmpleado || 0) + (curr.deducciones?.otrosDescuentos || 0), 0
-    );
     
+    // Suma de todas las provisiones (Primas, Cesantías, Intereses, Vacaciones)
+    const totalProvisiones = filteredData.reduce((acc, curr) => {
+      const p = curr.costoPatronal?.prestacionesSociales;
+      return acc + (p?.prima || 0) + (p?.cesantias || 0) + (p?.interesesCesantias || 0) + (p?.vacaciones || 0);
+    }, 0);
+
     const pagadas = filteredData.filter(n => n.estado === 'PAGADO').length;
     const borrador = filteredData.filter(n => n.estado === 'BORRADOR').length;
     const aprobadas = filteredData.filter(n => n.estado === 'APROBADO').length;
 
-    return { totalNeto, totalCosto, totalDeducciones, pagadas, borrador, aprobadas };
+    return { totalNeto, totalCosto, totalProvisiones, pagadas, borrador, aprobadas };
   }, [filteredData]);
 
   const chartData = useMemo(() => {
@@ -84,15 +105,15 @@ export default function PayrollDashboard() {
 
   const pieData = [
     { name: 'Pagado', value: stats.pagadas, color: 'hsl(var(--secondary))' },
-    { name: 'Borrador', value: stats.borrador, color: 'hsl(var(--muted-foreground))' },
-    { name: 'Aprobado', value: stats.aprobadas, color: 'hsl(var(--accent))' },
+    { name: 'Borrador', value: stats.borrador, color: 'hsl(var(--accent))' },
+    { name: 'Aprobado', value: stats.aprobadas, color: 'hsl(var(--primary))' },
   ].filter(d => d.value > 0);
 
   if (loadingNomina) {
     return (
       <div className="flex flex-col items-center justify-center h-96 gap-4">
         <Loader2 className="w-12 h-12 text-secondary animate-spin" />
-        <p className="text-secondary font-bold animate-pulse">Cargando Inteligencia de Nómina...</p>
+        <p className="text-secondary font-bold animate-pulse text-lg">Procesando Inteligencia Financiera...</p>
       </div>
     );
   }
@@ -106,25 +127,24 @@ export default function PayrollDashboard() {
         </div>
         
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border shadow-sm">
-            <Filter className="w-4 h-4 text-muted-foreground" />
+          <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border shadow-sm">
+            <Calendar className="w-4 h-4 text-muted-foreground" />
             <Select value={yearFilter} onValueChange={setYearFilter}>
-              <SelectTrigger className="w-[100px] border-none shadow-none focus:ring-0 h-7 text-xs font-bold">
+              <SelectTrigger className="w-[100px] border-none shadow-none focus:ring-0 h-7 text-[11px] font-black uppercase">
                 <SelectValue placeholder="Año" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="2024">2024</SelectItem>
-                <SelectItem value="2023">2023</SelectItem>
-                <SelectItem value="ALL">Todos</SelectItem>
+                <SelectItem value="ALL">Todo Tiempo</SelectItem>
+                {availableYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
 
-          <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border shadow-sm">
+          <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border shadow-sm">
             <Building2 className="w-4 h-4 text-muted-foreground" />
             <Select value={fincaFilter} onValueChange={setFincaFilter}>
-              <SelectTrigger className="w-[180px] border-none shadow-none focus:ring-0 h-7 text-xs font-bold">
-                <SelectValue placeholder="Todas las Fincas" />
+              <SelectTrigger className="w-[160px] border-none shadow-none focus:ring-0 h-7 text-[11px] font-black uppercase">
+                <SelectValue placeholder="Fincas" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">Todas las Fincas</SelectItem>
@@ -134,27 +154,60 @@ export default function PayrollDashboard() {
               </SelectContent>
             </Select>
           </div>
+
+          <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border shadow-sm">
+            <Layers className="w-4 h-4 text-muted-foreground" />
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[130px] border-none shadow-none focus:ring-0 h-7 text-[11px] font-black uppercase">
+                <SelectValue placeholder="Estado" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos Estados</SelectItem>
+                <SelectItem value="BORRADOR">Borrador</SelectItem>
+                <SelectItem value="APROBADO">Aprobado</SelectItem>
+                <SelectItem value="PAGADO">Pagado</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <KPIItem title="Neto Pagado" value={stats.totalNeto} sub="A los colaboradores" icon={<Wallet className="w-5 h-5 text-secondary" />} color="secondary" />
-        <KPIItem title="Costo Empresa" value={stats.totalCosto} sub="Incluye provisiones" icon={<TrendingUp className="w-5 h-5 text-primary" />} color="primary" />
-        <KPIItem title="Deducciones" value={stats.totalDeducciones} sub="Retenciones de ley" icon={<DollarSign className="w-5 h-5 text-accent" />} color="accent" />
-        <Card className="border-none shadow-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <KPIItem 
+          title="Neto Pagado" 
+          value={stats.totalNeto} 
+          sub="Salidas de caja" 
+          icon={<Wallet className="w-5 h-5 text-secondary" />} 
+          color="secondary" 
+        />
+        <KPIItem 
+          title="Costo Operativo" 
+          value={stats.totalCosto} 
+          sub="Carga prestacional incl." 
+          icon={<TrendingUp className="w-5 h-5 text-primary" />} 
+          color="primary" 
+        />
+        <KPIItem 
+          title="Aprovisionamiento" 
+          value={stats.totalProvisiones} 
+          sub="Deuda social acumulada" 
+          icon={<Briefcase className="w-5 h-5 text-accent" />} 
+          color="accent" 
+        />
+        <Card className="border-none shadow-sm bg-white">
           <CardHeader className="pb-2">
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Estado Procesamiento</CardTitle>
           </CardHeader>
           <CardContent className="flex items-center justify-between">
             <div className="space-y-1">
-              <p className="text-2xl font-data font-bold text-primary">{stats.pagadas + stats.aprobadas + stats.borrador}</p>
-              <p className="text-[10px] font-medium text-muted-foreground">Total Colillas</p>
+              <p className="text-3xl font-data font-bold text-primary">{stats.pagadas + stats.aprobadas + stats.borrador}</p>
+              <p className="text-[10px] font-medium text-muted-foreground">Colillas Totales</p>
             </div>
-            <div className="h-12 w-12">
+            <div className="h-14 w-14">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={pieData} innerRadius={15} outerRadius={24} paddingAngle={5} dataKey="value">
+                  <Pie data={pieData} innerRadius={18} outerRadius={26} paddingAngle={4} dataKey="value">
                     {pieData.map((entry, index) => (
                       <Cell key={`cell-${index}`} fill={entry.color} />
                     ))}
@@ -168,33 +221,33 @@ export default function PayrollDashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Main Chart */}
-        <Card className="lg:col-span-2 border-none shadow-sm overflow-hidden">
-          <CardHeader className="bg-white border-b">
-            <div className="flex items-center justify-between">
+        <Card className="lg:col-span-2 border-none shadow-sm overflow-hidden bg-white">
+          <CardHeader className="bg-white border-b px-6 py-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <CardTitle className="text-lg font-headline text-primary">Flujo Mensual de Nómina</CardTitle>
-                <CardDescription>Costo Empresa vs Neto Pagado</CardDescription>
+                <CardTitle className="text-lg font-headline font-bold text-primary">Flujo Mensual de Egresos</CardTitle>
+                <CardDescription>Comparativa entre Costo Real y Pago Neto</CardDescription>
               </div>
               <div className="flex gap-4">
-                <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-primary"></div><span className="text-[10px] font-bold uppercase">Costo</span></div>
-                <div className="flex items-center gap-2"><div className="w-3 h-3 rounded-full bg-secondary"></div><span className="text-[10px] font-bold uppercase">Neto</span></div>
+                <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-primary"></div><span className="text-[10px] font-black uppercase text-muted-foreground">Costo</span></div>
+                <div className="flex items-center gap-2"><div className="w-2.5 h-2.5 rounded-full bg-secondary"></div><span className="text-[10px] font-black uppercase text-muted-foreground">Neto</span></div>
               </div>
             </div>
           </CardHeader>
           <CardContent className="p-6">
-            <div className="h-[300px] w-full">
+            <div className="h-[320px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 10, fontWeight: 700}} />
-                  <YAxis axisLine={false} tickLine={false} tick={{fontSize: 10}} tickFormatter={(v) => `$${(v/1000000).toFixed(1)}M`} />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f5f5f5" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fontSize: 10, fontWeight: 700, fill: '#666'}} />
+                  <YAxis axisLine={false} tickLine={false} tick={{fontSize: 10, fill: '#999'}} tickFormatter={(v) => `$${(v/1000000).toFixed(1)}M`} />
                   <Tooltip 
-                    cursor={{fill: 'hsl(var(--muted)/0.3)'}}
-                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 25px rgba(0,0,0,0.1)' }}
+                    cursor={{fill: 'hsl(var(--muted)/0.2)'}}
+                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 30px rgba(0,0,0,0.08)' }}
                     formatter={(value: any) => [`$${value.toLocaleString()}`, ""]}
                   />
-                  <Bar dataKey="costo" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={24} />
-                  <Bar dataKey="neto" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} barSize={24} />
+                  <Bar dataKey="costo" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={28} />
+                  <Bar dataKey="neto" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} barSize={28} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -202,26 +255,32 @@ export default function PayrollDashboard() {
         </Card>
 
         {/* Breakdown Card */}
-        <Card className="border-none shadow-sm bg-primary text-white">
-          <CardHeader>
-            <CardTitle className="text-lg font-headline">Distribución de Periodo</CardTitle>
-            <CardDescription className="text-white/60">Registros por tipo de liquidación</CardDescription>
+        <Card className="border-none shadow-xl bg-primary text-white flex flex-col">
+          <CardHeader className="p-8">
+            <CardTitle className="text-2xl font-headline font-bold">Distribución de Ciclos</CardTitle>
+            <CardDescription className="text-white/60">Participación por tipo de periodo liquidado</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-6">
+          <CardContent className="flex-1 p-8 space-y-8">
             <DistributionItem label="Quincena 1 (Q1)" value={filteredData.filter(n => n.periodo === 'Q1').length} total={filteredData.length} color="bg-accent" />
             <DistributionItem label="Quincena 2 (Q2)" value={filteredData.filter(n => n.periodo === 'Q2').length} total={filteredData.length} color="bg-secondary" />
-            <DistributionItem label="Mensual Completo" value={filteredData.filter(n => n.periodo === 'MES').length} total={filteredData.length} color="bg-white/40" />
+            <DistributionItem label="Mensual Completo" value={filteredData.filter(n => n.periodo === 'MES').length} total={filteredData.length} color="bg-white/30" />
             
-            <div className="pt-6 border-t border-white/10 mt-6">
-              <div className="flex justify-between items-center mb-4">
-                <span className="text-sm opacity-70">Provisiones Estimadas</span>
-                <span className="text-lg font-data font-bold">
-                  ${filteredData.reduce((acc, curr) => acc + (curr.costoPatronal?.prestacionesSociales?.prima || 0) + (curr.costoPatronal?.prestacionesSociales?.cesantias || 0), 0).toLocaleString()}
+            <div className="pt-10 border-t border-white/10 mt-6">
+              <div className="flex flex-col gap-1 mb-6">
+                <span className="text-[10px] font-black uppercase tracking-widest text-white/50">Provisión Social Estimada</span>
+                <span className="text-3xl font-data font-bold">
+                  ${stats.totalProvisiones.toLocaleString()}
                 </span>
               </div>
-              <p className="text-[10px] text-white/50 leading-relaxed italic">
-                Cálculo basado en snapshot legal vigente en cada registro. Incluye Primas y Cesantías proyectadas.
-              </p>
+              <div className="p-4 bg-white/10 rounded-xl border border-white/5 space-y-2">
+                <p className="text-[10px] text-white/70 leading-relaxed italic flex items-center gap-2">
+                  <ShieldCheck className="w-3.5 h-3.5 text-accent" />
+                  Cálculo basado en snapshots legales al momento del registro.
+                </p>
+                <p className="text-[9px] text-white/50 uppercase font-bold tracking-tighter">
+                  Incluye Prima, Cesantías, Intereses y Vacaciones.
+                </p>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -232,20 +291,26 @@ export default function PayrollDashboard() {
 
 function KPIItem({ title, value, sub, icon, color }: { title: string, value: number, sub: string, icon: React.ReactNode, color: string }) {
   return (
-    <Card className="border-none shadow-sm group hover:scale-[1.02] transition-transform cursor-default">
+    <Card className="border-none shadow-sm group hover:scale-[1.02] transition-all duration-300 cursor-default bg-white">
       <CardContent className="p-6">
         <div className="flex justify-between items-start mb-4">
-          <div className={cn("p-2 rounded-xl", color === 'primary' ? 'bg-primary/10' : color === 'secondary' ? 'bg-secondary/10' : 'bg-accent/10')}>
+          <div className={cn("p-2.5 rounded-2xl", 
+            color === 'primary' ? 'bg-primary/10' : 
+            color === 'secondary' ? 'bg-secondary/10' : 'bg-accent/10'
+          )}>
             {icon}
           </div>
-          <Badge variant="outline" className="text-[9px] font-black uppercase opacity-0 group-hover:opacity-100 transition-opacity">Ver Detalle</Badge>
+          <Badge variant="outline" className="text-[8px] font-black uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity border-muted-foreground/20">Auditar</Badge>
         </div>
         <div className="space-y-1">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{title}</p>
-          <p className={cn("text-2xl font-data font-bold", color === 'secondary' ? 'text-secondary' : 'text-primary')}>
+          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">{title}</p>
+          <p className={cn("text-2xl font-data font-bold tracking-tight", 
+            color === 'secondary' ? 'text-secondary' : 
+            color === 'accent' ? 'text-accent' : 'text-primary'
+          )}>
             ${value.toLocaleString()}
           </p>
-          <p className="text-[10px] font-medium text-muted-foreground">{sub}</p>
+          <p className="text-[10px] font-medium text-muted-foreground/60">{sub}</p>
         </div>
       </CardContent>
     </Card>
@@ -255,13 +320,16 @@ function KPIItem({ title, value, sub, icon, color }: { title: string, value: num
 function DistributionItem({ label, value, total, color }: { label: string, value: number, total: number, color: string }) {
   const percentage = total > 0 ? (value / total) * 100 : 0;
   return (
-    <div className="space-y-2">
-      <div className="flex justify-between text-xs font-bold uppercase tracking-tighter">
+    <div className="space-y-3">
+      <div className="flex justify-between text-[11px] font-black uppercase tracking-widest">
         <span>{label}</span>
-        <span>{value}</span>
+        <span className="text-white/70">{value} registros</span>
       </div>
-      <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
-        <div className={cn("h-full rounded-full transition-all duration-1000", color)} style={{ width: `${percentage}%` }}></div>
+      <div className="h-2 w-full bg-white/10 rounded-full overflow-hidden">
+        <div 
+          className={cn("h-full rounded-full transition-all duration-1000 ease-in-out", color)} 
+          style={{ width: `${percentage}%` }}
+        ></div>
       </div>
     </div>
   );
