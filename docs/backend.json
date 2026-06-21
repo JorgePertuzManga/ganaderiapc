@@ -9,6 +9,8 @@
         "nit": { "type": "string" },
         "estado": { "enum": ["ACTIVO", "SUSPENDIDO", "CANCELADO"] },
         "maxFincas": { "type": "number" },
+        "maxUsuarios": { "type": "number" },
+        "maxAnimales": { "type": "number" },
         "tipoLicencia": { "enum": ["BASICO", "PREMIUM", "EMPRESARIAL"] }
       }
     },

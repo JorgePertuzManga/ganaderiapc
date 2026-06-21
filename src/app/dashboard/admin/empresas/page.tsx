@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -164,6 +165,8 @@ export default function EmpresasAdminPage() {
         estado: "ACTIVO",
         tipoLicencia: formData.get("tipoLicencia"),
         maxFincas: Number(formData.get("maxFincas")),
+        maxUsuarios: Number(formData.get("maxUsuarios")),
+        maxAnimales: Number(formData.get("maxAnimales")),
         fechaRegistro: serverTimestamp(),
         fechaVencimiento: Timestamp.fromDate(new Date(fechaVenc)),
       });
@@ -190,6 +193,8 @@ export default function EmpresasAdminPage() {
         estado: formData.get("estado"),
         tipoLicencia: formData.get("tipoLicencia"),
         maxFincas: Number(formData.get("maxFincas")),
+        maxUsuarios: Number(formData.get("maxUsuarios")),
+        maxAnimales: Number(formData.get("maxAnimales")),
         fechaVencimiento: Timestamp.fromDate(new Date(fechaVenc)),
       });
       toast({ title: "Empresa actualizada" });
@@ -226,11 +231,11 @@ export default function EmpresasAdminPage() {
                 <Plus className="w-4 h-4" /> Registrar Empresa
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[600px]">
+            <DialogContent className="sm:max-w-[700px]">
               <form onSubmit={handleCreateEmpresa}>
                 <DialogHeader>
                   <DialogTitle>Nueva Empresa Cliente</DialogTitle>
-                  <DialogDescription>Ingresa los datos fiscales y de licenciamiento.</DialogDescription>
+                  <DialogDescription>Ingresa los datos fiscales y los límites del paquete contratado.</DialogDescription>
                 </DialogHeader>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
                   <div className="md:col-span-2 space-y-2"><Label>Razón Social</Label><Input name="razonSocial" required /></div>
@@ -238,6 +243,16 @@ export default function EmpresasAdminPage() {
                   <div className="space-y-2"><Label>Email</Label><Input name="email" type="email" required /></div>
                   <div className="space-y-2"><Label>Teléfono</Label><Input name="telefono" required /></div>
                   <div className="space-y-2"><Label>Dirección</Label><Input name="direccion" required /></div>
+                  
+                  <div className="md:col-span-2 border-t pt-4 mt-2">
+                    <p className="text-xs font-black uppercase text-accent mb-4">Límites del Paquete</p>
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="space-y-2"><Label>Máx Fincas</Label><Input name="maxFincas" type="number" defaultValue={1} required /></div>
+                      <div className="space-y-2"><Label>Máx Usuarios</Label><Input name="maxUsuarios" type="number" defaultValue={5} required /></div>
+                      <div className="space-y-2"><Label>Máx Animales</Label><Input name="maxAnimales" type="number" defaultValue={100} required /></div>
+                    </div>
+                  </div>
+
                   <div className="space-y-2"><Label>Tipo Licencia</Label>
                     <Select name="tipoLicencia" defaultValue="BASICO">
                       <SelectTrigger><SelectValue /></SelectTrigger>
@@ -248,8 +263,7 @@ export default function EmpresasAdminPage() {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2"><Label>Capacidad Fincas</Label><Input name="maxFincas" type="number" defaultValue={1} required /></div>
-                  <div className="md:col-span-2 space-y-2"><Label>Vencimiento Licencia</Label><Input name="fechaVencimiento" type="date" required /></div>
+                  <div className="space-y-2"><Label>Vencimiento Licencia</Label><Input name="fechaVencimiento" type="date" required /></div>
                 </div>
                 <DialogFooter>
                   <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
@@ -342,17 +356,27 @@ export default function EmpresasAdminPage() {
 
       {isGlobalAdmin && (
         <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-          <DialogContent className="sm:max-w-[600px]">
+          <DialogContent className="sm:max-w-[700px]">
             {selectedEmpresa && (
               <form onSubmit={handleUpdateEmpresa}>
                 <DialogHeader>
                   <DialogTitle>Gestionar Empresa: {selectedEmpresa.razonSocial}</DialogTitle>
-                  <DialogDescription>Actualiza el estado o términos de la licencia.</DialogDescription>
+                  <DialogDescription>Actualiza el estado, términos de la licencia o límites de capacidad.</DialogDescription>
                 </DialogHeader>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
                   <div className="md:col-span-2 space-y-2"><Label>Razón Social</Label><Input name="razonSocial" defaultValue={selectedEmpresa.razonSocial} required /></div>
                   <div className="space-y-2"><Label>NIT</Label><Input name="nit" defaultValue={selectedEmpresa.nit} required /></div>
                   <div className="space-y-2"><Label>Email</Label><Input name="email" type="email" defaultValue={selectedEmpresa.email} required /></div>
+                  
+                  <div className="md:col-span-2 border-t pt-4 mt-2">
+                    <p className="text-xs font-black uppercase text-accent mb-4">Ajustar Límites de Capacidad</p>
+                    <div className="grid grid-cols-3 gap-4">
+                      <div className="space-y-2"><Label>Máx Fincas</Label><Input name="maxFincas" type="number" defaultValue={selectedEmpresa.maxFincas} required /></div>
+                      <div className="space-y-2"><Label>Máx Usuarios</Label><Input name="maxUsuarios" type="number" defaultValue={selectedEmpresa.maxUsuarios || 5} required /></div>
+                      <div className="space-y-2"><Label>Máx Animales</Label><Input name="maxAnimales" type="number" defaultValue={selectedEmpresa.maxAnimales || 100} required /></div>
+                    </div>
+                  </div>
+
                   <div className="space-y-2"><Label>Estado de Cuenta</Label>
                     <Select name="estado" defaultValue={selectedEmpresa.estado}>
                       <SelectTrigger><SelectValue /></SelectTrigger>
@@ -369,7 +393,6 @@ export default function EmpresasAdminPage() {
                       <SelectContent><SelectItem value="BASICO">Básico</SelectItem><SelectItem value="PREMIUM">Premium</SelectItem><SelectItem value="EMPRESARIAL">Empresarial</SelectItem></SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2"><Label>Capacidad Fincas</Label><Input name="maxFincas" type="number" defaultValue={selectedEmpresa.maxFincas} required /></div>
                   <div className="space-y-2"><Label>Vencimiento</Label><Input name="fechaVencimiento" type="date" defaultValue={selectedEmpresa.fechaVencimiento instanceof Timestamp ? format(selectedEmpresa.fechaVencimiento.toDate(), "yyyy-MM-dd") : ""} required /></div>
                   <div className="space-y-2"><Label>Teléfono</Label><Input name="telefono" defaultValue={selectedEmpresa.telefono} required /></div>
                   <div className="md:col-span-2 space-y-2"><Label>Dirección</Label><Input name="direccion" defaultValue={selectedEmpresa.direccion} required /></div>

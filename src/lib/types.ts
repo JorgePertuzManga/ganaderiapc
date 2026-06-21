@@ -26,6 +26,8 @@ export interface Empresa {
   estado: 'ACTIVO' | 'SUSPENDIDO' | 'CANCELADO';
   tipoLicencia: 'BASICO' | 'PREMIUM' | 'EMPRESARIAL';
   maxFincas: number;
+  maxUsuarios: number;
+  maxAnimales: number;
   fechaVencimiento: string | Timestamp;
 }
 
