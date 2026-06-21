@@ -14,15 +14,27 @@ service cloud.firestore {
       return request.auth != null && userDoc.role == 'Businessman';
     }
 
+    // Función para verificar si el usuario tiene un rol de operación (Rancher o Employee)
+    function isOperator() {
+      let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return request.auth != null && (userDoc.role == 'Rancher' || userDoc.role == 'Employee');
+    }
+
     // Perfiles de usuario globales
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
       allow read: if isGlobalAdmin();
     }
 
-    // Configuración Global (Solo Admin escribe, todos los autorizados leen para cálculos)
+    // Configuración Global
     match /configuracion/global {
       allow read: if request.auth != null;
+      allow write: if isGlobalAdmin();
+    }
+
+    // Regla para soportar collectionGroup en 'usuarios' (Necesario para Mis Fincas)
+    match /{path=**}/usuarios/{usuarioId} {
+      allow read: if request.auth != null && (isGlobalAdmin() || resource.data.email == request.auth.token.email);
       allow write: if isGlobalAdmin();
     }
 
@@ -30,30 +42,35 @@ service cloud.firestore {
     match /empresas/{empresaId} {
       allow read, write: if isGlobalAdmin();
       
-      // Permitir que el Gerente (Businessman) lea y edite su propia empresa
-      // Nota: En un sistema real, el Businessman debería estar vinculado a su empresaId
-      allow read: if request.auth != null && (isBusinessman() || exists(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)));
+      // Permitir lectura a gerentes y personal autorizado (por rol global para el prototipo)
+      allow read: if request.auth != null && (isBusinessman() || isOperator());
 
-      // Módulo de Nómina - Restringido a Admin y Gerente (Businessman)
+      // Módulo de Nómina - Restringido a Admin y Gerente
       match /nomina/{nominaId} {
         allow read, write: if isGlobalAdmin() || isBusinessman();
       }
 
       match /terceros/{terceroId} {
-        allow read, write: if isGlobalAdmin() || isBusinessman() || exists(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid));
+        allow read, write: if isGlobalAdmin() || isBusinessman() || isOperator();
       }
 
       match /fincas/{fincaId} {
         allow read, write: if isGlobalAdmin() || isBusinessman();
-        allow read: if request.auth != null && exists(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid));
+        allow read: if request.auth != null && (isBusinessman() || isOperator());
         
         match /empleados/{empleadoId} {
           allow read, write: if isGlobalAdmin() || isBusinessman();
         }
+
+        match /configuracion/{configId} {
+          allow read: if request.auth != null;
+          allow write: if isGlobalAdmin() || isBusinessman();
+        }
       }
 
       match /usuarios/{usuarioId} {
-        allow read, write: if isGlobalAdmin();
+        allow read: if request.auth != null && (isGlobalAdmin() || isBusinessman() || (resource != null && resource.data.email == request.auth.token.email));
+        allow write: if isGlobalAdmin();
       }
     }
     

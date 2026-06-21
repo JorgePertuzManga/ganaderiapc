@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { Finca, UsuarioEmpresa } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export default function MisFincasPage() {
   const { user } = useUser();
@@ -33,6 +34,7 @@ export default function MisFincasPage() {
       setLoading(true);
       try {
         // Consultar los accesos del usuario en cualquier subcolección de 'usuarios' de empresas
+        // Las reglas de seguridad ahora permiten esta consulta si el email coincide
         const userAccessQuery = query(
           collectionGroup(db, 'usuarios'), 
           where('email', '==', user.email),
@@ -63,7 +65,7 @@ export default function MisFincasPage() {
           }
         }
         
-        // Eliminar duplicados si una finca está asignada varias veces por error
+        // Eliminar duplicados
         const uniqueFincas = fincasList.filter((v, i, a) => a.findIndex(t => t.finca.id === v.finca.id) === i);
         setAssignedFincas(uniqueFincas);
       } catch (error) {
