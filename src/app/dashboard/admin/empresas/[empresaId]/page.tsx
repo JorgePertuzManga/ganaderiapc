@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useDoc, useCollection, useFirestore, useUser } from "@/firebase";
@@ -34,6 +35,7 @@ export default function EmpresaDetailPage() {
   const { data: fincasRaw, loading: loadingFincas } = useCollection(`empresas/${empresaId}/fincas`);
   const { data: tercerosRaw, loading: loadingTerceros } = useCollection(`empresas/${empresaId}/terceros`);
   const { data: usuariosRaw, loading: loadingUsuarios } = useCollection(`empresas/${empresaId}/usuarios`);
+  const { data: animalesRaw } = useCollection(`empresas/${empresaId}/animales`);
 
   if (loadingEmpresa) return <div className="flex flex-col items-center justify-center h-64 gap-4"><Loader2 className="w-8 h-8 animate-spin" /><p>Cargando empresa...</p></div>;
   if (!empresa) return <div className="p-12 text-center">Empresa no encontrada.</div>;
@@ -44,7 +46,7 @@ export default function EmpresaDetailPage() {
   return (
     <div className="space-y-8 animate-fade-in-up">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" asChild className="rounded-full">
+        <Button variant="ghost" size="icon" asChild className="rounded-full bg-white shadow-sm">
           <Link href="/dashboard/admin/empresas"><ArrowLeft className="w-5 h-5" /></Link>
         </Button>
         <div>
@@ -57,8 +59,14 @@ export default function EmpresaDetailPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-        <div className="lg:col-span-1 space-y-6">
-          <EmpresaInfoSidebar empresa={e} fincasCount={fincasRaw.length} isReadOnly={isReadOnly} />
+        <div className="lg:col-span-1">
+          <EmpresaInfoSidebar 
+            empresa={e} 
+            fincasCount={fincasRaw.length} 
+            usuariosCount={usuariosRaw.filter((u: any) => !u.eliminado).length}
+            animalesCount={animalesRaw.length}
+            isReadOnly={isReadOnly} 
+          />
         </div>
 
         <div className="lg:col-span-3">
@@ -90,7 +98,8 @@ export default function EmpresaDetailPage() {
                 fincas={fincasRaw as any} 
                 terceros={tercerosRaw as any} 
                 isReadOnly={isReadOnly} 
-                isGlobalAdmin={isGlobalAdmin} 
+                isGlobalAdmin={isGlobalAdmin}
+                maxUsuarios={e.maxUsuarios} 
               />
             </TabsContent>
           </Tabs>

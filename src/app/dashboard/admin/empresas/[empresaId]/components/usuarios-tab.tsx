@@ -7,7 +7,7 @@ import { UsuarioEmpresa, Finca, Tercero } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { UserPlus, Edit, Loader2, MapPin } from "lucide-react";
+import { UserPlus, Edit, Loader2, MapPin, AlertCircle } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,9 +25,10 @@ interface UsuariosTabProps {
   terceros: Tercero[];
   isReadOnly: boolean;
   isGlobalAdmin: boolean;
+  maxUsuarios: number;
 }
 
-export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly, isGlobalAdmin }: UsuariosTabProps) {
+export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly, isGlobalAdmin, maxUsuarios }: UsuariosTabProps) {
   const db = useFirestore();
   const { toast } = useToast();
   
@@ -62,6 +63,9 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
     });
   }, [usuarios, search, isGlobalAdmin]);
 
+  const activeUsersCount = usuarios.filter(u => !u.eliminado).length;
+  const limitReached = activeUsersCount >= maxUsuarios;
+
   const handleCreate = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setSaving(true);
@@ -85,13 +89,9 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
     };
 
     try {
-      // 1. Guardar en la subcolección de la empresa
       await addDoc(collection(db, `empresas/${empresaId}/usuarios`), payload);
-      
-      // 2. Guardar en la colección global de vinculaciones (Uso de setDoc para asegurar creación)
       const vinculacionId = `${normalizedEmail}_${empresaId}`;
       await setDoc(doc(db, "vinculaciones", vinculacionId), payload);
-
       toast({ title: "Acceso Creado Correctamente" });
       setIsCreateOpen(false);
     } catch (error) {
@@ -112,19 +112,15 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
       rol: formData.get("rol"),
       fincasAsignadas: assignedFincas,
       activo: formData.get("activo") === "on",
-      nombre: editingUsuario.nombre, // Mantener datos para la vinculación
+      nombre: editingUsuario.nombre,
       email: editingUsuario.email,
       empresaId: empresaId
     };
 
     try {
-      // Actualizar en subcolección
       await updateDoc(doc(db, `empresas/${empresaId}/usuarios`, editingUsuario.id), updates);
-      
-      // Actualizar o CREAR en vinculaciones (Reparación de datos antiguos usando setDoc con merge)
       const vinculacionId = `${editingUsuario.email.toLowerCase().trim()}_${empresaId}`;
       await setDoc(doc(db, "vinculaciones", vinculacionId), updates, { merge: true });
-
       toast({ title: "Acceso Actualizado y Sincronizado" });
       setIsEditOpen(false);
     } catch (error) {
@@ -134,38 +130,55 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
   };
 
   return (
-    <Card className="border-none shadow-sm overflow-hidden">
+    <Card className="border-none shadow-sm overflow-hidden bg-white">
       <DataTableFilterBar searchValue={search} onSearchChange={setSearch} onClear={() => setSearch("")}>
-        <Button size="sm" onClick={() => setIsCreateOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0 bg-primary font-bold"><UserPlus className="w-4 h-4" /> Nuevo Acceso</Button>
+        <div className="flex items-center gap-3">
+          {limitReached && !isReadOnly && (
+            <div className="hidden lg:flex items-center gap-2 text-destructive font-bold text-[10px] uppercase bg-destructive/5 px-3 py-2 rounded-lg border border-destructive/10">
+              <AlertCircle className="w-3 h-3" /> Límite Alcanzado
+            </div>
+          )}
+          <Button 
+            size="sm" 
+            onClick={() => setIsCreateOpen(true)} 
+            disabled={isReadOnly || limitReached} 
+            className="gap-2 shrink-0 bg-primary font-bold h-9"
+          >
+            <UserPlus className="w-4 h-4" /> Nuevo Acceso
+          </Button>
+        </div>
       </DataTableFilterBar>
       <div className="p-6">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredUsuarios.map(u => (
-            <Card key={u.id} className={cn("border-none shadow-sm bg-muted/5 flex flex-col justify-between", u.eliminado && "opacity-60")}>
-              <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <Card key={u.id} className={cn("border shadow-none bg-white flex flex-col justify-between transition-all", u.eliminado && "opacity-60")}>
+              <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
                 <div className="overflow-hidden">
-                  <CardTitle className="text-sm font-bold truncate">{u.nombre}</CardTitle>
-                  <CardDescription className="text-[10px] truncate">{u.email}</CardDescription>
+                  <CardTitle className="text-sm font-bold truncate text-primary">{u.nombre}</CardTitle>
+                  <CardDescription className="text-[10px] truncate font-medium">{u.email}</CardDescription>
                 </div>
-                <Badge className="text-[9px] uppercase font-black shrink-0" variant="secondary">{u.rol}</Badge>
+                <Badge className="text-[9px] uppercase font-black shrink-0 ml-2" variant="secondary">{u.rol.replace('_', ' ')}</Badge>
               </CardHeader>
-              <CardContent className="pt-2 space-y-3">
-                <div className="flex flex-wrap gap-1">
-                  {u.fincasAsignadas && u.fincasAsignadas.length > 0 ? (
-                    u.fincasAsignadas.map(fId => {
-                      const finca = fincas.find(f => f.id === fId);
-                      return finca ? (
-                        <Badge key={fId} variant="outline" className="text-[8px] font-bold border-primary/10 text-primary/70 bg-white h-5">
-                          <MapPin className="w-2 h-2 mr-1 opacity-50" /> {finca.nombre}
-                        </Badge>
-                      ) : null;
-                    })
-                  ) : (
-                    <span className="text-[9px] text-muted-foreground italic">Sin fincas asignadas</span>
-                  )}
+              <CardContent className="pt-2 space-y-4">
+                <div className="space-y-2">
+                  <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Fincas Permisadas</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {u.fincasAsignadas && u.fincasAsignadas.length > 0 ? (
+                      u.fincasAsignadas.map(fId => {
+                        const finca = fincas.find(f => f.id === fId);
+                        return finca ? (
+                          <Badge key={fId} variant="outline" className="text-[9px] font-bold border-muted-foreground/10 text-primary/70 bg-muted/30 h-5">
+                            <MapPin className="w-2.5 h-2.5 mr-1 opacity-50" /> {finca.nombre}
+                          </Badge>
+                        ) : null;
+                      })
+                    ) : (
+                      <span className="text-[9px] text-muted-foreground italic">Sin fincas asignadas</span>
+                    )}
+                  </div>
                 </div>
-                <div className="flex justify-start">
-                  <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-white hover:shadow-sm" onClick={() => { setEditingUsuario(u); setIsEditOpen(true); }} disabled={isReadOnly && !isGlobalAdmin}>
+                <div className="flex justify-end pt-2 border-t border-dashed">
+                  <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-muted/50" onClick={() => { setEditingUsuario(u); setIsEditOpen(true); }} disabled={isReadOnly}>
                     <Edit className="w-3.5 h-3.5" />
                   </Button>
                 </div>
@@ -176,7 +189,7 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
       </div>
 
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="sm:max-w-[650px]">
+        <DialogContent className="sm:max-w-[650px] max-h-[95vh] overflow-y-auto">
           <form onSubmit={handleCreate}>
             <DialogHeader><DialogTitle>Configurar Acceso</DialogTitle></DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
@@ -184,15 +197,30 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
                 <Label>Vincular Tercero</Label>
                 <Select value={selectedTercero} onValueChange={setSelectedTercero}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="max-h-64">
                     <SelectItem value="NONE">Manual (Sin tercero)</SelectItem>
                     {terceros.map(t => <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                <Label>Nombre</Label><Input value={userName} onChange={e => setUserName(e.target.value)} required readOnly={selectedTercero !== "NONE"} />
-                <Label>Email</Label><Input value={userEmail} onChange={e => setUserEmail(e.target.value.toLowerCase().trim())} type="email" required readOnly={selectedTercero !== "NONE"} />
-                <Label>Rol</Label>
-                <Select name="rol" defaultValue="Finca_Manager"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Company_Admin">Company Admin</SelectItem><SelectItem value="Finca_Manager">Finca Manager</SelectItem><SelectItem value="Third_Party_Read">Invitado (Lectura)</SelectItem></SelectContent></Select>
+                <div className="space-y-1.5">
+                  <Label>Nombre</Label>
+                  <Input value={userName} onChange={e => setUserName(e.target.value)} required readOnly={selectedTercero !== "NONE"} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Email</Label>
+                  <Input value={userEmail} onChange={e => setUserEmail(e.target.value.toLowerCase().trim())} type="email" required readOnly={selectedTercero !== "NONE"} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Rol</Label>
+                  <Select name="rol" defaultValue="Finca_Manager">
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Company_Admin">Company Admin</SelectItem>
+                      <SelectItem value="Finca_Manager">Finca Manager</SelectItem>
+                      <SelectItem value="Third_Party_Read">Invitado (Lectura)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
               <div className="space-y-4">
                 <Label>Haciendas Disponibles</Label>
@@ -205,39 +233,47 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
                 </div>
               </div>
             </div>
-            <DialogFooter><Button type="submit" disabled={saving}>{saving ? "Habilitando..." : "Habilitar Acceso"}</Button></DialogFooter>
+            <DialogFooter><Button type="submit" disabled={saving} className="bg-primary font-bold px-10">{saving ? "Habilitando..." : "Habilitar Acceso"}</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent className="sm:max-w-[650px]">
+        <DialogContent className="sm:max-w-[650px] max-h-[95vh] overflow-y-auto">
           {editingUsuario && (
             <form onSubmit={handleUpdate}>
               <DialogHeader><DialogTitle>Ajustar Acceso: {editingUsuario.nombre}</DialogTitle></DialogHeader>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
                 <div className="space-y-4">
-                  <Label>Rol</Label>
-                  <Select name="rol" defaultValue={editingUsuario.rol}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Company_Admin">Company Admin</SelectItem><SelectItem value="Finca_Manager">Finca Manager</SelectItem><SelectItem value="Third_Party_Read">Invitado (Lectura)</SelectItem></SelectContent></Select>
-                  <div className="flex items-center space-x-2 pt-4"><Checkbox id="activo_user" name="activo" defaultChecked={editingUsuario.activo} /><Label htmlFor="activo_user">Usuario Activo</Label></div>
-                  <div className="mt-4 p-3 bg-accent/10 rounded-lg border border-accent/20">
-                    <p className="text-[10px] text-accent-foreground font-medium leading-tight">
-                      Al guardar cambios, se sincronizará el acceso con el nuevo sistema de vinculaciones globales.
-                    </p>
+                  <div className="space-y-1.5">
+                    <Label>Rol en la Compañía</Label>
+                    <Select name="rol" defaultValue={editingUsuario.rol}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Company_Admin">Company Admin</SelectItem>
+                        <SelectItem value="Finca_Manager">Finca Manager</SelectItem>
+                        <SelectItem value="Third_Party_Read">Invitado (Lectura)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="flex items-center space-x-2 pt-4"><Checkbox id="activo_user" name="activo" defaultChecked={editingUsuario.activo} /><Label htmlFor="activo_user" className="font-bold text-primary">Usuario Activo</Label></div>
+                  <div className="mt-4 p-4 bg-accent/5 rounded-xl border border-accent/20">
+                    <p className="text-[10px] text-accent-foreground font-bold uppercase leading-tight tracking-widest mb-1">Nota Técnica</p>
+                    <p className="text-[10px] text-primary/60 leading-tight">Al guardar, se sincronizarán los permisos con el módulo de vinculaciones globales.</p>
                   </div>
                 </div>
                 <div className="space-y-4">
                   <Label>Fincas Asignadas</Label>
-                  <div className="border rounded-xl p-4 h-64 overflow-y-auto">
+                  <div className="border rounded-xl p-4 h-64 overflow-y-auto bg-muted/5">
                     {fincas.map(f => (
-                      <div key={f.id} className="flex items-center space-x-2 mb-2">
-                        <Checkbox id={`edit_finca_${f.id}`} name={`edit_finca_${f.id}`} defaultChecked={editingUsuario.fincasAsignadas?.includes(f.id!)} /><label htmlFor={`edit_finca_${f.id}`} className="text-sm">{f.nombre}</label>
+                      <div key={f.id} className="flex items-center space-x-2 mb-3">
+                        <Checkbox id={`edit_finca_${f.id}`} name={`edit_finca_${f.id}`} defaultChecked={editingUsuario.fincasAsignadas?.includes(f.id!)} /><label htmlFor={`edit_finca_${f.id}`} className="text-sm font-medium">{f.nombre}</label>
                       </div>
                     ))}
                   </div>
                 </div>
               </div>
-              <DialogFooter><Button type="submit" disabled={saving}>Guardar y Sincronizar</Button></DialogFooter>
+              <DialogFooter><Button type="submit" disabled={saving} className="bg-primary font-bold px-10">Guardar y Sincronizar</Button></DialogFooter>
             </form>
           )}
         </DialogContent>
