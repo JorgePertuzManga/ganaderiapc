@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useDoc, useCollection, useFirestore, useUser } from "@/firebase";
@@ -11,8 +10,7 @@ import {
   Map, 
   Users2, 
   Shield, 
-  ArrowLeft, 
-  DollarSign
+  ArrowLeft
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -24,13 +22,11 @@ import { EmpresaInfoSidebar } from "./components/empresa-info-sidebar";
 import { FincasTab } from "./components/fincas-tab";
 import { TercerosTab } from "./components/terceros-tab";
 import { UsuariosTab } from "./components/usuarios-tab";
-import { NominaTab } from "./components/nomina-tab";
 
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
   const { user: currentUser } = useUser();
   const { data: userProfile } = useDoc(currentUser ? `users/${currentUser.uid}` : null);
-  const { data: globalConfig } = useDoc('configuracion/global');
   
   const isGlobalAdmin = userProfile?.role === 'Administrator';
 
@@ -38,7 +34,6 @@ export default function EmpresaDetailPage() {
   const { data: fincasRaw, loading: loadingFincas } = useCollection(`empresas/${empresaId}/fincas`);
   const { data: tercerosRaw, loading: loadingTerceros } = useCollection(`empresas/${empresaId}/terceros`);
   const { data: usuariosRaw, loading: loadingUsuarios } = useCollection(`empresas/${empresaId}/usuarios`);
-  const { data: nominaRaw, loading: loadingNomina } = useCollection(`empresas/${empresaId}/nomina`);
 
   if (loadingEmpresa) return <div className="flex flex-col items-center justify-center h-64 gap-4"><Loader2 className="w-8 h-8 animate-spin" /><p>Cargando empresa...</p></div>;
   if (!empresa) return <div className="p-12 text-center">Empresa no encontrada.</div>;
@@ -78,9 +73,6 @@ export default function EmpresaDetailPage() {
               <TabsTrigger value="usuarios" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
                 <Shield className="w-4 h-4 mr-2" /> Usuarios Empresa ({usuariosRaw.length})
               </TabsTrigger>
-              <TabsTrigger value="nomina" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
-                <DollarSign className="w-4 h-4 mr-2" /> Nómina ({nominaRaw.length})
-              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="fincas" className="pt-6">
@@ -99,17 +91,6 @@ export default function EmpresaDetailPage() {
                 terceros={tercerosRaw as any} 
                 isReadOnly={isReadOnly} 
                 isGlobalAdmin={isGlobalAdmin} 
-              />
-            </TabsContent>
-
-            <TabsContent value="nomina" className="pt-6">
-              <NominaTab 
-                empresaId={empresaId as string} 
-                nomina={nominaRaw as any} 
-                terceros={tercerosRaw as any} 
-                fincas={fincasRaw as any} 
-                globalConfig={globalConfig as any} 
-                isReadOnly={isReadOnly} 
               />
             </TabsContent>
           </Tabs>
