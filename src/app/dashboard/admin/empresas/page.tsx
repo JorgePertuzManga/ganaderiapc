@@ -27,7 +27,9 @@ import {
   Smartphone,
   CheckCircle2,
   XCircle,
-  ShieldAlert
+  ShieldAlert,
+  Users,
+  Dog as Cow
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { 
@@ -231,7 +233,7 @@ export default function EmpresasAdminPage() {
                 <Plus className="w-4 h-4" /> Registrar Empresa
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[700px]">
+            <DialogContent className="sm:max-w-[700px] max-h-[95vh] overflow-y-auto">
               <form onSubmit={handleCreateEmpresa}>
                 <DialogHeader>
                   <DialogTitle>Nueva Empresa Cliente</DialogTitle>
@@ -309,9 +311,9 @@ export default function EmpresasAdminPage() {
                   <TableRow>
                     <TableHead className="font-bold">Empresa</TableHead>
                     <TableHead className="font-bold">NIT</TableHead>
-                    <TableHead className="font-bold">Licencia</TableHead>
+                    <TableHead className="font-bold">Plan</TableHead>
                     <TableHead className="font-bold">Estado</TableHead>
-                    <TableHead className="font-bold text-center">Fincas</TableHead>
+                    <TableHead className="font-bold text-center">Capacidad (F/U/A)</TableHead>
                     <TableHead className="font-bold text-right">Vencimiento</TableHead>
                     <TableHead className="w-20"></TableHead>
                   </TableRow>
@@ -356,7 +358,7 @@ export default function EmpresasAdminPage() {
 
       {isGlobalAdmin && (
         <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-          <DialogContent className="sm:max-w-[700px]">
+          <DialogContent className="sm:max-w-[700px] max-h-[95vh] overflow-y-auto">
             {selectedEmpresa && (
               <form onSubmit={handleUpdateEmpresa}>
                 <DialogHeader>
@@ -426,7 +428,13 @@ function EmpresaTableRow({ empresa, onEdit, isGlobalAdmin }: { empresa: Empresa,
       <TableCell className="font-data text-xs">{empresa.nit}</TableCell>
       <TableCell><Badge variant="outline" className="text-[9px] font-black uppercase tracking-tighter">{empresa.tipoLicencia}</Badge></TableCell>
       <TableCell><Badge className={cn("text-[9px] font-black", getStatusColor(empresa.estado))}>{empresa.estado}</Badge></TableCell>
-      <TableCell className="text-center font-bold">{empresa.maxFincas}</TableCell>
+      <TableCell className="text-center">
+        <div className="flex flex-col gap-0.5 items-center">
+          <span className="text-[10px] font-bold text-primary">F:{empresa.maxFincas}</span>
+          <span className="text-[10px] font-bold text-accent">U:{empresa.maxUsuarios}</span>
+          <span className="text-[10px] font-bold text-secondary">A:{empresa.maxAnimales}</span>
+        </div>
+      </TableCell>
       <TableCell className="text-right"><Badge className={cn("font-data border-none px-3 text-[10px]", badgeClass)}>{format(expirationDate, "dd/MM/yyyy")}</Badge></TableCell>
       <TableCell><div className="flex items-center justify-end gap-1">{isGlobalAdmin && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit}><Edit className="w-4 h-4" /></Button>}<Button variant="ghost" size="icon" className="h-8 w-8" asChild><Link href={`/dashboard/admin/empresas/${empresa.id}`}><ChevronRight className="w-4 h-4" /></Link></Button></div></TableCell>
     </TableRow>
@@ -440,7 +448,26 @@ function EmpresaMobileCard({ empresa, onEdit, isGlobalAdmin }: { empresa: Empres
       <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0"><Link href={`/dashboard/admin/empresas/${empresa.id}`} className="font-bold text-primary truncate flex-1 pr-2">{empresa.razonSocial}</Link><Badge className={cn("text-[9px] font-black uppercase shrink-0", getStatusColor(empresa.estado))}>{empresa.estado}</Badge></CardHeader>
       <CardContent className="p-4 pt-0 space-y-3">
         <div className="flex items-center gap-2 text-[10px] text-muted-foreground mb-2"><Smartphone className="w-3 h-3" /> {empresa.telefono} | <Mail className="w-3 h-3" /> {empresa.email}</div>
-        <div className="grid grid-cols-2 gap-2 py-2 border-t border-b bg-muted/5"><div><p className="text-[9px] uppercase font-bold text-muted-foreground">NIT</p><p className="text-xs font-data">{empresa.nit}</p></div><div className="text-right"><p className="text-[9px] uppercase font-bold text-muted-foreground">Licencia</p><Badge variant="outline" className="text-[9px] h-5 px-2 font-black">{empresa.tipoLicencia}</Badge></div></div>
+        <div className="grid grid-cols-2 gap-2 py-2 border-t bg-muted/5">
+          <div><p className="text-[9px] uppercase font-bold text-muted-foreground">NIT</p><p className="text-xs font-data">{empresa.nit}</p></div>
+          <div className="text-right"><p className="text-[9px] uppercase font-bold text-muted-foreground">Plan</p><Badge variant="outline" className="text-[9px] h-5 px-2 font-black">{empresa.tipoLicencia}</Badge></div>
+        </div>
+        
+        <div className="grid grid-cols-3 gap-2 py-2 border-y bg-muted/5">
+          <div className="text-center">
+            <p className="text-[8px] uppercase font-bold text-muted-foreground">Fincas</p>
+            <div className="flex items-center justify-center gap-1"><Building2 className="w-2 h-2 text-primary" /><span className="text-xs font-data font-bold">{empresa.maxFincas}</span></div>
+          </div>
+          <div className="text-center border-x">
+            <p className="text-[8px] uppercase font-bold text-muted-foreground">Usuarios</p>
+            <div className="flex items-center justify-center gap-1"><Users className="w-2 h-2 text-accent" /><span className="text-xs font-data font-bold">{empresa.maxUsuarios}</span></div>
+          </div>
+          <div className="text-center">
+            <p className="text-[8px] uppercase font-bold text-muted-foreground">Animales</p>
+            <div className="flex items-center justify-center gap-1"><Cow className="w-2 h-2 text-secondary" /><span className="text-xs font-data font-bold">{empresa.maxAnimales}</span></div>
+          </div>
+        </div>
+
         <div className="flex justify-between items-end gap-2 pt-1"><div className="flex-1"><p className="text-[9px] uppercase font-bold text-muted-foreground mb-1">Vence en</p><Badge className={cn("font-data border-none px-3 w-full justify-center h-7 text-[10px]", badgeClass)}>{format(expirationDate, "dd/MM/yyyy")}</Badge></div><div className="flex gap-1 shrink-0">{isGlobalAdmin && <Button variant="outline" size="sm" className="h-9 w-9 p-0" onClick={onEdit}><Edit className="w-4 h-4" /></Button>}<Button size="sm" className="h-9 px-3" asChild><Link href={`/dashboard/admin/empresas/${empresa.id}`}><ChevronRight className="w-4 h-4" /></Link></Button></div></div>
       </CardContent>
     </Card>
