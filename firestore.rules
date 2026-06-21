@@ -33,6 +33,7 @@ service cloud.firestore {
     }
 
     // Regla para soportar collectionGroup en 'usuarios' (Necesario para Mis Fincas)
+    // Permite que un usuario busque en qué empresas está registrado comparando por su email
     match /{path=**}/usuarios/{usuarioId} {
       allow read: if request.auth != null && (isGlobalAdmin() || resource.data.email == request.auth.token.email);
       allow write: if isGlobalAdmin();
@@ -42,7 +43,7 @@ service cloud.firestore {
     match /empresas/{empresaId} {
       allow read, write: if isGlobalAdmin();
       
-      // Permitir lectura a gerentes y personal autorizado (por rol global para el prototipo)
+      // Permitir lectura a gerentes y personal operativo invitado
       allow read: if request.auth != null && (isBusinessman() || isOperator());
 
       // Módulo de Nómina - Restringido a Admin y Gerente

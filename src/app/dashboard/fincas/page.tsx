@@ -33,12 +33,10 @@ export default function MisFincasPage() {
       
       setLoading(true);
       try {
-        // Consultar los accesos del usuario en cualquier subcolección de 'usuarios' de empresas
-        // Las reglas de seguridad ahora permiten esta consulta si el email coincide
+        // Se simplifica la consulta para buscar solo por email y evitar requerir un índice compuesto
         const userAccessQuery = query(
           collectionGroup(db, 'usuarios'), 
-          where('email', '==', user.email),
-          where('activo', '==', true)
+          where('email', '==', user.email)
         );
         
         const accessSnapshot = await getDocs(userAccessQuery);
@@ -47,6 +45,10 @@ export default function MisFincasPage() {
         // Por cada acceso concedido, obtener la información de las fincas
         for (const accessDoc of accessSnapshot.docs) {
           const accessData = accessDoc.data() as UsuarioEmpresa;
+          
+          // Filtrado manual del estado activo para evitar el error de índice de Firebase
+          if (!accessData.activo) continue;
+
           // El ID de la empresa es el padre del documento de acceso (empresas/{empresaId}/usuarios/{id})
           const empresaId = accessDoc.ref.parent.parent?.id;
           
