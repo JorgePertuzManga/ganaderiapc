@@ -40,9 +40,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { format } from "date-fns";
-import { LineChart, Line, ResponsiveContainer } from 'recharts';
+import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts';
 
-// Mock data para los gráficos de tendencia (Sparklines)
+// Mock data para los gráficos de tendencia (Sparklines) - Representan evolución de carga U.G.G
 const MOCK_CHART_TOTAL = [{ v: 10 }, { v: 25 }, { v: 18 }, { v: 42 }, { v: 30 }, { v: 50 }];
 const MOCK_CHART_LECHE = [{ v: 40 }, { v: 30 }, { v: 45 }, { v: 35 }, { v: 55 }, { v: 48 }];
 const MOCK_CHART_CARNE = [{ v: 15 }, { v: 20 }, { v: 12 }, { v: 28 }, { v: 22 }, { v: 35 }];
@@ -575,12 +575,26 @@ function KPICard({
           <div className="h-10 w-24 -mb-2">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
+                <Tooltip 
+                  content={({ active, payload }) => {
+                    if (active && payload && payload.length) {
+                      return (
+                        <div className="bg-white px-2 py-1 border rounded shadow-md text-[10px] font-bold text-primary">
+                          {Number(payload[0].value).toFixed(1)} U.G.G
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                  cursor={{ stroke: chartColor, strokeWidth: 1, strokeDasharray: '3 3' }}
+                />
                 <Line 
                   type="monotone" 
                   dataKey="v" 
                   stroke={chartColor} 
                   strokeWidth={2} 
                   dot={false} 
+                  activeDot={{ r: 4, strokeWidth: 0 }}
                 />
               </LineChart>
             </ResponsiveContainer>
