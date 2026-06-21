@@ -109,9 +109,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!profile) return null;
 
-  // Soporte para variaciones de rol Administrator/admin
-  const userRole = profile.role?.toLowerCase() || "";
-  const isGlobalAdmin = userRole === 'admin' || userRole === 'administrator';
+  // Unificación del rol de administrador global
+  const isGlobalAdmin = profile.role === 'Administrator';
 
   const menuItems = [
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
@@ -132,14 +131,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   ];
 
   const roleLabels: Record<string, string> = {
-    admin: "Administrador Global",
-    administrator: "Administrador Global",
+    Administrator: "Administrador Global",
     manager: "Gerente de Empresa",
     rancher: "Ganadero",
     employee: "Empleado"
   };
   
-  const currentRoleLabel = roleLabels[userRole] || profile.role || "Usuario";
+  const currentRoleLabel = roleLabels[profile.role] || profile.role || "Usuario";
 
   return (
     <SidebarProvider defaultOpen={true}>

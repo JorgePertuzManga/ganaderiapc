@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -62,7 +63,8 @@ export default function EmpresaDetailPage() {
   const { user: currentUser } = useUser();
   const { data: userProfile } = useDoc(currentUser ? `users/${currentUser.uid}` : null);
   
-  const isGlobalAdmin = userProfile?.role?.toLowerCase() === 'administrator' || userProfile?.role?.toLowerCase() === 'admin';
+  // Unificación del rol global a 'Administrator'
+  const isGlobalAdmin = userProfile?.role === 'Administrator';
 
   const { data: empresa, loading: loadingEmpresa } = useDoc(`empresas/${empresaId}`);
   const { data: fincasRaw, loading: loadingFincas } = useCollection(`empresas/${empresaId}/fincas`);
