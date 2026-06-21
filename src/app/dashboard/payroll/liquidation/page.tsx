@@ -4,7 +4,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useFirestore, useCollection, useDoc, useUser } from "@/firebase";
 import { NominaRegistro, Tercero, Finca, GlobalConfig, UsuarioEmpresa, NominaNovedad } from "@/lib/types";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
@@ -77,7 +77,7 @@ export default function LiquidationPage() {
     findLinkedEmpresa();
   }, [user, db, profile]);
   
-  const { data: nominaRaw } = useCollection(empresaId ? `empresas/${empresaId}/nomina` : null);
+  const { data: nominaRaw, loading: loadingNomina } = useCollection(empresaId ? `empresas/${empresaId}/nomina` : null);
   const { data: tercerosRaw } = useCollection(empresaId ? `empresas/${empresaId}/terceros` : null);
   const { data: fincasRaw } = useCollection(empresaId ? `empresas/${empresaId}/fincas` : null);
   const { data: globalConfigRaw } = useDoc('configuracion/global');
@@ -106,8 +106,14 @@ export default function LiquidationPage() {
   }, [nominaRaw, isGlobalAdmin, assignedFincaIds]);
 
   const terceros = useMemo(() => {
-    return ((tercerosRaw as Tercero[]) || []).filter(t => t.activo);
-  }, [tercerosRaw]);
+    return ((tercerosRaw as Tercero[]) || []).filter(t => {
+      if (!t.activo) return false;
+      if (isGlobalAdmin && assignedFincaIds.length === 0) return true;
+      // Para nómina, a menudo los terceros están vinculados a la finca, pero aquí listamos todos los de la empresa
+      // que estén bajo la jurisdicción del usuario (todas las fincas de la empresa para Company_Admin o específicas para Finca_Manager)
+      return true; 
+    });
+  }, [tercerosRaw, isGlobalAdmin, assignedFincaIds]);
 
   const fincas = useMemo(() => {
     return ((fincasRaw as Finca[]) || []).filter(f => {
@@ -424,7 +430,7 @@ export default function LiquidationPage() {
           <h1 className="text-3xl font-headline font-bold text-primary">Liquidación Periódica</h1>
           <p className="text-muted-foreground">Gestión financiera de colillas de pago y costos operativos.</p>
         </div>
-        <Button onClick={() => { setIsNominaOpen(true); setPendingNovedades([]); }} className="bg-primary hover:bg-secondary text-white font-bold gap-2 h-11 px-6 rounded-xl shadow-md">
+        <Button onClick={() => { setIsNominaOpen(true); setPendingNovedades([]); }} className="bg-primary hover:bg-secondary text-white font-bold gap-2 h-11 px-6 rounded-xl shadow-md w-full md:w-auto">
           <Calculator className="w-4 h-4" /> Nueva Liquidación
         </Button>
       </div>
@@ -433,7 +439,7 @@ export default function LiquidationPage() {
         <DataTableFilterBar 
           searchValue={search} 
           onSearchChange={setSearch} 
-          placeholder="Buscar por nombre del colaborador..."
+          placeholder="Buscar colaborador..."
           onClear={() => { 
             setSearch(""); 
             setYearFilter("ALL"); 
@@ -441,52 +447,100 @@ export default function LiquidationPage() {
             setPeriodoTypeFilter("ALL");
           }}
         >
-          <Select value={yearFilter} onValueChange={setYearFilter}>
-            <SelectTrigger className="w-[100px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Año" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Años</SelectItem>
-              {availableYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={monthFilter} onValueChange={setMonthFilter}>
-            <SelectTrigger className="w-[120px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Mes" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Meses</SelectItem>
-              {meses.map((m, i) => <SelectItem key={i} value={(i+1).toString()}>{m}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={periodoTypeFilter} onValueChange={setPeriodoTypeFilter}>
-            <SelectTrigger className="w-[120px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Periodo" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todo Periodo</SelectItem>
-              <SelectItem value="Q1">Quincena 1</SelectItem>
-              <SelectItem value="Q2">Quincena 2</SelectItem>
-              <SelectItem value="MES">Mes Completo</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full lg:w-auto">
+            <Select value={yearFilter} onValueChange={setYearFilter}>
+              <SelectTrigger className="w-full sm:w-[90px] h-9 text-[10px] font-black uppercase bg-white"><SelectValue placeholder="Año" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Años</SelectItem>
+                {availableYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={monthFilter} onValueChange={setMonthFilter}>
+              <SelectTrigger className="w-full sm:w-[110px] h-9 text-[10px] font-black uppercase bg-white"><SelectValue placeholder="Mes" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Meses</SelectItem>
+                {meses.map((m, i) => <SelectItem key={i} value={(i+1).toString()}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={periodoTypeFilter} onValueChange={setPeriodoTypeFilter}>
+              <SelectTrigger className="w-full sm:w-[120px] h-9 text-[10px] font-black uppercase bg-white"><SelectValue placeholder="Periodo" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todo</SelectItem>
+                <SelectItem value="Q1">Quincena 1</SelectItem>
+                <SelectItem value="Q2">Quincena 2</SelectItem>
+                <SelectItem value="MES">Mes</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </DataTableFilterBar>
 
-        <Table>
-          <TableHeader className="bg-muted/30">
-            <TableRow>
-              <TableHead className="text-[10px] uppercase font-black py-4">Periodo / Estado</TableHead>
-              <TableHead className="text-[10px] uppercase font-black">Colaborador</TableHead>
-              <TableHead className="text-right text-[10px] uppercase font-black">Neto a Pagar</TableHead>
-              <TableHead className="text-right text-[10px] uppercase font-black">Costo Empresa</TableHead>
-              <TableHead className="w-24 text-center text-[10px] uppercase font-black">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paginatedNomina.map(n => (
-              <TableRow key={n.id} className="group hover:bg-muted/10 transition-colors">
-                <TableCell className="py-5">
-                  <div className="flex flex-col gap-1.5">
+        {/* VISTA DESKTOP: TABLA */}
+        <div className="hidden md:block">
+          <Table>
+            <TableHeader className="bg-muted/30">
+              <TableRow>
+                <TableHead className="text-[10px] uppercase font-black py-4">Periodo / Estado</TableHead>
+                <TableHead className="text-[10px] uppercase font-black">Colaborador</TableHead>
+                <TableHead className="text-right text-[10px] uppercase font-black">Neto a Pagar</TableHead>
+                <TableHead className="text-right text-[10px] uppercase font-black">Costo Empresa</TableHead>
+                <TableHead className="w-24 text-center text-[10px] uppercase font-black">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paginatedNomina.map(n => (
+                <TableRow key={n.id} className="group hover:bg-muted/10 transition-colors">
+                  <TableCell className="py-5">
+                    <div className="flex flex-col gap-1.5">
+                      <span className="font-data font-bold text-primary text-sm flex items-center gap-1.5">
+                        <Calendar className="w-3 h-3 opacity-40" />
+                        {(n.año || '')}-{(n.mes || '')}-{n.periodo}
+                      </span>
+                      <Badge variant="outline" className={cn(
+                        "text-[9px] w-fit font-black tracking-widest px-2 h-5", 
+                        n.estado === 'PAGADO' ? 'text-secondary border-secondary/20 bg-secondary/5' : 
+                        n.estado === 'APROBADO' ? 'text-primary border-primary/20 bg-primary/5' :
+                        'text-accent border-accent/20 bg-accent/5'
+                      )}>
+                        {n.estado}
+                      </Badge>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <div className="bg-muted/50 p-2 rounded-lg"><User className="w-4 h-4 text-muted-foreground" /></div>
+                      <div className="flex flex-col">
+                        <span className="font-bold text-sm text-foreground">{n.terceroNombre}</span>
+                        <span className="text-[10px] text-muted-foreground uppercase font-medium tracking-tight">{n.fincaNombre}</span>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right font-data font-bold text-secondary text-sm">{formatCurrency(n.netoPagar || 0)}</TableCell>
+                  <TableCell className="text-right font-data font-bold text-primary text-sm">{formatCurrency(n.costoTotalEmpresa || 0)}</TableCell>
+                  <TableCell>
+                    <div className="flex justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white hover:shadow-sm" onClick={() => { setSelectedRecord(n); setIsEditOpen(true); }}><Edit className="w-3.5 h-3.5" /></Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => { setSelectedRecord(n); setIsDeleteAlertOpen(true); }}><Trash2 className="w-3.5 h-3.5" /></Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+
+        {/* VISTA MOBILE: CARDS */}
+        <div className="grid grid-cols-1 gap-4 md:hidden p-4 bg-muted/5">
+          {paginatedNomina.map(n => (
+            <Card key={n.id} className="border shadow-none overflow-hidden bg-white">
+              <CardContent className="p-4 space-y-4">
+                <div className="flex justify-between items-start">
+                  <div className="flex flex-col gap-1">
                     <span className="font-data font-bold text-primary text-sm flex items-center gap-1.5">
-                      <Calendar className="w-3 h-3 opacity-40" />
+                      <Calendar className="w-3 h-3 text-accent" />
                       {(n.año || '')}-{(n.mes || '')}-{n.periodo}
                     </span>
                     <Badge variant="outline" className={cn(
-                      "text-[9px] w-fit font-black tracking-widest px-2 h-5", 
+                      "text-[9px] w-fit font-black tracking-widest uppercase h-5", 
                       n.estado === 'PAGADO' ? 'text-secondary border-secondary/20 bg-secondary/5' : 
                       n.estado === 'APROBADO' ? 'text-primary border-primary/20 bg-primary/5' :
                       'text-accent border-accent/20 bg-accent/5'
@@ -494,41 +548,42 @@ export default function LiquidationPage() {
                       {n.estado}
                     </Badge>
                   </div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-3">
-                    <div className="bg-muted/50 p-2 rounded-lg">
-                      <User className="w-4 h-4 text-muted-foreground" />
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="font-bold text-sm text-foreground">{n.terceroNombre}</span>
-                      <span className="text-[10px] text-muted-foreground uppercase font-medium tracking-tight">{n.fincaNombre}</span>
-                    </div>
+                  <div className="flex gap-1">
+                    <Button variant="ghost" size="icon" className="h-9 w-9 bg-muted/20" onClick={() => { setSelectedRecord(n); setIsEditOpen(true); }}><Edit className="w-4 h-4" /></Button>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive bg-destructive/5" onClick={() => { setSelectedRecord(n); setIsDeleteAlertOpen(true); }}><Trash2 className="w-4 h-4" /></Button>
                   </div>
-                </TableCell>
-                <TableCell className="text-right font-data font-bold text-secondary text-sm">
-                  {formatCurrency(n.netoPagar || 0)}
-                </TableCell>
-                <TableCell className="text-right font-data font-bold text-primary text-sm">
-                  {formatCurrency(n.costoTotalEmpresa || 0)}
-                </TableCell>
-                <TableCell>
-                  <div className="flex justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white hover:shadow-sm" onClick={() => { setSelectedRecord(n); setIsEditOpen(true); }}><Edit className="w-3.5 h-3.5" /></Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => { setSelectedRecord(n); setIsDeleteAlertOpen(true); }}><Trash2 className="w-3.5 h-3.5" /></Button>
+                </div>
+
+                <div className="flex items-center gap-3 py-3 border-y border-dashed">
+                  <div className="bg-muted p-2 rounded-lg"><User className="w-4 h-4 text-muted-foreground" /></div>
+                  <div className="flex flex-col">
+                    <span className="font-bold text-sm text-primary">{n.terceroNombre}</span>
+                    <span className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">{n.fincaNombre}</span>
                   </div>
-                </TableCell>
-              </TableRow>
-            ))}
-            {paginatedNomina.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} className="h-40 text-center text-muted-foreground italic">
-                  No se encontraron registros de nómina con los criterios actuales.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <p className="text-[9px] uppercase font-bold text-muted-foreground">Neto a Pagar</p>
+                    <p className="text-base font-data font-bold text-secondary leading-none">{formatCurrency(n.netoPagar || 0)}</p>
+                  </div>
+                  <div className="space-y-1 text-right">
+                    <p className="text-[9px] uppercase font-bold text-muted-foreground">Costo Empresa</p>
+                    <p className="text-base font-data font-bold text-primary leading-none">{formatCurrency(n.costoTotalEmpresa || 0)}</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {paginatedNomina.length === 0 && !loadingNomina && (
+          <div className="h-40 flex flex-col items-center justify-center text-center p-8 text-muted-foreground italic">
+            <AlertCircle className="w-12 h-12 mb-4 opacity-10" />
+            No se encontraron registros de nómina.
+          </div>
+        )}
+
         <DataTablePagination 
           totalItems={filteredNomina.length} 
           pageSize={pageSize} 
@@ -539,8 +594,9 @@ export default function LiquidationPage() {
         />
       </Card>
 
+      {/* DIALOGO DE REGISTRO / EDICION */}
       <Dialog open={isNominaOpen || isEditOpen} onOpenChange={(v) => { if(!v) { setIsNominaOpen(false); setIsEditOpen(false); } }}>
-        <DialogContent className="sm:max-w-[850px] max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-[850px] max-h-[95vh] overflow-y-auto">
           <form onSubmit={(e) => { e.preventDefault(); handleSave(isEditOpen); }}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-2xl font-headline">
@@ -552,7 +608,7 @@ export default function LiquidationPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 py-6">
               <div className="lg:col-span-7 space-y-6">
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-tighter">Colaborador (Tercero)</Label>
                     <Select value={formData.terceroId} onValueChange={(v) => setFormData({...formData, terceroId: v})} required disabled={isEditOpen}>
