@@ -42,6 +42,7 @@ export default function LiquidationPage() {
   const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   
   const [empresaId, setEmpresaId] = useState<string | null>(null);
+  const [assignedFincaIds, setAssignedFincaIds] = useState<string[]>([]);
   const [loadingContext, setLoadingContext] = useState(true);
 
   useEffect(() => {
@@ -54,12 +55,16 @@ export default function LiquidationPage() {
         const email = user.email.toLowerCase().trim();
         const q = query(collection(db, "vinculaciones"), where("email", "==", email), where("activo", "==", true));
         const snap = await getDocs(q);
+        
         if (!snap.empty) {
-          setEmpresaId((snap.docs[0].data() as UsuarioEmpresa).empresaId);
+          const vData = snap.docs[0].data() as UsuarioEmpresa;
+          setEmpresaId(vData.empresaId);
+          setAssignedFincaIds(vData.fincasAsignadas || []);
         } else if (profile?.role === 'Administrator') {
           const companiesSnap = await getDocs(query(collection(db, "empresas"), limit(1)));
           if (!companiesSnap.empty) {
             setEmpresaId(companiesSnap.docs[0].id);
+            setAssignedFincaIds([]);
           }
         }
       } catch (e) {
@@ -77,6 +82,7 @@ export default function LiquidationPage() {
   const { data: globalConfigRaw } = useDoc('configuracion/global');
 
   const globalConfig = globalConfigRaw as GlobalConfig;
+  const isGlobalAdmin = profile?.role === 'Administrator';
 
   const formatCurrency = (value: number) => {
     return value.toLocaleString('es-CO', {
@@ -88,15 +94,27 @@ export default function LiquidationPage() {
   };
   
   const nomina = useMemo(() => {
-    return ((nominaRaw as NominaRegistro[]) || []).sort((a, b) => {
+    return ((nominaRaw as NominaRegistro[]) || []).filter(n => {
+      if (isGlobalAdmin && assignedFincaIds.length === 0) return true;
+      return assignedFincaIds.includes(n.fincaId);
+    }).sort((a, b) => {
       const yearDiff = (b.año || 0) - (a.año || 0);
       if (yearDiff !== 0) return yearDiff;
       return (b.mes || 0) - (a.mes || 0);
     });
-  }, [nominaRaw]);
+  }, [nominaRaw, isGlobalAdmin, assignedFincaIds]);
 
-  const terceros = ((tercerosRaw as Tercero[]) || []).filter(t => t.activo);
-  const fincas = ((fincasRaw as Finca[]) || []).filter(f => f.activo);
+  const terceros = useMemo(() => {
+    return ((tercerosRaw as Tercero[]) || []).filter(t => t.activo);
+  }, [tercerosRaw]);
+
+  const fincas = useMemo(() => {
+    return ((fincasRaw as Finca[]) || []).filter(f => {
+      if (!f.activo) return false;
+      if (isGlobalAdmin && assignedFincaIds.length === 0) return true;
+      return assignedFincaIds.includes(f.id!);
+    });
+  }, [fincasRaw, isGlobalAdmin, assignedFincaIds]);
 
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState("ALL");
@@ -104,7 +122,7 @@ export default function LiquidationPage() {
   const [periodoTypeFilter, setPeriodoTypeFilter] = useState("ALL");
   
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10);
   
   const [isNominaOpen, setIsNominaOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -304,7 +322,7 @@ export default function LiquidationPage() {
     return (
       <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
         <Loader2 className="w-12 h-12 animate-spin text-primary" />
-        <p className="text-muted-foreground animate-pulse font-bold uppercase tracking-widest text-xs">Validando credenciales corporativas...</p>
+        <p className="text-muted-foreground font-bold uppercase tracking-widest text-xs">Validando credenciales corporativas...</p>
       </div>
     );
   }
@@ -463,7 +481,7 @@ export default function LiquidationPage() {
                     <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-tighter">Colaborador (Tercero)</Label>
                     <Select value={formData.terceroId} onValueChange={(v) => setFormData({...formData, terceroId: v})} required disabled={isEditOpen}>
                       <SelectTrigger className="h-11"><SelectValue placeholder="Seleccione persona..." /></SelectTrigger>
-                      <SelectContent>{terceros.map(t => <SelectItem value={t.id!} key={t.id}>{t.nombreCompleto}</SelectItem>)}</SelectContent>
+                      <SelectContent className="max-h-64">{terceros.map(t => <SelectItem value={t.id!} key={t.id}>{t.nombreCompleto} ({t.relacion})</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1.5">

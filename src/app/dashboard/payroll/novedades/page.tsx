@@ -40,6 +40,7 @@ export default function NovedadesPage() {
   
   const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   const [empresaId, setEmpresaId] = useState<string | null>(null);
+  const [assignedFincaIds, setAssignedFincaIds] = useState<string[]>([]);
   const [loadingContext, setLoadingContext] = useState(true);
 
   // Filtros
@@ -64,17 +65,20 @@ export default function NovedadesPage() {
       
       try {
         const email = user.email.toLowerCase().trim();
-        // 1. Intentar buscar vinculación específica
+        // 1. Buscar vinculación específica del usuario (prioritario para Finca_Manager)
         const q = query(collection(db, "vinculaciones"), where("email", "==", email), where("activo", "==", true));
         const snap = await getDocs(q);
         
         if (!snap.empty) {
-          setEmpresaId((snap.docs[0].data() as UsuarioEmpresa).empresaId);
+          const vData = snap.docs[0].data() as UsuarioEmpresa;
+          setEmpresaId(vData.empresaId);
+          setAssignedFincaIds(vData.fincasAsignadas || []);
         } else if (profile?.role === 'Administrator') {
-          // 2. Si es Admin Global y no tiene vinculación, tomar la primera empresa del sistema
+          // 2. Si es Admin Global y no tiene vinculación manual, tomar la primera empresa
           const companiesSnap = await getDocs(query(collection(db, "empresas"), limit(1)));
           if (!companiesSnap.empty) {
             setEmpresaId(companiesSnap.docs[0].id);
+            setAssignedFincaIds([]); // El Admin ve todo
           }
         }
       } catch (e) {
@@ -91,8 +95,20 @@ export default function NovedadesPage() {
   const { data: fincasRaw } = useCollection(empresaId ? `empresas/${empresaId}/fincas` : null);
   const { data: globalConfigRaw } = useDoc('configuracion/global');
 
-  const terceros = ((tercerosRaw as Tercero[]) || []).filter(t => t.activo);
-  const fincas = ((fincasRaw as Finca[]) || []).filter(f => f.activo);
+  const isGlobalAdmin = profile?.role === 'Administrator';
+
+  const fincas = useMemo(() => {
+    return ((fincasRaw as Finca[]) || []).filter(f => {
+      if (!f.activo) return false;
+      if (isGlobalAdmin && assignedFincaIds.length === 0) return true;
+      return assignedFincaIds.includes(f.id!);
+    });
+  }, [fincasRaw, isGlobalAdmin, assignedFincaIds]);
+
+  const terceros = useMemo(() => {
+    return ((tercerosRaw as Tercero[]) || []).filter(t => t.activo);
+  }, [tercerosRaw]);
+
   const globalConfig = globalConfigRaw as GlobalConfig;
 
   // Formulario State
@@ -113,15 +129,21 @@ export default function NovedadesPage() {
       const matchesSearch = n.terceroNombre?.toLowerCase().includes(search.toLowerCase());
       const matchesYear = yearFilter === "ALL" || n.año?.toString() === yearFilter;
       const matchesMonth = monthFilter === "ALL" || n.mes?.toString() === monthFilter;
+      
+      // Filtrar por fincas permitidas si no es admin global sin restricciones
+      const isFincaAllowed = isGlobalAdmin && assignedFincaIds.length === 0 ? true : assignedFincaIds.includes(n.fincaId);
+      if (!isFincaAllowed) return false;
+
       const matchesFinca = fincaFilter === "ALL" || n.fincaId === fincaFilter;
       const matchesType = typeFilter === "ALL" || n.tipo === typeFilter;
+      
       return matchesSearch && matchesYear && matchesMonth && matchesFinca && matchesType;
     }).sort((a, b) => {
       const dateA = (a.fechaCreacion as any)?.seconds || 0;
       const dateB = (b.fechaCreacion as any)?.seconds || 0;
       return dateB - dateA;
     });
-  }, [novedadesRaw, search, yearFilter, monthFilter, fincaFilter, typeFilter]);
+  }, [novedadesRaw, search, yearFilter, monthFilter, fincaFilter, typeFilter, assignedFincaIds, isGlobalAdmin]);
 
   const paginatedNovedades = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -257,6 +279,13 @@ export default function NovedadesPage() {
               {meses.map((m, i) => <SelectItem key={i} value={(i+1).toString()}>{m}</SelectItem>)}
             </SelectContent>
           </Select>
+          <Select value={fincaFilter} onValueChange={setFincaFilter}>
+            <SelectTrigger className="w-[130px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Hacienda" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Haciendas</SelectItem>
+              {fincas.map(f => <SelectItem key={f.id} value={f.id!}>{f.nombre}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <Select value={typeFilter} onValueChange={setTypeFilter}>
             <SelectTrigger className="w-[140px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Categoría" /></SelectTrigger>
             <SelectContent>
@@ -359,15 +388,27 @@ export default function NovedadesPage() {
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Colaborador</Label>
                 <Select value={formData.terceroId} onValueChange={(v) => setFormData({...formData, terceroId: v})} required>
                   <SelectTrigger className="h-11"><SelectValue placeholder="Seleccione persona..." /></SelectTrigger>
-                  <SelectContent>{terceros.map(t => <SelectItem value={t.id!} key={t.id}>{t.nombreCompleto}</SelectItem>)}</SelectContent>
+                  <SelectContent className="max-h-64">
+                    {terceros.map(t => (
+                      <SelectItem value={t.id!} key={t.id}>
+                        {t.nombreCompleto} ({t.relacion})
+                      </SelectItem>
+                    ))}
+                    {terceros.length === 0 && (
+                      <p className="p-2 text-xs text-muted-foreground italic text-center">No hay terceros activos registrados.</p>
+                    )}
+                  </SelectContent>
                 </Select>
+                <p className="text-[9px] text-muted-foreground italic">Solo aparecen personas registradas como "Tercero" activo en la empresa.</p>
               </div>
 
               <div className="space-y-1.5">
                 <Label className="text-[10px] uppercase font-black text-muted-foreground">Hacienda</Label>
                 <Select value={formData.fincaId} onValueChange={(v) => setFormData({...formData, fincaId: v})} required>
                   <SelectTrigger className="h-11"><SelectValue placeholder="Seleccione finca..." /></SelectTrigger>
-                  <SelectContent>{fincas.map(f => <SelectItem value={f.id!} key={f.id}>{f.nombre}</SelectItem>)}</SelectContent>
+                  <SelectContent>
+                    {fincas.map(f => <SelectItem value={f.id!} key={f.id}>{f.nombre}</SelectItem>)}
+                  </SelectContent>
                 </Select>
               </div>
 
