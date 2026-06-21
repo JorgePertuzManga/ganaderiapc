@@ -146,7 +146,6 @@ export default function LiquidationPage() {
 
   const [pendingNovedades, setPendingNovedades] = useState<NominaNovedad[]>([]);
 
-  // Detectar Novedades cuando cambian parámetros clave
   useEffect(() => {
     async function fetchNovedades() {
       if (!empresaId || !formData.terceroId || !formData.año || !formData.mes || isEditOpen) return;
@@ -164,7 +163,6 @@ export default function LiquidationPage() {
         const data = snap.docs.map(d => ({ id: d.id, ...d.data() } as NominaNovedad));
         setPendingNovedades(data);
 
-        // Aplicar Novedades a los campos del formulario
         let extraIngresos = 0;
         let extraDescuentos = 0;
         let diasReduccion = 0;
@@ -172,7 +170,6 @@ export default function LiquidationPage() {
         data.forEach(n => {
           if (n.impacto === 'SUMA') extraIngresos += n.montoCalculado;
           if (n.impacto === 'RESTA') extraDescuentos += n.montoCalculado;
-          // Si es incapacidad o vacaciones, resta días laborados base
           if (n.tipo === 'INCAPACIDAD' || n.tipo === 'VACACIONES' || n.tipo === 'LICENCIA') {
             diasReduccion += n.cantidad;
           }
@@ -218,7 +215,7 @@ export default function LiquidationPage() {
         periodo: selectedRecord.periodo,
         estado: selectedRecord.estado
       });
-      setPendingNovedades([]); // No se recalculan novedades en edición para evitar sobrescribir ajustes manuales
+      setPendingNovedades([]);
     }
   }, [isEditOpen, selectedRecord]);
 
@@ -354,7 +351,6 @@ export default function LiquidationPage() {
         registroId = docRef.id;
       }
 
-      // Marcar novedades como APLICADAS si es un nuevo registro
       if (!isEdit && pendingNovedades.length > 0) {
         const batch = writeBatch(db);
         pendingNovedades.forEach(n => {
@@ -371,6 +367,18 @@ export default function LiquidationPage() {
       toast({ title: isEdit ? "Registro Actualizado" : "Nómina Registrada Exitosamente" });
       setIsNominaOpen(false);
       setIsEditOpen(false);
+    } finally { setSaving(false); }
+  };
+
+  const handleDelete = async () => {
+    if (!selectedRecord?.id || !empresaId) return;
+    setSaving(true);
+    try {
+      await deleteDoc(doc(db, `empresas/${empresaId}/nomina`, selectedRecord.id));
+      toast({ title: "Registro Eliminado" });
+      setIsDeleteAlertOpen(false);
+    } catch (e) {
+      toast({ variant: "destructive", title: "Error al eliminar" });
     } finally { setSaving(false); }
   };
 
@@ -531,7 +539,6 @@ export default function LiquidationPage() {
         />
       </Card>
 
-      {/* DIALOGO DE LIQUIDACIÓN */}
       <Dialog open={isNominaOpen || isEditOpen} onOpenChange={(v) => { if(!v) { setIsNominaOpen(false); setIsEditOpen(false); } }}>
         <DialogContent className="sm:max-w-[850px] max-h-[90vh] overflow-y-auto">
           <form onSubmit={(e) => { e.preventDefault(); handleSave(isEditOpen); }}>
