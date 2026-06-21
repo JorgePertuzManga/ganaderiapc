@@ -61,9 +61,14 @@ export default function EmpresaDetailPage() {
   const [isTerceroOpen, setIsTerceroOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Calcular el siguiente código disponible
-  const nextCodigo = fincas && fincas.length > 0 
+  // Calcular el siguiente código disponible para Fincas
+  const nextCodigoFinca = fincas && fincas.length > 0 
     ? Math.max(...fincas.map(f => (f as any).codigo || 0)) + 1 
+    : 1;
+
+  // Calcular el siguiente ID Interno para Terceros
+  const nextInternoTercero = terceros && terceros.length > 0
+    ? Math.max(...terceros.map(t => Number((t as any).interno) || 0)) + 1
     : 1;
 
   if (loadingEmpresa) {
@@ -86,7 +91,7 @@ export default function EmpresaDetailPage() {
     
     try {
       const fincaData = {
-        codigo: nextCodigo, // Código autogenerado
+        codigo: nextCodigoFinca,
         nombre: formData.get("nombre"),
         propietario: formData.get("propietario"),
         direccion: formData.get("direccion"),
@@ -99,10 +104,8 @@ export default function EmpresaDetailPage() {
         interno: formData.get("interno") === "true",
       };
 
-      // 1. Crear la Finca
       const fincaRef = await addDoc(collection(db, `empresas/${empresaId}/fincas`), fincaData);
 
-      // 2. Crear la Configuración por defecto para esa Finca
       const configRef = doc(db, `empresas/${empresaId}/fincas/${fincaRef.id}/configuracion`, "default");
       await setDoc(configRef, {
         novillaEdadMeses: 14,
@@ -119,7 +122,7 @@ export default function EmpresaDetailPage() {
         divisorIndiceVaca: 0
       });
 
-      toast({ title: "Finca Registrada", description: `Se ha creado la finca con código #${nextCodigo}.` });
+      toast({ title: "Finca Registrada", description: `Se ha creado la finca con código #${nextCodigoFinca}.` });
       setIsFincaOpen(false);
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: "No se pudo crear la finca." });
@@ -138,7 +141,7 @@ export default function EmpresaDetailPage() {
       const apellidos = formData.get("apellidos") as string;
 
       const terceroData = {
-        interno: Number(formData.get("interno")),
+        interno: nextInternoTercero,
         identificacion: formData.get("identificacion"),
         nombres,
         apellidos,
@@ -155,7 +158,7 @@ export default function EmpresaDetailPage() {
 
       await addDoc(collection(db, `empresas/${empresaId}/terceros`), terceroData);
 
-      toast({ title: "Tercero Registrado", description: "El tercero ha sido vinculado a la empresa." });
+      toast({ title: "Tercero Registrado", description: `El tercero ha sido vinculado con ID interno #${nextInternoTercero}.` });
       setIsTerceroOpen(false);
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: "No se pudo registrar el tercero." });
@@ -250,7 +253,7 @@ export default function EmpresaDetailPage() {
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
                         <div className="space-y-2">
                           <Label>Código Hacienda (Automático)</Label>
-                          <Input disabled value={nextCodigo} className="bg-muted font-bold text-primary" />
+                          <Input disabled value={nextCodigoFinca} className="bg-muted font-bold text-primary" />
                         </div>
                         <div className="space-y-2">
                           <Label>Nombre Hacienda</Label>
@@ -364,8 +367,8 @@ export default function EmpresaDetailPage() {
                       </DialogHeader>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
                         <div className="space-y-2">
-                          <Label>ID Interno</Label>
-                          <Input name="interno" type="number" required placeholder="Código contable" />
+                          <Label>ID Interno (Automático)</Label>
+                          <Input disabled value={nextInternoTercero} className="bg-muted font-bold text-primary" />
                         </div>
                         <div className="space-y-2">
                           <Label>Identificación (CC/NIT)</Label>
@@ -391,7 +394,19 @@ export default function EmpresaDetailPage() {
                         </div>
                         <div className="space-y-2">
                           <Label>Relación</Label>
-                          <Input name="relacion" placeholder="PROPIETARIO, SOCIO, etc." required />
+                          <Select name="relacion" required>
+                            <SelectTrigger><SelectValue placeholder="Seleccione relación" /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="PROPIETARIO">Propietario</SelectItem>
+                              <SelectItem value="SOCIO">Socio</SelectItem>
+                              <SelectItem value="VETERINARIO">Veterinario</SelectItem>
+                              <SelectItem value="ADMINISTRADOR">Administrador</SelectItem>
+                              <SelectItem value="MAYORDOMO">Mayordomo</SelectItem>
+                              <SelectItem value="PROVEEDOR">Proveedor</SelectItem>
+                              <SelectItem value="CLIENTE">Cliente</SelectItem>
+                              <SelectItem value="OTRO">Otro</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                         <div className="space-y-2">
                           <Label>Teléfono</Label>
