@@ -1,8 +1,9 @@
+
 "use client";
 
-import { useState, useMemo } from "react";
-import { useCollection, useFirestore } from "@/firebase";
-import { Empresa } from "@/lib/types";
+import { useState, useMemo, useEffect } from "react";
+import { useCollection, useFirestore, useUser, useDoc } from "@/firebase";
+import { Empresa, UsuarioEmpresa } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { 
@@ -25,7 +26,8 @@ import {
   Mail,
   Smartphone,
   CheckCircle2,
-  XCircle
+  XCircle,
+  Info
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { 
@@ -46,7 +48,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, updateDoc, doc, serverTimestamp, Timestamp } from "firebase/firestore";
+import { collection, addDoc, updateDoc, doc, serverTimestamp, Timestamp, query, where, getDocs } from "firebase/firestore";
 import Link from "next/link";
 import { format, addDays, isBefore, isAfter, differenceInDays } from "date-fns";
 import { cn } from "@/lib/utils";
@@ -54,9 +56,16 @@ import { DataTablePagination } from "@/components/DataTablePagination";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 
 export default function EmpresasAdminPage() {
-  const { data: empresasRaw, loading } = useCollection("empresas");
+  const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
+  const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
+  
+  const isGlobalAdmin = profile?.role === 'Administrator';
+  
+  const { data: allEmpresasRaw, loading: loadingAll } = useCollection(isGlobalAdmin ? "empresas" : null);
+  const [businessmanEmpresas, setBusinessmanEmpresas] = useState<Empresa[]>([]);
+  const [loadingBusinessman, setLoadingBusinessman] = useState(!isGlobalAdmin);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
@@ -67,6 +76,43 @@ export default function EmpresasAdminPage() {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [selectedEmpresa, setSelectedEmpresa] = useState<Empresa | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Efecto para cargar empresas vinculadas si el usuario es Businessman
+  useEffect(() => {
+    async function fetchLinkedEmpresas() {
+      if (!user?.email || isGlobalAdmin || !db) {
+        if (isGlobalAdmin) setLoadingBusinessman(false);
+        return;
+      }
+      
+      setLoadingBusinessman(true);
+      try {
+        const email = user.email.toLowerCase().trim();
+        const q = query(collection(db, "vinculaciones"), where("email", "==", email), where("activo", "==", true));
+        const snap = await getDocs(q);
+        
+        const empresaIds = Array.from(new Set(snap.docs.map(doc => (doc.data() as UsuarioEmpresa).empresaId)));
+        const empresasList: Empresa[] = [];
+
+        for (const id of empresaIds) {
+          const empSnap = await getDocs(query(collection(db, "empresas"), where("__name__", "==", id)));
+          if (!empSnap.empty) {
+            empresasList.push({ id: empSnap.docs[0].id, ...empSnap.docs[0].data() } as Empresa);
+          }
+        }
+        setBusinessmanEmpresas(empresasList);
+      } catch (error) {
+        console.error("Error al cargar empresas del gerente:", error);
+      } finally {
+        setLoadingBusinessman(false);
+      }
+    }
+
+    fetchLinkedEmpresas();
+  }, [user, isGlobalAdmin, db]);
+
+  const empresasRaw = isGlobalAdmin ? allEmpresasRaw : businessmanEmpresas;
+  const loading = isGlobalAdmin ? loadingAll : loadingBusinessman;
 
   const stats = useMemo(() => {
     const data = empresasRaw as Empresa[];
@@ -158,7 +204,7 @@ export default function EmpresasAdminPage() {
     return (
       <div className="flex flex-col items-center justify-center h-screen gap-4">
         <Loader2 className="w-12 h-12 text-primary animate-spin" />
-        <p className="text-muted-foreground animate-pulse font-medium">Sincronizando empresas...</p>
+        <p className="text-muted-foreground animate-pulse font-medium">Sincronizando empresas vinculadas...</p>
       </div>
     );
   }
@@ -167,157 +213,188 @@ export default function EmpresasAdminPage() {
     <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-headline font-bold text-primary">Consola de Administración</h1>
-          <p className="text-sm text-muted-foreground">Gestión centralizada de Clientes y Licencias.</p>
+          <h1 className="text-3xl font-headline font-bold text-primary">
+            {isGlobalAdmin ? "Consola de Administración" : "Mis Empresas Vinculadas"}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {isGlobalAdmin ? "Gestión centralizada de Clientes y Licencias." : "Acceso a la gestión de tus compañías ganaderas."}
+          </p>
         </div>
-        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-primary hover:bg-secondary text-white gap-2 font-bold h-11">
-              <Plus className="w-4 h-4" /> Registrar Empresa
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-[600px]">
-            <form onSubmit={handleCreateEmpresa}>
-              <DialogHeader>
-                <DialogTitle>Nueva Empresa Cliente</DialogTitle>
-                <DialogDescription>Ingresa los datos fiscales y de licenciamiento.</DialogDescription>
-              </DialogHeader>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
-                <div className="md:col-span-2 space-y-2"><Label>Razón Social</Label><Input name="razonSocial" required /></div>
-                <div className="space-y-2"><Label>NIT</Label><Input name="nit" required /></div>
-                <div className="space-y-2"><Label>Email</Label><Input name="email" type="email" required /></div>
-                <div className="space-y-2"><Label>Teléfono</Label><Input name="telefono" required /></div>
-                <div className="space-y-2"><Label>Dirección</Label><Input name="direccion" required /></div>
-                <div className="space-y-2"><Label>Tipo Licencia</Label>
-                  <Select name="tipoLicencia" defaultValue="BASICO">
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BASICO">Básico</SelectItem>
-                      <SelectItem value="PREMIUM">Premium</SelectItem>
-                      <SelectItem value="EMPRESARIAL">Empresarial</SelectItem>
-                    </SelectContent>
-                  </Select>
+        {isGlobalAdmin && (
+          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-primary hover:bg-secondary text-white gap-2 font-bold h-11">
+                <Plus className="w-4 h-4" /> Registrar Empresa
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[600px]">
+              <form onSubmit={handleCreateEmpresa}>
+                <DialogHeader>
+                  <DialogTitle>Nueva Empresa Cliente</DialogTitle>
+                  <DialogDescription>Ingresa los datos fiscales y de licenciamiento.</DialogDescription>
+                </DialogHeader>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
+                  <div className="md:col-span-2 space-y-2"><Label>Razón Social</Label><Input name="razonSocial" required /></div>
+                  <div className="space-y-2"><Label>NIT</Label><Input name="nit" required /></div>
+                  <div className="space-y-2"><Label>Email</Label><Input name="email" type="email" required /></div>
+                  <div className="space-y-2"><Label>Teléfono</Label><Input name="telefono" required /></div>
+                  <div className="space-y-2"><Label>Dirección</Label><Input name="direccion" required /></div>
+                  <div className="space-y-2"><Label>Tipo Licencia</Label>
+                    <Select name="tipoLicencia" defaultValue="BASICO">
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="BASICO">Básico</SelectItem>
+                        <SelectItem value="PREMIUM">Premium</SelectItem>
+                        <SelectItem value="EMPRESARIAL">Empresarial</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2"><Label>Capacidad Fincas</Label><Input name="maxFincas" type="number" defaultValue={1} required /></div>
+                  <div className="md:col-span-2 space-y-2"><Label>Vencimiento Licencia</Label><Input name="fechaVencimiento" type="date" required /></div>
                 </div>
-                <div className="space-y-2"><Label>Capacidad Fincas</Label><Input name="maxFincas" type="number" defaultValue={1} required /></div>
-                <div className="md:col-span-2 space-y-2"><Label>Vencimiento Licencia</Label><Input name="fechaVencimiento" type="date" required /></div>
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
-                <Button type="submit" disabled={saving}>{saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Plus className="w-4 h-4 mr-2" />}Crear Registro</Button>
-              </DialogFooter>
-            </form>
+                <DialogFooter>
+                  <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
+                  <Button type="submit" disabled={saving}>{saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Plus className="w-4 h-4 mr-2" />}Crear Registro</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        )}
+      </div>
+
+      {empresasRaw.length > 0 ? (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <StatCard title="Total" value={stats.total.toString()} icon={<Building2 className="w-5 h-5" />} color="bg-primary/10 text-primary" />
+            <StatCard title="Activas" value={stats.activas.toString()} icon={<CheckCircle2 className="w-5 h-5" />} color="bg-secondary/10 text-secondary" />
+            <StatCard title="Suspendidas" value={stats.suspendidas.toString()} icon={<AlertTriangle className="w-5 h-5" />} color="bg-accent/10 text-accent" />
+            <StatCard title="Canceladas" value={stats.canceladas.toString()} icon={<XCircle className="w-5 h-5" />} color="bg-destructive/10 text-destructive" />
+            <StatCard title="Vencen pronto" value={stats.proximasAVencer.toString()} icon={<Clock className="w-5 h-5" />} color="bg-destructive/20 text-destructive" />
+          </div>
+
+          <Card className="border-none shadow-sm overflow-hidden">
+            <DataTableFilterBar 
+              searchValue={searchTerm}
+              onSearchChange={(val) => { setSearchTerm(val); setCurrentPage(1); }}
+              placeholder="Buscar por Razón Social, NIT o Email..."
+              onClear={() => { setSearchTerm(""); setStatusFilter("ALL"); setCurrentPage(1); }}
+            >
+              <Select value={statusFilter} onValueChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}>
+                <SelectTrigger className="w-[180px] bg-white text-xs font-bold"><SelectValue placeholder="Estado" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Todos</SelectItem>
+                  <SelectItem value="ACTIVO">Activo</SelectItem>
+                  <SelectItem value="SUSPENDIDO">Suspendido</SelectItem>
+                  <SelectItem value="CANCELADO">Cancelado</SelectItem>
+                </SelectContent>
+              </Select>
+            </DataTableFilterBar>
+
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader className="bg-muted/30">
+                  <TableRow>
+                    <TableHead className="font-bold">Empresa</TableHead>
+                    <TableHead className="font-bold">NIT</TableHead>
+                    <TableHead className="font-bold">Licencia</TableHead>
+                    <TableHead className="font-bold">Estado</TableHead>
+                    <TableHead className="font-bold text-center">Fincas</TableHead>
+                    <TableHead className="font-bold text-right">Vencimiento</TableHead>
+                    <TableHead className="w-20"></TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paginatedEmpresas.length === 0 ? (
+                    <TableRow><TableCell colSpan={7} className="h-32 text-center text-muted-foreground italic">No se encontraron registros.</TableCell></TableRow>
+                  ) : (
+                    paginatedEmpresas.map((e) => (
+                      <EmpresaTableRow key={e.id} empresa={e} onEdit={() => { setSelectedEmpresa(e); setIsEditOpen(true); }} isGlobalAdmin={isGlobalAdmin} />
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 md:hidden p-4 bg-muted/5">
+              {paginatedEmpresas.map((e) => (
+                <EmpresaMobileCard key={e.id} empresa={e} onEdit={() => { setSelectedEmpresa(e); setIsEditOpen(true); }} isGlobalAdmin={isGlobalAdmin} />
+              ))}
+            </div>
+
+            <DataTablePagination 
+              totalItems={filteredEmpresas.length}
+              pageSize={pageSize}
+              onPageSizeChange={setPageSize}
+              currentPage={currentPage}
+              onPageChange={setCurrentPage}
+              label="empresas"
+            />
+          </Card>
+        </>
+      ) : (
+        <div className="py-20 text-center bg-white rounded-3xl border-2 border-dashed flex flex-col items-center gap-6">
+          <div className="bg-muted/50 p-6 rounded-full">
+            <Info className="w-12 h-12 text-muted-foreground opacity-30" />
+          </div>
+          <div className="space-y-4">
+            <p className="text-xl font-headline font-bold text-primary">Aún no tienes empresas vinculadas</p>
+            <p className="text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
+              Como Gerente (Businessman), un Administrador Global debe asignarte a una o más empresas para que puedas gestionarlas.
+            </p>
+            <div className="mt-8 p-6 bg-accent/5 rounded-2xl text-xs text-left max-w-lg mx-auto border border-accent/20">
+              <p className="font-black uppercase text-accent mb-2 tracking-widest">¿Qué hacer ahora?</p>
+              <p className="text-primary/70 leading-relaxed">
+                Contacta al administrador principal de GanaderíaPC y bríndale tu correo electrónico: <strong>{user?.email}</strong>. 
+                Una vez que te vinculen como <strong>Company Admin</strong>, podrás ver aquí tus empresas, haciendas y nóminas.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isGlobalAdmin && (
+        <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+          <DialogContent className="sm:max-w-[600px]">
+            {selectedEmpresa && (
+              <form onSubmit={handleUpdateEmpresa}>
+                <DialogHeader>
+                  <DialogTitle>Gestionar Empresa: {selectedEmpresa.razonSocial}</DialogTitle>
+                  <DialogDescription>Actualiza el estado o términos de la licencia.</DialogDescription>
+                </DialogHeader>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
+                  <div className="md:col-span-2 space-y-2"><Label>Razón Social</Label><Input name="razonSocial" defaultValue={selectedEmpresa.razonSocial} required /></div>
+                  <div className="space-y-2"><Label>NIT</Label><Input name="nit" defaultValue={selectedEmpresa.nit} required /></div>
+                  <div className="space-y-2"><Label>Email</Label><Input name="email" type="email" defaultValue={selectedEmpresa.email} required /></div>
+                  <div className="space-y-2"><Label>Estado de Cuenta</Label>
+                    <Select name="estado" defaultValue={selectedEmpresa.estado}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="ACTIVO">Activo</SelectItem>
+                        <SelectItem value="SUSPENDIDO">Suspendido</SelectItem>
+                        <SelectItem value="CANCELADO">Cancelado</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2"><Label>Plan</Label>
+                    <Select name="tipoLicencia" defaultValue={selectedEmpresa.tipoLicencia}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="BASICO">Básico</SelectItem><SelectItem value="PREMIUM">Premium</SelectItem><SelectItem value="EMPRESARIAL">Empresarial</SelectItem></SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2"><Label>Capacidad Fincas</Label><Input name="maxFincas" type="number" defaultValue={selectedEmpresa.maxFincas} required /></div>
+                  <div className="space-y-2"><Label>Vencimiento</Label><Input name="fechaVencimiento" type="date" defaultValue={selectedEmpresa.fechaVencimiento instanceof Timestamp ? format(selectedEmpresa.fechaVencimiento.toDate(), "yyyy-MM-dd") : ""} required /></div>
+                  <div className="space-y-2"><Label>Teléfono</Label><Input name="telefono" defaultValue={selectedEmpresa.telefono} required /></div>
+                  <div className="md:col-span-2 space-y-2"><Label>Dirección</Label><Input name="direccion" defaultValue={selectedEmpresa.direccion} required /></div>
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="ghost" onClick={() => setIsEditOpen(false)}>Cancelar</Button>
+                  <Button type="submit" disabled={saving}>{saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Edit className="w-4 h-4 mr-2" />}Guardar Cambios</Button>
+                </DialogFooter>
+              </form>
+            )}
           </DialogContent>
         </Dialog>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <StatCard title="Total" value={stats.total.toString()} icon={<Building2 className="w-5 h-5" />} color="bg-primary/10 text-primary" />
-        <StatCard title="Activas" value={stats.activas.toString()} icon={<CheckCircle2 className="w-5 h-5" />} color="bg-secondary/10 text-secondary" />
-        <StatCard title="Suspendidas" value={stats.suspendidas.toString()} icon={<AlertTriangle className="w-5 h-5" />} color="bg-accent/10 text-accent" />
-        <StatCard title="Canceladas" value={stats.canceladas.toString()} icon={<XCircle className="w-5 h-5" />} color="bg-destructive/10 text-destructive" />
-        <StatCard title="Vencen pronto" value={stats.proximasAVencer.toString()} icon={<Clock className="w-5 h-5" />} color="bg-destructive/20 text-destructive" />
-      </div>
-
-      <Card className="border-none shadow-sm overflow-hidden">
-        <DataTableFilterBar 
-          searchValue={searchTerm}
-          onSearchChange={(val) => { setSearchTerm(val); setCurrentPage(1); }}
-          placeholder="Buscar por Razón Social, NIT o Email..."
-          onClear={() => { setSearchTerm(""); setStatusFilter("ALL"); setCurrentPage(1); }}
-        >
-          <Select value={statusFilter} onValueChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}>
-            <SelectTrigger className="w-[180px] bg-white text-xs font-bold"><SelectValue placeholder="Estado" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todos</SelectItem>
-              <SelectItem value="ACTIVO">Activo</SelectItem>
-              <SelectItem value="SUSPENDIDO">Suspendido</SelectItem>
-              <SelectItem value="CANCELADO">Cancelado</SelectItem>
-            </SelectContent>
-          </Select>
-        </DataTableFilterBar>
-
-        <div className="hidden md:block">
-          <Table>
-            <TableHeader className="bg-muted/30">
-              <TableRow>
-                <TableHead className="font-bold">Empresa</TableHead>
-                <TableHead className="font-bold">NIT</TableHead>
-                <TableHead className="font-bold">Licencia</TableHead>
-                <TableHead className="font-bold">Estado</TableHead>
-                <TableHead className="font-bold text-center">Fincas</TableHead>
-                <TableHead className="font-bold text-right">Vencimiento</TableHead>
-                <TableHead className="w-20"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {paginatedEmpresas.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="h-32 text-center text-muted-foreground italic">No se encontraron registros.</TableCell></TableRow>
-              ) : (
-                paginatedEmpresas.map((e) => (
-                  <EmpresaTableRow key={e.id} empresa={e} onEdit={() => { setSelectedEmpresa(e); setIsEditOpen(true); }} />
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 md:hidden p-4 bg-muted/5">
-          {paginatedEmpresas.map((e) => (
-            <EmpresaMobileCard key={e.id} empresa={e} onEdit={() => { setSelectedEmpresa(e); setIsEditOpen(true); }} />
-          ))}
-        </div>
-
-        <DataTablePagination 
-          totalItems={filteredEmpresas.length}
-          pageSize={pageSize}
-          onPageSizeChange={setPageSize}
-          currentPage={currentPage}
-          onPageChange={setCurrentPage}
-          label="empresas"
-        />
-      </Card>
-
-      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent className="sm:max-w-[600px]">
-          {selectedEmpresa && (
-            <form onSubmit={handleUpdateEmpresa}>
-              <DialogHeader>
-                <DialogTitle>Gestionar Empresa: {selectedEmpresa.razonSocial}</DialogTitle>
-                <DialogDescription>Actualiza el estado o términos de la licencia.</DialogDescription>
-              </DialogHeader>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
-                <div className="md:col-span-2 space-y-2"><Label>Razón Social</Label><Input name="razonSocial" defaultValue={selectedEmpresa.razonSocial} required /></div>
-                <div className="space-y-2"><Label>NIT</Label><Input name="nit" defaultValue={selectedEmpresa.nit} required /></div>
-                <div className="space-y-2"><Label>Email</Label><Input name="email" type="email" defaultValue={selectedEmpresa.email} required /></div>
-                <div className="space-y-2"><Label>Estado de Cuenta</Label>
-                  <Select name="estado" defaultValue={selectedEmpresa.estado}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ACTIVO">Activo</SelectItem>
-                      <SelectItem value="SUSPENDIDO">Suspendido</SelectItem>
-                      <SelectItem value="CANCELADO">Cancelado</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2"><Label>Plan</Label>
-                  <Select name="tipoLicencia" defaultValue={selectedEmpresa.tipoLicencia}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="BASICO">Básico</SelectItem><SelectItem value="PREMIUM">Premium</SelectItem><SelectItem value="EMPRESARIAL">Empresarial</SelectItem></SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2"><Label>Capacidad Fincas</Label><Input name="maxFincas" type="number" defaultValue={selectedEmpresa.maxFincas} required /></div>
-                <div className="space-y-2"><Label>Vencimiento</Label><Input name="fechaVencimiento" type="date" defaultValue={selectedEmpresa.fechaVencimiento instanceof Timestamp ? format(selectedEmpresa.fechaVencimiento.toDate(), "yyyy-MM-dd") : ""} required /></div>
-                <div className="space-y-2"><Label>Teléfono</Label><Input name="telefono" defaultValue={selectedEmpresa.telefono} required /></div>
-                <div className="md:col-span-2 space-y-2"><Label>Dirección</Label><Input name="direccion" defaultValue={selectedEmpresa.direccion} required /></div>
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setIsEditOpen(false)}>Cancelar</Button>
-                <Button type="submit" disabled={saving}>{saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Edit className="w-4 h-4 mr-2" />}Guardar Cambios</Button>
-              </DialogFooter>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
+      )}
     </div>
   );
 }
@@ -330,7 +407,7 @@ function StatCard({ title, value, icon, color }: { title: string, value: string,
   );
 }
 
-function EmpresaTableRow({ empresa, onEdit }: { empresa: Empresa, onEdit: () => void }) {
+function EmpresaTableRow({ empresa, onEdit, isGlobalAdmin }: { empresa: Empresa, onEdit: () => void, isGlobalAdmin: boolean }) {
   const { expirationDate, badgeClass } = getExpirationMetadata(empresa);
   return (
     <TableRow className="group">
@@ -340,12 +417,12 @@ function EmpresaTableRow({ empresa, onEdit }: { empresa: Empresa, onEdit: () => 
       <TableCell><Badge className={cn("text-[9px] font-black", getStatusColor(empresa.estado))}>{empresa.estado}</Badge></TableCell>
       <TableCell className="text-center font-bold">{empresa.maxFincas}</TableCell>
       <TableCell className="text-right"><Badge className={cn("font-data border-none px-3 text-[10px]", badgeClass)}>{format(expirationDate, "dd/MM/yyyy")}</Badge></TableCell>
-      <TableCell><div className="flex items-center justify-end gap-1"><Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit}><Edit className="w-4 h-4" /></Button><Button variant="ghost" size="icon" className="h-8 w-8" asChild><Link href={`/dashboard/admin/empresas/${empresa.id}`}><ChevronRight className="w-4 h-4" /></Link></Button></div></TableCell>
+      <TableCell><div className="flex items-center justify-end gap-1">{isGlobalAdmin && <Button variant="ghost" size="icon" className="h-8 w-8" onClick={onEdit}><Edit className="w-4 h-4" /></Button>}<Button variant="ghost" size="icon" className="h-8 w-8" asChild><Link href={`/dashboard/admin/empresas/${empresa.id}`}><ChevronRight className="w-4 h-4" /></Link></Button></div></TableCell>
     </TableRow>
   );
 }
 
-function EmpresaMobileCard({ empresa, onEdit }: { empresa: Empresa, onEdit: () => void }) {
+function EmpresaMobileCard({ empresa, onEdit, isGlobalAdmin }: { empresa: Empresa, onEdit: () => void, isGlobalAdmin: boolean }) {
   const { expirationDate, badgeClass } = getExpirationMetadata(empresa);
   return (
     <Card className="border shadow-none overflow-hidden">
@@ -353,7 +430,7 @@ function EmpresaMobileCard({ empresa, onEdit }: { empresa: Empresa, onEdit: () =
       <CardContent className="p-4 pt-0 space-y-3">
         <div className="flex items-center gap-2 text-[10px] text-muted-foreground mb-2"><Smartphone className="w-3 h-3" /> {empresa.telefono} | <Mail className="w-3 h-3" /> {empresa.email}</div>
         <div className="grid grid-cols-2 gap-2 py-2 border-t border-b bg-muted/5"><div><p className="text-[9px] uppercase font-bold text-muted-foreground">NIT</p><p className="text-xs font-data">{empresa.nit}</p></div><div className="text-right"><p className="text-[9px] uppercase font-bold text-muted-foreground">Licencia</p><Badge variant="outline" className="text-[9px] h-5 px-2 font-black">{empresa.tipoLicencia}</Badge></div></div>
-        <div className="flex justify-between items-end gap-2 pt-1"><div className="flex-1"><p className="text-[9px] uppercase font-bold text-muted-foreground mb-1">Vence en</p><Badge className={cn("font-data border-none px-3 w-full justify-center h-7 text-[10px]", badgeClass)}>{format(expirationDate, "dd/MM/yyyy")}</Badge></div><div className="flex gap-1 shrink-0"><Button variant="outline" size="sm" className="h-9 w-9 p-0" onClick={onEdit}><Edit className="w-4 h-4" /></Button><Button size="sm" className="h-9 px-3" asChild><Link href={`/dashboard/admin/empresas/${empresa.id}`}><ChevronRight className="w-4 h-4" /></Link></Button></div></div>
+        <div className="flex justify-between items-end gap-2 pt-1"><div className="flex-1"><p className="text-[9px] uppercase font-bold text-muted-foreground mb-1">Vence en</p><Badge className={cn("font-data border-none px-3 w-full justify-center h-7 text-[10px]", badgeClass)}>{format(expirationDate, "dd/MM/yyyy")}</Badge></div><div className="flex gap-1 shrink-0">{isGlobalAdmin && <Button variant="outline" size="sm" className="h-9 w-9 p-0" onClick={onEdit}><Edit className="w-4 h-4" /></Button>}<Button size="sm" className="h-9 px-3" asChild><Link href={`/dashboard/admin/empresas/${empresa.id}`}><ChevronRight className="w-4 h-4" /></Link></Button></div></div>
       </CardContent>
     </Card>
   );

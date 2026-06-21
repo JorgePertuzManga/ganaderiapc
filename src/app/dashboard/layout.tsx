@@ -119,11 +119,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isEmployee = profile.role === 'Employee';
 
   const hasPayrollAccess = isGlobalAdmin || isBusinessman;
-  const hasFarmAccess = isGlobalAdmin || isBusinessman || isRancher || isEmployee;
 
   const menuItems = [
     { title: "Dashboard", icon: LayoutDashboard, href: "/dashboard" },
-    { title: "Haciendas", icon: MapPin, href: isGlobalAdmin ? "/dashboard/admin/empresas" : "/dashboard/fincas" },
+    { title: "Haciendas", icon: MapPin, href: (isGlobalAdmin || isBusinessman) ? "/dashboard/admin/empresas" : "/dashboard/fincas" },
     { title: "Animales", icon: Cow, href: "/dashboard/animals" },
     { title: "Salud e IA", icon: Stethoscope, href: "/dashboard/ai-advisor" },
     { title: "Reproducción", icon: Heart, href: "/dashboard/breeding" },
@@ -139,6 +138,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const adminItems = isGlobalAdmin ? [
     { title: "Empresas", icon: Building2, href: "/dashboard/admin/empresas" },
     { title: "Gestión Global", icon: ShieldAlert, href: "/dashboard/admin/global" },
+  ] : isBusinessman ? [
+    { title: "Mis Empresas", icon: Building2, href: "/dashboard/admin/empresas" },
   ] : [];
 
   const manageItems = [
@@ -203,9 +204,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </SidebarGroup>
             )}
 
-            {isGlobalAdmin && (
+            {(isGlobalAdmin || isBusinessman) && (
               <SidebarGroup>
-                <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-widest text-accent mb-2">Administración Global</SidebarGroupLabel>
+                <SidebarGroupLabel className="px-4 text-[10px] font-bold uppercase tracking-widest text-accent mb-2">
+                  {isGlobalAdmin ? "Administración Global" : "Mi Empresa"}
+                </SidebarGroupLabel>
                 <SidebarMenu>
                   {adminItems.map((item) => (
                     <SidebarMenuItem key={item.title}>

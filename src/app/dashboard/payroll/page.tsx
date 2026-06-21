@@ -1,9 +1,9 @@
 
 "use client";
 
-import { useState, useMemo } from "react";
-import { useCollection, useUser, useDoc } from "@/firebase";
-import { NominaRegistro, Finca } from "@/lib/types";
+import { useState, useMemo, useEffect } from "react";
+import { useCollection, useUser, useDoc, useFirestore } from "@/firebase";
+import { NominaRegistro, Finca, UsuarioEmpresa } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { 
   DollarSign, 
@@ -17,7 +17,9 @@ import {
   ChevronDown,
   ShieldCheck,
   Briefcase,
-  Layers
+  Layers,
+  Info,
+  ShieldAlert
 } from "lucide-react";
 import { 
   BarChart, 
@@ -35,16 +37,38 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
+import { query, collection, where, getDocs } from "firebase/firestore";
 
 export default function PayrollDashboard() {
   const { user } = useUser();
+  const db = useFirestore();
   const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   
-  // En un sistema real, el empresaId vendría del contexto. 
-  const empresaId = "6xLa1pEjoGcfDxiS9kIt"; 
+  const [empresaId, setEmpresaId] = useState<string | null>(null);
+  const [loadingEmpresa, setLoadingEmpresa] = useState(true);
+
+  // Buscar la primera empresa vinculada para este usuario
+  useEffect(() => {
+    async function findLinkedEmpresa() {
+      if (!user?.email || !db) return;
+      try {
+        const email = user.email.toLowerCase().trim();
+        const q = query(collection(db, "vinculaciones"), where("email", "==", email), where("activo", "==", true));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          setEmpresaId((snap.docs[0].data() as UsuarioEmpresa).empresaId);
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoadingEmpresa(false);
+      }
+    }
+    findLinkedEmpresa();
+  }, [user, db]);
   
-  const { data: nominaRaw, loading: loadingNomina } = useCollection(`empresas/${empresaId}/nomina`);
-  const { data: fincasRaw } = useCollection(`empresas/${empresaId}/fincas`);
+  const { data: nominaRaw, loading: loadingNomina } = useCollection(empresaId ? `empresas/${empresaId}/nomina` : null);
+  const { data: fincasRaw } = useCollection(empresaId ? `empresas/${empresaId}/fincas` : null);
 
   const currentYear = new Date().getFullYear().toString();
   const [yearFilter, setYearFilter] = useState(currentYear);
@@ -54,7 +78,6 @@ export default function PayrollDashboard() {
   const nomina = nominaRaw as NominaRegistro[];
   const fincas = (fincasRaw as Finca[]).filter(f => f.activo);
 
-  // Formateador de moneda colombiana con 2 decimales
   const formatCurrency = (value: number) => {
     return value.toLocaleString('es-CO', {
       style: 'currency',
@@ -64,7 +87,6 @@ export default function PayrollDashboard() {
     });
   };
 
-  // Extraer años únicos de los registros existentes
   const availableYears = useMemo(() => {
     const yearsSet = new Set<string>();
     nomina.forEach(n => {
@@ -118,11 +140,40 @@ export default function PayrollDashboard() {
     { name: 'Aprobado', value: stats.aprobadas, color: 'hsl(var(--primary))' },
   ].filter(d => d.value > 0);
 
-  if (loadingNomina) {
+  if (loadingEmpresa || (empresaId && loadingNomina)) {
     return (
       <div className="flex flex-col items-center justify-center h-96 gap-4">
         <Loader2 className="w-12 h-12 text-secondary animate-spin" />
         <p className="text-secondary font-bold animate-pulse text-lg">Procesando Inteligencia Financiera...</p>
+      </div>
+    );
+  }
+
+  if (!empresaId) {
+    return (
+      <div className="max-w-4xl mx-auto py-20 text-center animate-fade-in-up">
+        <div className="bg-white p-12 rounded-3xl border shadow-sm space-y-6">
+          <div className="bg-primary/10 w-20 h-20 rounded-full flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-10 h-10 text-primary" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-2xl font-headline font-bold text-primary">Nómina Inactiva</h2>
+            <p className="text-muted-foreground max-w-md mx-auto">
+              Para acceder a la inteligencia de nómina, primero debes estar vinculado a una empresa.
+            </p>
+          </div>
+          <div className="bg-accent/5 p-6 rounded-2xl border border-accent/20 text-left space-y-4">
+            <p className="text-xs font-black uppercase text-accent tracking-widest">Pasos requeridos:</p>
+            <ol className="text-sm text-primary/70 space-y-3 list-decimal pl-5">
+              <li>Asegúrate de que un Administrador Global haya registrado tu empresa.</li>
+              <li>Pide al administrador que vincule tu correo <strong>{user?.email}</strong> en la pestaña "Usuarios Empresa".</li>
+              <li>Una vez vinculado, este dashboard mostrará automáticamente tus proyecciones y egresos.</li>
+            </ol>
+          </div>
+          <Button asChild variant="outline" className="mt-4">
+            <Link href="/dashboard/admin/empresas">Ir a Mis Empresas</Link>
+          </Button>
+        </div>
       </div>
     );
   }
@@ -181,7 +232,6 @@ export default function PayrollDashboard() {
         </div>
       </div>
 
-      {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <KPIItem 
           title="Neto Pagado" 
@@ -232,7 +282,6 @@ export default function PayrollDashboard() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Main Chart */}
         <Card className="lg:col-span-2 border-none shadow-sm overflow-hidden bg-white">
           <CardHeader className="bg-white border-b px-6 py-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -266,7 +315,6 @@ export default function PayrollDashboard() {
           </CardContent>
         </Card>
 
-        {/* Breakdown Card */}
         <Card className="border-none shadow-xl bg-primary text-white flex flex-col">
           <CardHeader className="p-8">
             <CardTitle className="text-2xl font-headline font-bold">Distribución de Ciclos</CardTitle>
