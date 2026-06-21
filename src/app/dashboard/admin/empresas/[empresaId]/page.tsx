@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -33,7 +32,9 @@ import {
   Activity,
   DollarSign,
   Clock,
-  HelpCircle
+  HelpCircle,
+  AlertTriangle,
+  Lock
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -54,6 +55,7 @@ import { collection, addDoc, doc, Timestamp, setDoc, updateDoc, getDoc } from "f
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
@@ -80,16 +82,6 @@ export default function EmpresaDetailPage() {
 
   const [saving, setSaving] = useState(false);
 
-  // Calcular el siguiente código disponible para Fincas
-  const nextCodigoFinca = fincas && fincas.length > 0 
-    ? Math.max(...fincas.map(f => (f as any).codigo || 0)) + 1 
-    : 1;
-
-  // Calcular el siguiente ID Interno para Terceros
-  const nextInternoTercero = terceros && terceros.length > 0
-    ? Math.max(0, ...terceros.map(t => Number((t as any).interno) || 0)) + 1
-    : 1;
-
   if (loadingEmpresa) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-4">
@@ -102,9 +94,32 @@ export default function EmpresaDetailPage() {
   if (!empresa) return <div className="p-12 text-center text-muted-foreground font-bold">Empresa no encontrada.</div>;
 
   const e = empresa as Empresa;
+  const isReadOnly = e.estado !== 'ACTIVO';
+  const farmLimitReached = fincas.length >= e.maxFincas;
+
+  // Calcular el siguiente código disponible para Fincas
+  const nextCodigoFinca = fincas && fincas.length > 0 
+    ? Math.max(...fincas.map(f => (f as any).codigo || 0)) + 1 
+    : 1;
+
+  // Calcular el siguiente ID Interno para Terceros
+  const nextInternoTercero = terceros && terceros.length > 0
+    ? Math.max(0, ...terceros.map(t => Number((t as any).interno) || 0)) + 1
+    : 1;
 
   const handleCreateFinca = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isReadOnly) return;
+    
+    if (farmLimitReached) {
+      toast({ 
+        variant: "destructive", 
+        title: "Límite alcanzado", 
+        description: `Esta empresa solo permite un máximo de ${e.maxFincas} fincas.` 
+      });
+      return;
+    }
+
     setSaving(true);
     const formData = new FormData(event.currentTarget);
     
@@ -152,7 +167,7 @@ export default function EmpresaDetailPage() {
 
   const handleUpdateFinca = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!editingFinca?.id) return;
+    if (isReadOnly || !editingFinca?.id) return;
     setSaving(true);
     const formData = new FormData(event.currentTarget);
 
@@ -188,7 +203,6 @@ export default function EmpresaDetailPage() {
       if (snap.exists()) {
         setConfigValues(snap.data() as FincaConfiguracion);
       } else {
-        // Valores por defecto si no existe
         setConfigValues({
           novillaEdadMeses: 14,
           novillaPesoKg: 200,
@@ -213,7 +227,7 @@ export default function EmpresaDetailPage() {
 
   const handleUpdateConfig = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!configFinca?.id) return;
+    if (isReadOnly || !configFinca?.id) return;
     setSaving(true);
     const formData = new FormData(event.currentTarget);
 
@@ -245,6 +259,7 @@ export default function EmpresaDetailPage() {
 
   const handleCreateTercero = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isReadOnly) return;
     setSaving(true);
     const formData = new FormData(event.currentTarget);
     
@@ -299,6 +314,16 @@ export default function EmpresaDetailPage() {
         </div>
       </div>
 
+      {isReadOnly && (
+        <Alert variant="destructive" className="bg-destructive/5 border-destructive/20">
+          <Lock className="h-4 w-4" />
+          <AlertTitle className="font-bold">Empresa en Modo Lectura</AlertTitle>
+          <AlertDescription>
+            Debido al estado <strong>{e.estado}</strong>, no se permiten modificaciones en fincas, terceros ni configuraciones.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
         {/* Info Sidebar */}
         <div className="lg:col-span-1 space-y-6">
@@ -326,9 +351,23 @@ export default function EmpresaDetailPage() {
             <CardHeader>
               <CardTitle className="text-sm uppercase tracking-widest text-white/70 font-bold">Licencia</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
-              <p className="text-2xl font-headline font-bold">{e.tipoLicencia}</p>
-              <p className="text-xs opacity-80">Capacidad: {e.maxFincas} Fincas</p>
+            <CardContent className="space-y-4">
+              <div>
+                <p className="text-2xl font-headline font-bold">{e.tipoLicencia}</p>
+                <div className="flex items-center justify-between mt-2">
+                  <p className="text-xs opacity-80 uppercase font-bold">Capacidad</p>
+                  <p className="text-xs font-bold">{fincas.length} / {e.maxFincas} Fincas</p>
+                </div>
+                <div className="w-full bg-white/20 h-1.5 rounded-full mt-1 overflow-hidden">
+                  <div 
+                    className={cn(
+                      "h-full transition-all duration-500",
+                      farmLimitReached ? "bg-accent" : "bg-secondary"
+                    )} 
+                    style={{ width: `${Math.min(100, (fincas.length / e.maxFincas) * 100)}%` }}
+                  />
+                </div>
+              </div>
               <div className="pt-4 mt-4 border-t border-white/10">
                 <p className="text-xs font-bold uppercase text-accent">Vencimiento</p>
                 <p className="text-lg font-data">
@@ -356,10 +395,23 @@ export default function EmpresaDetailPage() {
 
             <TabsContent value="fincas" className="pt-6 space-y-6">
               <div className="flex justify-between items-center">
-                <h3 className="font-headline font-bold text-xl text-primary">Haciendas Registradas</h3>
+                <div className="space-y-1">
+                  <h3 className="font-headline font-bold text-xl text-primary">Haciendas Registradas</h3>
+                  {farmLimitReached && !isReadOnly && (
+                    <p className="text-[10px] text-accent font-bold uppercase flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" /> Límite de fincas alcanzado para este plan
+                    </p>
+                  )}
+                </div>
                 <Dialog open={isFincaOpen} onOpenChange={setIsFincaOpen}>
                   <DialogTrigger asChild>
-                    <Button size="sm" className="bg-primary text-white font-bold"><Plus className="w-4 h-4 mr-2" /> Nueva Finca</Button>
+                    <Button 
+                      size="sm" 
+                      className="bg-primary text-white font-bold"
+                      disabled={isReadOnly || farmLimitReached}
+                    >
+                      <Plus className="w-4 h-4 mr-2" /> Nueva Finca
+                    </Button>
                   </DialogTrigger>
                   <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
                     <form onSubmit={handleCreateFinca}>
@@ -473,6 +525,7 @@ export default function EmpresaDetailPage() {
                             <Button 
                               variant="outline" 
                               size="sm" 
+                              disabled={isReadOnly}
                               className="flex-1 border-primary text-primary font-bold hover:bg-primary hover:text-white"
                               onClick={() => { setEditingFinca(finca); setIsEditFincaOpen(true); }}
                             >
@@ -492,7 +545,13 @@ export default function EmpresaDetailPage() {
                 <h3 className="font-headline font-bold text-xl text-primary">Terceros y Socios</h3>
                 <Dialog open={isTerceroOpen} onOpenChange={setIsTerceroOpen}>
                   <DialogTrigger asChild>
-                    <Button size="sm" className="bg-primary text-white font-bold"><Plus className="w-4 h-4 mr-2" /> Nuevo Tercero</Button>
+                    <Button 
+                      size="sm" 
+                      className="bg-primary text-white font-bold"
+                      disabled={isReadOnly}
+                    >
+                      <Plus className="w-4 h-4 mr-2" /> Nuevo Tercero
+                    </Button>
                   </DialogTrigger>
                   <DialogContent className="sm:max-w-[600px]">
                     <form onSubmit={handleCreateTercero}>
@@ -611,7 +670,13 @@ export default function EmpresaDetailPage() {
                   <h4 className="font-bold text-primary">Acceso de Usuarios</h4>
                   <p className="text-sm text-muted-foreground">Aquí puedes gestionar quién tiene acceso administrativo a esta empresa específica.</p>
                 </div>
-                <Button variant="outline" className="border-primary text-primary font-bold">Configurar Accesos</Button>
+                <Button 
+                  variant="outline" 
+                  disabled={isReadOnly}
+                  className="border-primary text-primary font-bold"
+                >
+                  Configurar Accesos
+                </Button>
               </div>
             </TabsContent>
           </Tabs>
@@ -832,7 +897,11 @@ export default function EmpresaDetailPage() {
 
               <DialogFooter className="bg-muted/10 p-4 rounded-b-lg border-t">
                 <Button type="button" variant="ghost" onClick={() => setIsConfigOpen(false)}>Cerrar</Button>
-                <Button type="submit" disabled={saving || loadingConfig} className="bg-primary text-white font-bold">
+                <Button 
+                  type="submit" 
+                  disabled={saving || loadingConfig || isReadOnly} 
+                  className="bg-primary text-white font-bold"
+                >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                   Aplicar Configuración
                 </Button>
