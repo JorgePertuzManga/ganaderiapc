@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { useDoc, useCollection, useFirestore } from "@/firebase";
+import { useDoc, useCollection, useFirestore, useUser } from "@/firebase";
 import { Potrero, TipoPotrero, Tipografia, EstadoCercas, Empresa } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -47,6 +47,11 @@ export default function PotrerosPage() {
   const router = useRouter();
   const db = useFirestore();
   const { toast } = useToast();
+  const { user } = useUser();
+
+  // Obtener perfil del usuario para validar rol de administrador
+  const { data: userProfile } = useDoc(user ? `users/${user.uid}` : null);
+  const isGlobalAdmin = userProfile?.role === 'Administrator';
 
   const { data: empresaRaw, loading: loadingEmpresa } = useDoc(`empresas/${empresaId}`);
   const { data: fincaRaw, loading: loadingFinca } = useDoc(`empresas/${empresaId}/fincas/${fincaId}`);
@@ -56,7 +61,6 @@ export default function PotrerosPage() {
   const finca = fincaRaw;
   const potreros = (potrerosRaw as Potrero[]) || [];
 
-  // Lógica de restricción de edición (Empresa Activa y Finca Activa)
   const isReadOnly = useMemo(() => {
     if (!empresa || !finca) return true;
     return empresa.estado !== 'ACTIVO' || !finca.activo;
@@ -189,8 +193,6 @@ export default function PotrerosPage() {
 
   const handleDelete = async (p: Potrero) => {
     if (isReadOnly) return;
-    
-    // Validación: No eliminar si tiene carga animal
     if ((p.cargaActual || 0) > 0) {
       toast({
         variant: "destructive",
@@ -199,9 +201,7 @@ export default function PotrerosPage() {
       });
       return;
     }
-
     if (!confirm(`¿Seguro que deseas eliminar "${p.nombre}"? Esta acción no se puede deshacer.`)) return;
-
     try {
       await deleteDoc(doc(db, `empresas/${empresaId}/fincas/${fincaId}/potreros`, p.id!));
       toast({ title: "Potrero eliminado exitosamente" });
@@ -260,12 +260,7 @@ export default function PotrerosPage() {
       </div>
 
       <Card className="border-none shadow-sm overflow-hidden bg-white">
-        <DataTableFilterBar 
-          searchValue={search} 
-          onSearchChange={setSearch} 
-          onClear={() => { setSearch(""); setTypeFilter("ALL"); }}
-          placeholder="Buscar potrero por nombre o código..."
-        >
+        <DataTableFilterBar searchValue={search} onSearchChange={setSearch} onClear={() => { setSearch(""); setTypeFilter("ALL"); }} placeholder="Buscar potrero por nombre o código...">
           <Select value={typeFilter} onValueChange={setTypeFilter}>
             <SelectTrigger className="w-[180px] h-9 text-[10px] font-black uppercase bg-white"><SelectValue placeholder="Tipo Pastoreo" /></SelectTrigger>
             <SelectContent>
@@ -275,7 +270,6 @@ export default function PotrerosPage() {
           </Select>
         </DataTableFilterBar>
 
-        {/* VISTA DESKTOP */}
         <div className="hidden md:block">
           <Table>
             <TableHeader className="bg-muted/30">
@@ -328,28 +322,14 @@ export default function PotrerosPage() {
                           {p.cargaActual || 0} / {p.capacidadCarga || 0}
                         </span>
                         <div className="w-16 h-1 bg-muted rounded-full mt-1 overflow-hidden">
-                          <div 
-                            className={cn("h-full", isOverloaded ? "bg-destructive" : "bg-secondary")} 
-                            style={{ width: `${Math.min(100, ((p.cargaActual || 0) / (p.capacidadCarga || 1)) * 100)}%` }} 
-                          />
+                          <div className={cn("h-full", isOverloaded ? "bg-destructive" : "bg-secondary")} style={{ width: `${Math.min(100, ((p.cargaActual || 0) / (p.capacidadCarga || 1)) * 100)}%` }} />
                         </div>
                       </div>
                     </TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingPotrero(p); setIsEditOpen(true); }} disabled={isReadOnly}>
-                          <Edit className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="h-8 w-8 text-destructive hover:bg-destructive/5" 
-                          onClick={() => handleDelete(p)} 
-                          disabled={isReadOnly || hasAnimals}
-                          title={hasAnimals ? "No se puede eliminar con carga animal" : "Eliminar Potrero"}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingPotrero(p); setIsEditOpen(true); }} disabled={isReadOnly}><Edit className="w-3.5 h-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => handleDelete(p)} disabled={isReadOnly || hasAnimals}><Trash2 className="w-3.5 h-3.5" /></Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -359,7 +339,6 @@ export default function PotrerosPage() {
           </Table>
         </div>
 
-        {/* VISTA MOBILE */}
         <div className="grid grid-cols-1 gap-4 md:hidden p-4 bg-muted/5">
           {paginatedPotreros.map(p => {
             const isOverloaded = (p.cargaActual || 0) > (p.capacidadCarga || 0);
@@ -369,20 +348,14 @@ export default function PotrerosPage() {
                 <CardContent className="p-4 space-y-4">
                   <div className="flex justify-between items-start">
                     <div className="flex items-center gap-3">
-                      <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center font-data font-bold", p.activo ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive")}>
-                        {p.codigo}
-                      </div>
+                      <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center font-data font-bold", p.activo ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive")}>{p.codigo}</div>
                       <div>
-                        <p className="font-bold text-primary flex items-center gap-2">
-                          {p.nombre}
-                          {!p.activo && <span className="text-[8px] bg-destructive text-white px-1.5 rounded-full">OFF</span>}
-                        </p>
+                        <p className="font-bold text-primary flex items-center gap-2">{p.nombre}{!p.activo && <span className="text-[8px] bg-destructive text-white px-1.5 rounded-full">OFF</span>}</p>
                         <p className="text-[10px] uppercase font-black text-muted-foreground tracking-tighter">{p.tipo}</p>
                       </div>
                     </div>
                     <Badge variant="secondary" className="font-data font-bold">{p.hectareas} Has</Badge>
                   </div>
-
                   <div className="grid grid-cols-2 gap-4 py-3 border-y border-dashed">
                     <div className="space-y-1">
                       <p className="text-[9px] uppercase font-bold text-muted-foreground flex items-center gap-1"><Fence className="w-2.5 h-2.5" /> Cercas</p>
@@ -390,9 +363,7 @@ export default function PotrerosPage() {
                     </div>
                     <div className="text-right space-y-1">
                       <p className="text-[9px] uppercase font-bold text-muted-foreground">Carga U.G.G</p>
-                      <p className={cn("text-xs font-data font-bold", isOverloaded ? "text-destructive" : "text-secondary")}>
-                        {p.cargaActual || 0} / {p.capacidadCarga || 0}
-                      </p>
+                      <p className={cn("text-xs font-data font-bold", isOverloaded ? "text-destructive" : "text-secondary")}>{p.cargaActual || 0} / {p.capacidadCarga || 0}</p>
                     </div>
                     <div className="space-y-1">
                       <p className="text-[9px] uppercase font-bold text-muted-foreground flex items-center gap-1"><Thermometer className="w-2.5 h-2.5" /> Forraje</p>
@@ -403,18 +374,9 @@ export default function PotrerosPage() {
                       <p className="text-[10px] font-bold text-destructive">{p.porcentajeMaleza}%</p>
                     </div>
                   </div>
-
                   <div className="flex justify-end gap-2 pt-1">
                     <Button variant="outline" size="sm" className="h-9 px-4 font-bold" onClick={() => { setEditingPotrero(p); setIsEditOpen(true); }} disabled={isReadOnly}>Editar</Button>
-                    <Button 
-                      variant="ghost" 
-                      size="icon" 
-                      className="h-9 w-9 text-destructive bg-destructive/5" 
-                      onClick={() => handleDelete(p)} 
-                      disabled={isReadOnly || hasAnimals}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive bg-destructive/5" onClick={() => handleDelete(p)} disabled={isReadOnly || hasAnimals}><Trash2 className="w-4 h-4" /></Button>
                   </div>
                 </CardContent>
               </Card>
@@ -422,17 +384,9 @@ export default function PotrerosPage() {
           })}
         </div>
 
-        {paginatedPotreros.length === 0 && !loadingPotreros && (
-          <div className="h-48 flex flex-col items-center justify-center text-center p-8 text-muted-foreground italic">
-            <Activity className="w-12 h-12 mb-4 opacity-10" />
-            No hay potreros registrados en esta hacienda.
-          </div>
-        )}
-
         <DataTablePagination totalItems={filteredPotreros.length} pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} onPageChange={setCurrentPage} label="potreros" />
       </Card>
 
-      {/* DIALOG DE CREACIÓN / EDICIÓN */}
       <Dialog open={isCreateOpen || isEditOpen} onOpenChange={(v) => { if(!v) { setIsCreateOpen(false); setIsEditOpen(false); } }}>
         <DialogContent className="sm:max-w-[750px] max-h-[95vh] overflow-y-auto">
           <form onSubmit={(e) => handleSave(e, isEditOpen)}>
@@ -445,21 +399,11 @@ export default function PotrerosPage() {
                 {isEditOpen && (
                   <div className="flex items-center gap-2 bg-muted/50 px-3 py-1.5 rounded-xl border">
                     <Label htmlFor="active_p" className="text-[10px] font-black uppercase text-primary">Habilitado</Label>
-                    <Switch 
-                      id="active_p" 
-                      checked={isActive} 
-                      onCheckedChange={setIsActive} 
-                      disabled={(editingPotrero?.cargaActual || 0) > 0} 
-                    />
+                    <Switch id="active_p" checked={isActive} onCheckedChange={setIsActive} disabled={(editingPotrero?.cargaActual || 0) > 0} />
                   </div>
                 )}
               </div>
               <DialogDescription>Define las características agronómicas y límites de ocupación animal.</DialogDescription>
-              {isEditOpen && (editingPotrero?.cargaActual || 0) > 0 && (
-                <p className="text-[9px] text-destructive font-bold uppercase mt-1 italic flex items-center gap-1">
-                  <AlertCircle className="w-3 h-3" /> No puedes deshabilitar un potrero con animales.
-                </p>
-              )}
             </DialogHeader>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
@@ -506,10 +450,7 @@ export default function PotrerosPage() {
                 </div>
 
                 <div className="p-4 bg-muted/20 rounded-xl border border-dashed border-primary/20 space-y-4">
-                  <p className="text-[10px] font-black uppercase text-primary flex items-center justify-between">
-                    Cobertura Vegetal 
-                    <span className="text-[9px] lowercase font-medium text-muted-foreground italic">(Suma automática 100%)</span>
-                  </p>
+                  <p className="text-[10px] font-black uppercase text-primary flex items-center justify-between">Cobertura Vegetal <span className="text-[9px] lowercase font-medium text-muted-foreground italic">(Suma automática 100%)</span></p>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1">
                       <Label className="text-[10px] font-bold">Forraje (%)</Label>
@@ -533,13 +474,26 @@ export default function PotrerosPage() {
                     </div>
                     <div className="space-y-1">
                       <Label className="text-[10px]">Ocupación Actual</Label>
-                      <Input name="cargaActual" type="number" step="0.1" defaultValue={editingPotrero?.cargaActual} readOnly className="bg-muted cursor-not-allowed" />
+                      <Input 
+                        name="cargaActual" 
+                        type="number" 
+                        step="0.1" 
+                        defaultValue={editingPotrero?.cargaActual} 
+                        readOnly={!isGlobalAdmin} 
+                        className={cn(!isGlobalAdmin && "bg-muted cursor-not-allowed")} 
+                        placeholder="0.0"
+                      />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1"><Label className="text-[10px]">Días Permanencia</Label><Input name="diasEntradaAnimal" type="number" defaultValue={editingPotrero?.diasEntradaAnimal} /></div>
                     <div className="space-y-1"><Label className="text-[10px]">Días Recuperación</Label><Input name="diasDescanso" type="number" defaultValue={editingPotrero?.diasDescanso} /></div>
                   </div>
+                  {isGlobalAdmin && (
+                    <p className="text-[9px] text-accent font-bold uppercase italic leading-none mt-2">
+                      * Ajuste manual habilitado por rol Administrador.
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">
