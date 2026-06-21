@@ -33,8 +33,9 @@ export default function MisFincasPage() {
       
       setLoading(true);
       try {
-        // Consultamos la colección raíz 'vinculaciones' que no requiere índices de grupo
         const userEmail = user.email.toLowerCase().trim();
+        console.log("Sincronizando haciendas para:", userEmail);
+        
         const accessQuery = query(
           collection(db, 'vinculaciones'), 
           where('email', '==', userEmail)
@@ -64,7 +65,7 @@ export default function MisFincasPage() {
           }
         }
         
-        // Eliminar duplicados si los hay
+        // Eliminar duplicados por ID de finca
         const uniqueFincas = fincasList.filter((v, i, a) => a.findIndex(t => t.finca.id === v.finca.id) === i);
         setAssignedFincas(uniqueFincas);
       } catch (error) {
@@ -79,9 +80,9 @@ export default function MisFincasPage() {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-96 gap-4">
+      <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
         <Loader2 className="w-12 h-12 animate-spin text-primary" />
-        <p className="text-muted-foreground font-bold animate-pulse">Sincronizando tus haciendas...</p>
+        <p className="text-muted-foreground font-bold animate-pulse uppercase tracking-widest text-xs">Abriendo portones del hato...</p>
       </div>
     );
   }
@@ -95,7 +96,7 @@ export default function MisFincasPage() {
           </div>
           <div>
             <h1 className="text-3xl font-headline font-bold text-primary">Mis Haciendas</h1>
-            <p className="text-muted-foreground">Listado de fincas vinculadas a tu perfil de acceso.</p>
+            <p className="text-muted-foreground">Listado de fincas vinculadas a tu perfil de acceso operativo.</p>
           </div>
         </div>
       </div>
@@ -113,15 +114,20 @@ export default function MisFincasPage() {
             />
           ))
         ) : (
-          <div className="col-span-full py-20 text-center bg-white rounded-3xl border-2 border-dashed flex flex-col items-center gap-4">
-            <Info className="w-12 h-12 text-muted-foreground opacity-20" />
-            <div className="space-y-2">
-              <p className="text-lg font-bold text-primary">No se encontraron fincas vinculadas</p>
-              <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-                Tu administrador aún no te ha asignado a una hacienda específica o tu acceso no ha sido procesado mediante el nuevo sistema de vinculaciones.
+          <div className="col-span-full py-20 text-center bg-white rounded-3xl border-2 border-dashed flex flex-col items-center gap-6">
+            <div className="bg-muted/50 p-6 rounded-full">
+              <Info className="w-12 h-12 text-muted-foreground opacity-30" />
+            </div>
+            <div className="space-y-4">
+              <p className="text-xl font-headline font-bold text-primary">No se encontraron fincas vinculadas</p>
+              <p className="text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
+                Tu administrador aún no te ha asignado a una hacienda específica o tu acceso requiere una sincronización manual inicial.
               </p>
-              <div className="mt-4 p-4 bg-muted/20 rounded-lg text-xs italic text-left max-w-md mx-auto">
-                <strong>Nota para el administrador:</strong> Si ya invitaste al usuario antes de este cambio, por favor edita su acceso y guárdalo de nuevo para sincronizarlo con el nuevo sistema.
+              <div className="mt-8 p-6 bg-accent/5 rounded-2xl text-xs text-left max-w-lg mx-auto border border-accent/20">
+                <p className="font-black uppercase text-accent mb-2 tracking-widest">Nota para el equipo administrativo:</p>
+                <p className="text-primary/70 leading-relaxed italic">
+                  Si este usuario fue invitado antes del cambio de arquitectura, por favor ve a <strong>Usuarios Empresa</strong>, selecciona su perfil, haz clic en <strong>Editar</strong> y luego en <strong>Guardar y Sincronizar</strong>. Esto habilitará su vista inmediatamente.
+                </p>
               </div>
             </div>
           </div>
@@ -129,12 +135,12 @@ export default function MisFincasPage() {
       </div>
 
       {assignedFincas.length > 0 && (
-        <div className="bg-primary/5 p-6 rounded-2xl border border-primary/10 flex items-start gap-4">
+        <div className="bg-primary/5 p-6 rounded-2xl border border-primary/10 flex items-start gap-4 shadow-sm">
           <Info className="w-6 h-6 text-primary shrink-0 mt-1" />
           <div className="space-y-2">
-            <h4 className="font-bold text-primary text-sm uppercase tracking-wider">Información de Operación</h4>
-            <p className="text-xs text-primary/70 leading-relaxed">
-              Estás visualizando las haciendas bajo tu responsabilidad. Puedes acceder al hato de cada una para registrar pesajes, eventos de salud o control reproductivo.
+            <h4 className="font-bold text-primary text-xs uppercase tracking-widest">Información de Operación</h4>
+            <p className="text-[11px] text-primary/70 leading-relaxed font-medium">
+              Estás visualizando las haciendas bajo tu responsabilidad. Desde aquí puedes acceder al inventario de animales, registrar pesajes, eventos de salud o realizar controles reproductivos mediante la IA de GanaderíaPC.
             </p>
           </div>
         </div>
@@ -145,40 +151,40 @@ export default function MisFincasPage() {
 
 function FincaAccessCard({ name, location, owner, role, status }: { name: string, location: string, owner: string, role: string, status: string }) {
   return (
-    <Card className="border-none shadow-sm hover:shadow-md transition-all group overflow-hidden bg-white border-b-4 border-b-transparent hover:border-b-accent">
+    <Card className="border-none shadow-sm hover:shadow-xl transition-all group overflow-hidden bg-white border-b-4 border-b-transparent hover:border-b-accent flex flex-col h-full">
       <CardHeader className="pb-2">
         <div className="flex justify-between items-start">
           <Badge className={cn(
-            "text-[9px] font-black tracking-widest uppercase", 
+            "text-[9px] font-black tracking-widest uppercase h-5", 
             status === 'ACTIVA' ? 'bg-secondary/10 text-secondary border-secondary/20' : 'bg-destructive/10 text-destructive border-destructive/20'
           )} variant="outline">
             {status}
           </Badge>
-          <Badge className="text-[9px] font-black tracking-widest bg-primary text-white uppercase px-2 py-0.5">
+          <Badge className="text-[9px] font-black tracking-widest bg-primary text-white uppercase px-2 py-0.5 h-5">
             {role}
           </Badge>
         </div>
-        <CardTitle className="text-xl font-headline font-bold text-primary mt-4 group-hover:text-accent transition-colors leading-tight">
+        <CardTitle className="text-2xl font-headline font-bold text-primary mt-4 group-hover:text-accent transition-colors leading-tight">
           {name}
         </CardTitle>
-        <CardDescription className="flex items-center gap-1 text-xs font-medium">
-          <MapPin className="w-3 h-3 text-accent" /> {location}
+        <CardDescription className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-tight">
+          <MapPin className="w-3.5 h-3.5 text-accent" /> {location}
         </CardDescription>
       </CardHeader>
-      <CardContent className="pt-4 space-y-4">
-        <div className="p-3 bg-muted/30 rounded-xl text-xs space-y-1">
-          <p className="text-muted-foreground font-bold uppercase text-[9px] tracking-tighter">Propietario / Gerente</p>
+      <CardContent className="pt-4 space-y-5 flex-1 flex flex-col justify-end">
+        <div className="p-3 bg-muted/30 rounded-xl text-xs space-y-1 border border-muted">
+          <p className="text-muted-foreground font-bold uppercase text-[9px] tracking-widest opacity-60">Responsable / Dueño</p>
           <p className="text-primary font-bold">{owner}</p>
         </div>
         <div className="flex gap-2">
-          <Button className="flex-1 bg-primary hover:bg-secondary font-bold h-10 text-xs gap-2" asChild>
+          <Button className="flex-1 bg-primary hover:bg-secondary text-white font-bold h-11 text-xs gap-2 shadow-md" asChild>
             <Link href="/dashboard/animals">
-              <Cow className="w-3.5 h-3.5" /> Ir al Hato
+              <Cow className="w-4 h-4" /> Ir al Hato
             </Link>
           </Button>
-          <Button variant="outline" className="w-10 h-10 p-0 border-primary/20 text-primary hover:bg-primary hover:text-white transition-colors" asChild title="Ver Dashboard de Finca">
+          <Button variant="outline" className="w-11 h-11 p-0 border-primary/20 text-primary hover:bg-primary hover:text-white transition-all shadow-sm" asChild title="Ver Dashboard de Finca">
             <Link href="/dashboard">
-              <LayoutDashboard className="w-4 h-4" />
+              <LayoutDashboard className="w-5 h-5" />
             </Link>
           </Button>
         </div>

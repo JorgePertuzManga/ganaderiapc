@@ -44,8 +44,14 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
   useEffect(() => {
     if (selectedTercero !== "NONE") {
       const ter = terceros.find(t => t.id === selectedTercero);
-      if (ter) { setUserName(ter.nombreCompleto); setUserEmail(ter.email || ""); }
-    } else { setUserName(""); setUserEmail(""); }
+      if (ter) { 
+        setUserName(ter.nombreCompleto); 
+        setUserEmail((ter.email || "").toLowerCase().trim()); 
+      }
+    } else { 
+      setUserName(""); 
+      setUserEmail(""); 
+    }
   }, [selectedTercero, terceros]);
 
   const filteredUsuarios = useMemo(() => {
@@ -63,8 +69,10 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
     const assignedFincas: string[] = [];
     fincas.forEach(f => { if (formData.get(`finca_${f.id}`) === "on") assignedFincas.push(f.id!); });
     
+    const normalizedEmail = userEmail.toLowerCase().trim();
+    
     const payload = {
-      email: userEmail.toLowerCase().trim(),
+      email: normalizedEmail,
       nombre: userName,
       rol: formData.get("rol"),
       terceroId: selectedTercero !== "NONE" ? selectedTercero : null,
@@ -77,11 +85,11 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
     };
 
     try {
-      // 1. Guardar en la subcolección de la empresa (para vista de admin)
+      // 1. Guardar en la subcolección de la empresa
       await addDoc(collection(db, `empresas/${empresaId}/usuarios`), payload);
       
-      // 2. Guardar en la colección global de vinculaciones (para vista "Mis Haciendas" sin errores de índices)
-      const vinculacionId = `${userEmail.toLowerCase().trim()}_${empresaId}`;
+      // 2. Guardar en la colección global de vinculaciones (Uso de setDoc para asegurar creación)
+      const vinculacionId = `${normalizedEmail}_${empresaId}`;
       await setDoc(doc(db, "vinculaciones", vinculacionId), payload);
 
       toast({ title: "Acceso Creado Correctamente" });
@@ -104,16 +112,20 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
       rol: formData.get("rol"),
       fincasAsignadas: assignedFincas,
       activo: formData.get("activo") === "on",
+      nombre: editingUsuario.nombre, // Mantener datos para la vinculación
+      email: editingUsuario.email,
+      empresaId: empresaId
     };
 
     try {
+      // Actualizar en subcolección
       await updateDoc(doc(db, `empresas/${empresaId}/usuarios`, editingUsuario.id), updates);
       
-      // Actualizar también en vinculaciones
+      // Actualizar o CREAR en vinculaciones (Reparación de datos antiguos usando setDoc con merge)
       const vinculacionId = `${editingUsuario.email.toLowerCase().trim()}_${empresaId}`;
-      await updateDoc(doc(db, "vinculaciones", vinculacionId), updates);
+      await setDoc(doc(db, "vinculaciones", vinculacionId), updates, { merge: true });
 
-      toast({ title: "Acceso Actualizado" });
+      toast({ title: "Acceso Actualizado y Sincronizado" });
       setIsEditOpen(false);
     } catch (error) {
       console.error(error);
@@ -157,7 +169,7 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
                   </SelectContent>
                 </Select>
                 <Label>Nombre</Label><Input value={userName} onChange={e => setUserName(e.target.value)} required readOnly={selectedTercero !== "NONE"} />
-                <Label>Email</Label><Input value={userEmail} onChange={e => setUserEmail(e.target.value)} type="email" required readOnly={selectedTercero !== "NONE"} />
+                <Label>Email</Label><Input value={userEmail} onChange={e => setUserEmail(e.target.value.toLowerCase().trim())} type="email" required readOnly={selectedTercero !== "NONE"} />
                 <Label>Rol</Label>
                 <Select name="rol" defaultValue="Finca_Manager"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Company_Admin">Company Admin</SelectItem><SelectItem value="Finca_Manager">Finca Manager</SelectItem><SelectItem value="Third_Party_Read">Invitado (Lectura)</SelectItem></SelectContent></Select>
               </div>
@@ -187,6 +199,11 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
                   <Label>Rol</Label>
                   <Select name="rol" defaultValue={editingUsuario.rol}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Company_Admin">Company Admin</SelectItem><SelectItem value="Finca_Manager">Finca Manager</SelectItem><SelectItem value="Third_Party_Read">Invitado (Lectura)</SelectItem></SelectContent></Select>
                   <div className="flex items-center space-x-2 pt-4"><Checkbox id="activo_user" name="activo" defaultChecked={editingUsuario.activo} /><Label htmlFor="activo_user">Usuario Activo</Label></div>
+                  <div className="mt-4 p-3 bg-accent/10 rounded-lg border border-accent/20">
+                    <p className="text-[10px] text-accent-foreground font-medium leading-tight">
+                      Al guardar cambios, se sincronizará el acceso con el nuevo sistema de vinculaciones globales.
+                    </p>
+                  </div>
                 </div>
                 <div className="space-y-4">
                   <Label>Fincas Asignadas</Label>
@@ -199,7 +216,7 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
                   </div>
                 </div>
               </div>
-              <DialogFooter><Button type="submit" disabled={saving}>Guardar Cambios</Button></DialogFooter>
+              <DialogFooter><Button type="submit" disabled={saving}>Guardar y Sincronizar</Button></DialogFooter>
             </form>
           )}
         </DialogContent>
