@@ -290,6 +290,7 @@ export default function EmpresaDetailPage() {
     });
 
     try {
+      // Creamos el registro de permiso por Email (porque aún no conocemos el UID si el usuario no se ha registrado)
       await addDoc(collection(db, `empresas/${empresaId}/usuarios`), {
         email: formData.get("email"),
         nombre: formData.get("nombre"),
@@ -305,7 +306,7 @@ export default function EmpresaDetailPage() {
         fechaCreacion: serverTimestamp(),
         ultimoAcceso: null,
       });
-      toast({ title: "Acceso Configurado", description: "El usuario ya tiene permisos dentro de la empresa." });
+      toast({ title: "Permisos Creados", description: "Cuando el usuario se registre con este correo, tendrá acceso a esta empresa." });
       setIsUsuarioOpen(false);
     } finally {
       setSaving(false);
