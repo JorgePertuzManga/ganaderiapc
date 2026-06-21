@@ -109,6 +109,28 @@ export interface NominaRegistro {
   ultimaActualizacion?: string | Timestamp;
 }
 
+export type NovedadTipo = 'INCAPACIDAD' | 'LICENCIA' | 'VACACIONES' | 'HORAS_EXTRAS' | 'ANTICIPO' | 'BONIFICACION';
+
+export interface NominaNovedad {
+  id?: string;
+  terceroId: string;
+  terceroNombre: string;
+  fincaId: string;
+  fincaNombre: string;
+  tipo: NovedadTipo;
+  subtipo: string;
+  fechaInicio: string;
+  cantidad: number; // Días u Horas
+  montoCalculado: number;
+  impacto: 'SUMA' | 'RESTA';
+  estado: 'PENDIENTE' | 'APLICADA';
+  nominaRegistroId?: string | null;
+  año: number;
+  mes: number;
+  periodoDestino: 'Q1' | 'Q2' | 'MES';
+  fechaCreacion: string | Timestamp;
+}
+
 export interface GlobalConfig {
   smmlv: number;
   auxTransporte: number;
