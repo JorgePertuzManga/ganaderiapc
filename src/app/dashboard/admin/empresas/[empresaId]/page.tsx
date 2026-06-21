@@ -92,6 +92,9 @@ export default function EmpresaDetailPage() {
   const [editingFinca, setEditingFinca] = useState<Finca | null>(null);
   const [isEditFincaOpen, setIsEditFincaOpen] = useState(false);
   
+  const [editingTercero, setEditingTercero] = useState<Tercero | null>(null);
+  const [isEditTerceroOpen, setIsEditTerceroOpen] = useState(false);
+
   const [editingUsuario, setEditingUsuario] = useState<UsuarioEmpresa | null>(null);
   const [isEditUsuarioOpen, setIsEditUsuarioOpen] = useState(false);
 
@@ -226,7 +229,7 @@ export default function EmpresaDetailPage() {
         nit: formData.get("nit"),
         telefono: formData.get("telefono"),
         localizacion: formData.get("localizacion"),
-        activo: formData.get("activo") === "true",
+        activo: formData.get("activo") === "on",
       });
       toast({ title: "Finca Actualizada" });
       setIsEditFincaOpen(false);
@@ -298,6 +301,32 @@ export default function EmpresaDetailPage() {
       });
       toast({ title: "Tercero Registrado", description: `ID Interno #${nextInternoTercero}.` });
       setIsTerceroOpen(false);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpdateTercero = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isReadOnly || !editingTercero?.id) return;
+    setSaving(true);
+    const formData = new FormData(event.currentTarget);
+    try {
+      const nombres = formData.get("nombres") as string;
+      const apellidos = formData.get("apellidos") as string;
+      await updateDoc(doc(db, `empresas/${empresaId}/terceros`, editingTercero.id), {
+        identificacion: formData.get("identificacion"),
+        nombres,
+        apellidos,
+        nombreCompleto: `${nombres} ${apellidos}`.trim(),
+        email: formData.get("email") || "",
+        telefono: formData.get("telefono"),
+        relacion: formData.get("relacion"),
+        tipo: formData.get("tipo"),
+        activo: formData.get("activo") === "on",
+      });
+      toast({ title: "Tercero Actualizado" });
+      setIsEditTerceroOpen(false);
     } finally {
       setSaving(false);
     }
@@ -444,11 +473,12 @@ export default function EmpresaDetailPage() {
                       <TableHead className="font-bold">Email</TableHead>
                       <TableHead className="font-bold">Relación</TableHead>
                       <TableHead className="text-center">Estado</TableHead>
+                      <TableHead className="w-20 font-bold text-right">Acciones</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {paginatedTerceros.length === 0 ? (
-                      <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No hay terceros registrados.</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={7} className="text-center py-8 text-muted-foreground">No hay terceros registrados.</TableCell></TableRow>
                     ) : (
                       paginatedTerceros.map(ter => (
                         <TableRow key={ter.id}>
@@ -458,6 +488,17 @@ export default function EmpresaDetailPage() {
                           <TableCell className="text-xs text-muted-foreground">{ter.email || 'N/A'}</TableCell>
                           <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{ter.relacion}</Badge></TableCell>
                           <TableCell className="text-center"><div className={cn("h-2 w-2 rounded-full mx-auto", ter.activo ? "bg-secondary" : "bg-destructive")}></div></TableCell>
+                          <TableCell className="text-right">
+                            <Button 
+                              variant="ghost" 
+                              size="icon" 
+                              className="h-8 w-8" 
+                              onClick={() => { setEditingTercero(ter); setIsEditTerceroOpen(true); }}
+                              disabled={isReadOnly}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                          </TableCell>
                         </TableRow>
                       ))
                     )}
@@ -686,6 +727,66 @@ export default function EmpresaDetailPage() {
         </DialogContent>
       </Dialog>
 
+      {/* DIALOG EDICIÓN TERCERO */}
+      <Dialog open={isEditTerceroOpen} onOpenChange={setIsEditTerceroOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          {editingTercero && (
+            <form onSubmit={handleUpdateTercero}>
+              <DialogHeader>
+                <DialogTitle>Editar Tercero: {editingTercero.nombreCompleto}</DialogTitle>
+                <DialogDescription>Actualiza los datos personales o el estado del tercero.</DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-1 gap-4 py-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1"><Label>ID Interno</Label><Input disabled value={editingTercero.interno} className="bg-muted" /></div>
+                  <div className="space-y-1"><Label>Identificación</Label><Input name="identificacion" defaultValue={editingTercero.identificacion} required /></div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1"><Label>Nombres</Label><Input name="nombres" defaultValue={editingTercero.nombres} required /></div>
+                  <div className="space-y-1"><Label>Apellidos</Label><Input name="apellidos" defaultValue={editingTercero.apellidos} required /></div>
+                </div>
+                <div className="space-y-1">
+                  <Label>Email</Label>
+                  <Input name="email" type="email" defaultValue={editingTercero.email} />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1"><Label>Relación</Label>
+                    <Select name="relacion" defaultValue={editingTercero.relacion}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="PROPIETARIO">Propietario</SelectItem>
+                        <SelectItem value="SOCIO">Socio</SelectItem>
+                        <SelectItem value="VETERINARIO">Veterinario</SelectItem>
+                        <SelectItem value="ADMINISTRADOR">Administrador</SelectItem>
+                        <SelectItem value="MAYORDOMO">Mayordomo</SelectItem>
+                        <SelectItem value="PROVEEDOR">Proveedor</SelectItem>
+                        <SelectItem value="CLIENTE">Cliente</SelectItem>
+                        <SelectItem value="OTRO">Otro</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1"><Label>Tipo</Label>
+                    <Select name="tipo" defaultValue={editingTercero.tipo}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="PERSONA">Persona</SelectItem><SelectItem value="SOCIEDAD">Sociedad</SelectItem></SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-1"><Label>Teléfono</Label><Input name="telefono" defaultValue={editingTercero.telefono} /></div>
+                <div className="flex items-center space-x-2 pt-2">
+                  <Checkbox id="activo_ter" name="activo" defaultChecked={editingTercero.activo} />
+                  <Label htmlFor="activo_ter" className="cursor-pointer">Tercero Activo / Habilitado</Label>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={() => setIsEditTerceroOpen(false)}>Cancelar</Button>
+                <Button type="submit" disabled={saving}>Actualizar Tercero</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
       {/* DIALOG NUEVA FINCA */}
       <Dialog open={isFincaOpen} onOpenChange={setIsFincaOpen}>
         <DialogContent className="sm:max-w-[500px]">
@@ -829,8 +930,8 @@ export default function EmpresaDetailPage() {
                 <div className="space-y-1"><Label>Localización</Label><Input name="localizacion" defaultValue={editingFinca.localizacion} /></div>
                 <div className="space-y-1"><Label>Dirección</Label><Input name="direccion" defaultValue={editingFinca.direccion} required /></div>
                 <div className="flex items-center space-x-2 pt-2">
-                  <Checkbox id="activo" name="activo" defaultChecked={editingFinca.activo} />
-                  <Label htmlFor="activo">Hacienda Activa</Label>
+                  <Checkbox id="activo_finca" name="activo" defaultChecked={editingFinca.activo} />
+                  <Label htmlFor="activo_finca" className="cursor-pointer">Hacienda Activa</Label>
                 </div>
               </div>
               <DialogFooter>
