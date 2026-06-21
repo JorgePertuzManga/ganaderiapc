@@ -1,4 +1,3 @@
-
 import { Timestamp } from 'firebase/firestore';
 
 // Empresa (Cliente)
@@ -64,6 +63,7 @@ export interface Tercero {
   nombres: string;
   apellidos: string;
   nombreCompleto: string;
+  email?: string;
   telefono?: string;
   direccion?: string;
   ciudad?: string;

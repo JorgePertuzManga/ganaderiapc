@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "Empresa": {
@@ -19,6 +18,20 @@
         "codigo": { "type": "number" },
         "activo": { "type": "boolean" }
       }
+    },
+    "Tercero": {
+      "title": "Tercero",
+      "description": "Personas o sociedades relacionadas con la empresa.",
+      "properties": {
+        "interno": { "type": "number" },
+        "identificacion": { "type": "string" },
+        "nombres": { "type": "string" },
+        "apellidos": { "type": "string" },
+        "nombreCompleto": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "relacion": { "type": "string" },
+        "tipo": { "enum": ["PERSONA", "SOCIEDAD"] }
+      }
     }
   },
   "auth": {
@@ -33,6 +46,9 @@
     },
     "/empresas/{empresaId}/fincas/{fincaId}": {
       "description": "REGLAS: Acceso basado en fincasAsignadas del usuario dentro de la empresa o rol de administrador."
+    },
+    "/empresas/{empresaId}/terceros/{terceroId}": {
+      "description": "REGLAS: Gestión de socios y personal por parte del administrador de la empresa."
     }
   }
 }

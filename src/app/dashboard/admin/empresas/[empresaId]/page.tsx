@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useDoc, useCollection, useFirestore } from "@/firebase";
 import { Empresa, Finca, Tercero, FincaConfiguracion, UsuarioEmpresa } from "@/lib/types";
 import { useParams } from "next/navigation";
@@ -29,8 +29,12 @@ import {
   Settings,
   ShieldCheck,
   Search,
-  AlertTriangle,
-  UserPlus
+  UserPlus,
+  ChevronLeft,
+  ChevronsLeft,
+  ChevronRight,
+  ChevronsRight,
+  FilterX
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -68,7 +72,7 @@ export default function EmpresaDetailPage() {
 
   const [searchTerceros, setSearchTerceros] = useState("");
   const [currentPageTerceros, setCurrentPageTerceros] = useState(1);
-  const pageSizeTerceros = 5;
+  const [pageSizeTerceros, setPageSizeTerceros] = useState(5);
 
   const [searchUsuarios, setSearchUsuarios] = useState("");
   const [currentPageUsuarios, setCurrentPageUsuarios] = useState(1);
@@ -79,6 +83,11 @@ export default function EmpresaDetailPage() {
   const [isTerceroOpen, setIsTerceroOpen] = useState(false);
   const [isUsuarioOpen, setIsUsuarioOpen] = useState(false);
   
+  // Estado para creación de usuario vinculado a tercero
+  const [selectedTerceroForUser, setSelectedTerceroForUser] = useState<string>("NONE");
+  const [userName, setUserName] = useState("");
+  const [userEmail, setUserEmail] = useState("");
+
   // Edición
   const [editingFinca, setEditingFinca] = useState<Finca | null>(null);
   const [isEditFincaOpen, setIsEditFincaOpen] = useState(false);
@@ -93,6 +102,20 @@ export default function EmpresaDetailPage() {
   const [configValues, setConfigValues] = useState<FincaConfiguracion | null>(null);
 
   const [saving, setSaving] = useState(false);
+
+  // --- EFECTO PARA VINCULAR TERCERO A USUARIO ---
+  useEffect(() => {
+    if (selectedTerceroForUser !== "NONE") {
+      const ter = (tercerosRaw as Tercero[]).find(t => t.id === selectedTerceroForUser);
+      if (ter) {
+        setUserName(ter.nombreCompleto || "");
+        setUserEmail(ter.email || "");
+      }
+    } else {
+      setUserName("");
+      setUserEmail("");
+    }
+  }, [selectedTerceroForUser, tercerosRaw]);
 
   // --- LÓGICA DE FILTRADO ---
   const filteredFincas = useMemo(() => {
@@ -110,14 +133,17 @@ export default function EmpresaDetailPage() {
   const filteredTerceros = useMemo(() => {
     return (tercerosRaw as Tercero[] || []).filter(t => 
       t.nombreCompleto?.toLowerCase().includes(searchTerceros.toLowerCase()) ||
-      t.identificacion?.includes(searchTerceros)
+      t.identificacion?.includes(searchTerceros) ||
+      t.email?.toLowerCase().includes(searchTerceros.toLowerCase())
     );
   }, [tercerosRaw, searchTerceros]);
 
+  const totalTerceros = filteredTerceros.length;
+  const totalTercerosPages = Math.ceil(totalTerceros / pageSizeTerceros);
   const paginatedTerceros = useMemo(() => {
     const start = (currentPageTerceros - 1) * pageSizeTerceros;
     return filteredTerceros.slice(start, start + pageSizeTerceros);
-  }, [filteredTerceros, currentPageTerceros]);
+  }, [filteredTerceros, currentPageTerceros, pageSizeTerceros]);
 
   const filteredUsuarios = useMemo(() => {
     return (usuariosRaw as UsuarioEmpresa[] || []).filter(u => 
@@ -172,7 +198,6 @@ export default function EmpresaDetailPage() {
       };
       const fincaRef = await addDoc(collection(db, `empresas/${empresaId}/fincas`), fincaData);
       
-      // Default technical config
       await setDoc(doc(db, `empresas/${empresaId}/fincas/${fincaRef.id}/configuracion`, "default"), {
         novillaEdadMeses: 14, novillaPesoKg: 200, machoEdadMeses: 14, machoPesoKg: 210,
         categorizarNovillaPor: "EDAD", categorizarMachoPor: "EDAD", precioLitroLeche: 1000,
@@ -264,6 +289,7 @@ export default function EmpresaDetailPage() {
         nombres,
         apellidos,
         nombreCompleto: `${nombres} ${apellidos}`.trim(),
+        email: formData.get("email") || "",
         telefono: formData.get("telefono"),
         relacion: formData.get("relacion"),
         tipo: formData.get("tipo"),
@@ -290,12 +316,11 @@ export default function EmpresaDetailPage() {
     });
 
     try {
-      // Creamos el registro de permiso por Email (porque aún no conocemos el UID si el usuario no se ha registrado)
       await addDoc(collection(db, `empresas/${empresaId}/usuarios`), {
-        email: formData.get("email"),
-        nombre: formData.get("nombre"),
+        email: userEmail,
+        nombre: userName,
         rol: formData.get("rol"),
-        terceroId: formData.get("terceroId"),
+        terceroId: selectedTerceroForUser !== "NONE" ? selectedTerceroForUser : null,
         fincasAsignadas: assignedFincas,
         permisos: {
           lectura: formData.get("perm_read") === "on",
@@ -306,7 +331,7 @@ export default function EmpresaDetailPage() {
         fechaCreacion: serverTimestamp(),
         ultimoAcceso: null,
       });
-      toast({ title: "Permisos Creados", description: "Cuando el usuario se registre con este correo, tendrá acceso a esta empresa." });
+      toast({ title: "Permisos Creados", description: "Acceso habilitado. El usuario debe registrarse para entrar." });
       setIsUsuarioOpen(false);
     } finally {
       setSaving(false);
@@ -416,22 +441,49 @@ export default function EmpresaDetailPage() {
                       <TableHead className="font-bold">ID</TableHead>
                       <TableHead className="font-bold">Identificación</TableHead>
                       <TableHead className="font-bold">Nombre</TableHead>
+                      <TableHead className="font-bold">Email</TableHead>
                       <TableHead className="font-bold">Relación</TableHead>
                       <TableHead className="text-center">Estado</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {paginatedTerceros.map(ter => (
-                      <TableRow key={ter.id}>
-                        <TableCell className="font-data text-xs">#{ter.interno}</TableCell>
-                        <TableCell className="font-data font-bold">{ter.identificacion}</TableCell>
-                        <TableCell className="font-medium">{ter.nombreCompleto}</TableCell>
-                        <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{ter.relacion}</Badge></TableCell>
-                        <TableCell className="text-center"><div className={cn("h-2 w-2 rounded-full mx-auto", ter.activo ? "bg-secondary" : "bg-destructive")}></div></TableCell>
-                      </TableRow>
-                    ))}
+                    {paginatedTerceros.length === 0 ? (
+                      <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No hay terceros registrados.</TableCell></TableRow>
+                    ) : (
+                      paginatedTerceros.map(ter => (
+                        <TableRow key={ter.id}>
+                          <TableCell className="font-data text-xs">#{ter.interno}</TableCell>
+                          <TableCell className="font-data font-bold">{ter.identificacion}</TableCell>
+                          <TableCell className="font-medium">{ter.nombreCompleto}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{ter.email || 'N/A'}</TableCell>
+                          <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{ter.relacion}</Badge></TableCell>
+                          <TableCell className="text-center"><div className={cn("h-2 w-2 rounded-full mx-auto", ter.activo ? "bg-secondary" : "bg-destructive")}></div></TableCell>
+                        </TableRow>
+                      ))
+                    )}
                   </TableBody>
                 </Table>
+              </div>
+
+              {/* Paginador de Terceros */}
+              <div className="p-4 border-t bg-muted/10 flex flex-col md:flex-row items-center justify-between gap-4 rounded-xl">
+                <div className="flex items-center gap-4 text-xs font-medium text-muted-foreground">
+                  <span>Mostrando {totalTerceros > 0 ? (currentPageTerceros - 1) * pageSizeTerceros + 1 : 0} al {Math.min(currentPageTerceros * pageSizeTerceros, totalTerceros)} de {totalTerceros}</span>
+                  <div className="flex items-center gap-2">
+                    <span>Filas:</span>
+                    <Select value={pageSizeTerceros.toString()} onValueChange={(v) => { setPageSizeTerceros(Number(v)); setCurrentPageTerceros(1); }}>
+                      <SelectTrigger className="h-8 w-16 bg-white"><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="5">5</SelectItem><SelectItem value="10">10</SelectItem><SelectItem value="20">20</SelectItem></SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageTerceros(1)} disabled={currentPageTerceros === 1}><ChevronsLeft className="w-4 h-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageTerceros(prev => Math.max(1, prev - 1))} disabled={currentPageTerceros === 1}><ChevronLeft className="w-4 h-4" /></Button>
+                  <div className="px-4 text-xs font-bold text-primary">Pág {currentPageTerceros} de {totalTercerosPages || 1}</div>
+                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageTerceros(prev => Math.min(totalTercerosPages, prev + 1))} disabled={currentPageTerceros === totalTercerosPages || totalTercerosPages === 0}><ChevronRight className="w-4 h-4" /></Button>
+                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageTerceros(totalTercerosPages)} disabled={currentPageTerceros === totalTercerosPages || totalTercerosPages === 0}><ChevronsRight className="w-4 h-4" /></Button>
+                </div>
               </div>
             </TabsContent>
 
@@ -488,23 +540,35 @@ export default function EmpresaDetailPage() {
         </div>
       </div>
 
-      {/* DIALOG NUEVO USUARIO */}
+      {/* DIALOG NUEVO USUARIO - ACTUALIZADO PARA VINCULAR TERCERO */}
       <Dialog open={isUsuarioOpen} onOpenChange={setIsUsuarioOpen}>
         <DialogContent className="sm:max-w-[650px] max-h-[90vh] overflow-y-auto">
           <form onSubmit={handleCreateUsuario}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2"><UserPlus className="w-5 h-5" /> Configurar Acceso de Usuario</DialogTitle>
-              <DialogDescription>Asigna un nuevo usuario a esta empresa y define sus permisos específicos.</DialogDescription>
+              <DialogDescription>Vincula un tercero existente o ingresa los datos de un nuevo usuario.</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
               <div className="space-y-4">
                 <div className="space-y-2">
+                  <Label>Vincular Tercero (Opcional)</Label>
+                  <Select value={selectedTerceroForUser} onValueChange={setSelectedTerceroForUser}>
+                    <SelectTrigger><SelectValue placeholder="Seleccionar tercero..." /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="NONE">Ingreso Manual</SelectItem>
+                      {(tercerosRaw as Tercero[] || []).map(t => (
+                        <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto} ({t.relacion})</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
                   <Label>Nombre Completo</Label>
-                  <Input name="nombre" required placeholder="Ej: Juan Pérez" />
+                  <Input value={userName} onChange={e => setUserName(e.target.value)} required placeholder="Ej: Juan Pérez" readOnly={selectedTerceroForUser !== "NONE"} className={selectedTerceroForUser !== "NONE" ? "bg-muted" : ""} />
                 </div>
                 <div className="space-y-2">
                   <Label>Email (ID en Auth)</Label>
-                  <Input name="email" type="email" required placeholder="usuario@correo.com" />
+                  <Input value={userEmail} onChange={e => setUserEmail(e.target.value)} type="email" required placeholder="usuario@correo.com" readOnly={selectedTerceroForUser !== "NONE"} className={selectedTerceroForUser !== "NONE" ? "bg-muted" : ""} />
                 </div>
                 <div className="space-y-2">
                   <Label>Rol en la Empresa</Label>
@@ -563,6 +627,60 @@ export default function EmpresaDetailPage() {
                 {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <ShieldCheck className="w-4 h-4 mr-2" />}
                 Habilitar Acceso
               </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIALOG REGISTRAR TERCERO - ACTUALIZADO CON EMAIL */}
+      <Dialog open={isTerceroOpen} onOpenChange={setIsTerceroOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <form onSubmit={handleCreateTercero}>
+            <DialogHeader>
+              <DialogTitle>Registrar Tercero</DialogTitle>
+              <DialogDescription>Añade un nuevo socio o proveedor para la empresa.</DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-1 gap-4 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1"><Label>ID (Auto)</Label><Input disabled value={nextInternoTercero} className="bg-muted font-bold" /></div>
+                <div className="space-y-1"><Label>Identificación</Label><Input name="identificacion" required /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1"><Label>Nombres</Label><Input name="nombres" required /></div>
+                <div className="space-y-1"><Label>Apellidos</Label><Input name="apellidos" required /></div>
+              </div>
+              <div className="space-y-1">
+                <Label>Email (Para acceso al sistema)</Label>
+                <Input name="email" type="email" placeholder="usuario@correo.com" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1"><Label>Relación</Label>
+                  <Select name="relacion" required>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="PROPIETARIO">Propietario</SelectItem>
+                      <SelectItem value="SOCIO">Socio</SelectItem>
+                      <SelectItem value="VETERINARIO">Veterinario</SelectItem>
+                      <SelectItem value="ADMINISTRADOR">Administrador</SelectItem>
+                      <SelectItem value="MAYORDOMO">Mayordomo</SelectItem>
+                      <SelectItem value="PROVEEDOR">Proveedor</SelectItem>
+                      <SelectItem value="CLIENTE">Cliente</SelectItem>
+                      <SelectItem value="OTRO">Otro</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1"><Label>Tipo</Label>
+                  <Select name="tipo" defaultValue="PERSONA">
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="PERSONA">Persona</SelectItem><SelectItem value="SOCIEDAD">Sociedad</SelectItem></SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-1"><Label>Teléfono</Label><Input name="telefono" /></div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setIsTerceroOpen(false)}>Cancelar</Button>
+              <Button type="submit" disabled={saving}>Registrar</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -693,53 +811,34 @@ export default function EmpresaDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* DIALOG REGISTRAR TERCERO */}
-      <Dialog open={isTerceroOpen} onOpenChange={setIsTerceroOpen}>
+      {/* DIALOG EDICIÓN FINCA */}
+      <Dialog open={isEditFincaOpen} onOpenChange={setIsEditFincaOpen}>
         <DialogContent className="sm:max-w-[500px]">
-          <form onSubmit={handleCreateTercero}>
-            <DialogHeader>
-              <DialogTitle>Registrar Tercero</DialogTitle>
-              <DialogDescription>Añade un nuevo socio o proveedor para la empresa.</DialogDescription>
-            </DialogHeader>
-            <div className="grid grid-cols-1 gap-4 py-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1"><Label>ID (Auto)</Label><Input disabled value={nextInternoTercero} className="bg-muted font-bold" /></div>
-                <div className="space-y-1"><Label>Identificación</Label><Input name="identificacion" required /></div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1"><Label>Nombres</Label><Input name="nombres" required /></div>
-                <div className="space-y-1"><Label>Apellidos</Label><Input name="apellidos" required /></div>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1"><Label>Relación</Label>
-                  <Select name="relacion" required>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="PROPIETARIO">Propietario</SelectItem>
-                      <SelectItem value="SOCIO">Socio</SelectItem>
-                      <SelectItem value="VETERINARIO">Veterinario</SelectItem>
-                      <SelectItem value="ADMINISTRADOR">Administrador</SelectItem>
-                      <SelectItem value="MAYORDOMO">Mayordomo</SelectItem>
-                      <SelectItem value="PROVEEDOR">Proveedor</SelectItem>
-                      <SelectItem value="CLIENTE">Cliente</SelectItem>
-                      <SelectItem value="OTRO">Otro</SelectItem>
-                    </SelectContent>
-                  </Select>
+          {editingFinca && (
+            <form onSubmit={handleUpdateFinca}>
+              <DialogHeader>
+                <DialogTitle>Editar Hacienda: {editingFinca.nombre}</DialogTitle>
+              </DialogHeader>
+              <div className="grid grid-cols-1 gap-4 py-4 text-sm">
+                <div className="space-y-1"><Label>Nombre Hacienda</Label><Input name="nombre" defaultValue={editingFinca.nombre} required /></div>
+                <div className="space-y-1"><Label>Propietario / Dueño</Label><Input name="propietario" defaultValue={editingFinca.propietario} required /></div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1"><Label>NIT Finca</Label><Input name="nit" defaultValue={editingFinca.nit} required /></div>
+                  <div className="space-y-1"><Label>Teléfono</Label><Input name="telefono" defaultValue={editingFinca.telefono} required /></div>
                 </div>
-                <div className="space-y-1"><Label>Tipo</Label>
-                  <Select name="tipo" defaultValue="PERSONA">
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="PERSONA">Persona</SelectItem><SelectItem value="SOCIEDAD">Sociedad</SelectItem></SelectContent>
-                  </Select>
+                <div className="space-y-1"><Label>Localización</Label><Input name="localizacion" defaultValue={editingFinca.localizacion} /></div>
+                <div className="space-y-1"><Label>Dirección</Label><Input name="direccion" defaultValue={editingFinca.direccion} required /></div>
+                <div className="flex items-center space-x-2 pt-2">
+                  <Checkbox id="activo" name="activo" defaultChecked={editingFinca.activo} />
+                  <Label htmlFor="activo">Hacienda Activa</Label>
                 </div>
               </div>
-              <div className="space-y-1"><Label>Teléfono</Label><Input name="telefono" /></div>
-            </div>
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setIsTerceroOpen(false)}>Cancelar</Button>
-              <Button type="submit" disabled={saving}>Registrar</Button>
-            </DialogFooter>
-          </form>
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={() => setIsEditFincaOpen(false)}>Cancelar</Button>
+                <Button type="submit" disabled={saving}>Actualizar</Button>
+              </DialogFooter>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </div>
