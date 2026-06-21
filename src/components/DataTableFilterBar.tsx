@@ -15,6 +15,7 @@ interface DataTableFilterBarProps {
 /**
  * Componente de barra de filtros reutilizable con diseño "inteligente".
  * Permite búsqueda por texto y la inserción de filtros adicionales (Selects, etc.) como children.
+ * El buscador ahora ocupa el espacio disponible en pantallas grandes.
  */
 export function DataTableFilterBar({
   searchValue,
@@ -25,7 +26,7 @@ export function DataTableFilterBar({
 }: DataTableFilterBarProps) {
   return (
     <div className="p-4 border-b bg-muted/20 flex flex-col lg:flex-row gap-4 items-center">
-      <div className="relative w-full lg:max-w-sm shrink-0">
+      <div className="relative w-full lg:flex-1">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <input 
           placeholder={placeholder}
@@ -34,7 +35,7 @@ export function DataTableFilterBar({
           onChange={(e) => onSearchChange(e.target.value)}
         />
       </div>
-      <div className="flex gap-2 w-full lg:w-auto lg:flex-1 justify-end items-center">
+      <div className="flex gap-2 w-full lg:w-auto shrink-0 items-center justify-end">
         {children}
         <Button 
           variant="outline" 
