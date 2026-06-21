@@ -25,6 +25,25 @@ import {
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
+const DEFAULT_CONFIG: GlobalConfig = {
+  smmlv: 1300000,
+  auxTransporte: 162000,
+  pctSaludEmpleado: 4,
+  pctPensionEmpleado: 4,
+  pctSaludPatron: 8.5,
+  pctPensionPatron: 12,
+  pctARL: 0.522,
+  pctSena: 2,
+  pctICBF: 3,
+  pctCajaCompensacion: 4,
+  pctPrima: 8.33,
+  pctCesantias: 8.33,
+  pctInteresesCesantias: 1,
+  pctVacaciones: 4.17,
+  limiteAuxilio: 2,
+  ultimaActualizacion: ""
+};
+
 export default function GlobalAdminPage() {
   const db = useFirestore();
   const { toast } = useToast();
@@ -33,28 +52,14 @@ export default function GlobalAdminPage() {
   const { data: config, loading } = useDoc("configuracion/global");
   
   const [saving, setSaving] = useState(false);
-  const [formData, setFormData] = useState<GlobalConfig>({
-    smmlv: 1300000,
-    auxTransporte: 162000,
-    pctSaludEmpleado: 4,
-    pctPensionEmpleado: 4,
-    pctSaludPatron: 8.5,
-    pctPensionPatron: 12,
-    pctARL: 0.522,
-    pctSena: 2,
-    pctICBF: 3,
-    pctCajaCompensacion: 4,
-    pctPrima: 8.33,
-    pctCesantias: 8.33,
-    pctInteresesCesantias: 1,
-    pctVacaciones: 4.17,
-    limiteAuxilio: 2,
-    ultimaActualizacion: ""
-  });
+  const [formData, setFormData] = useState<GlobalConfig>(DEFAULT_CONFIG);
 
   useEffect(() => {
     if (config) {
-      setFormData(config as GlobalConfig);
+      setFormData(prev => ({
+        ...prev,
+        ...(config as GlobalConfig)
+      }));
     }
   }, [config]);
 
@@ -86,6 +91,10 @@ export default function GlobalAdminPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const updateField = (field: keyof GlobalConfig, value: any) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
   };
 
   if (loading) {
@@ -127,12 +136,24 @@ export default function GlobalAdminPage() {
                   <div className="space-y-2">
                     <Label>Salario Mínimo Mensual (SMMLV)</Label>
                     <div className="relative"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                    <Input type="number" className="pl-7" value={formData.smmlv} onChange={e => setFormData({...formData, smmlv: Number(e.target.value)})} required /></div>
+                    <Input 
+                      type="number" 
+                      className="pl-7" 
+                      value={formData.smmlv ?? 0} 
+                      onChange={e => updateField('smmlv', Number(e.target.value))} 
+                      required 
+                    /></div>
                   </div>
                   <div className="space-y-2">
                     <Label>Auxilio de Transporte Mensual</Label>
                     <div className="relative"><span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
-                    <Input type="number" className="pl-7" value={formData.auxTransporte} onChange={e => setFormData({...formData, auxTransporte: Number(e.target.value)})} required /></div>
+                    <Input 
+                      type="number" 
+                      className="pl-7" 
+                      value={formData.auxTransporte ?? 0} 
+                      onChange={e => updateField('auxTransporte', Number(e.target.value))} 
+                      required 
+                    /></div>
                   </div>
                 </CardContent>
               </Card>
@@ -144,8 +165,14 @@ export default function GlobalAdminPage() {
                 <CardContent className="space-y-4">
                   <div className="space-y-2">
                     <Label>Límite Auxilio Transporte (SMMLV)</Label>
-                    <Input type="number" step="0.1" value={formData.limiteAuxilio} onChange={e => setFormData({...formData, limiteAuxilio: Number(e.target.value)})} required />
-                    <p className="text-[10px] text-muted-foreground italic">Empleados con sueldo ≤ {formData.limiteAuxilio} SMMLV (${(formData.limiteAuxilio * formData.smmlv).toLocaleString()}) reciben auxilio.</p>
+                    <Input 
+                      type="number" 
+                      step="0.1" 
+                      value={formData.limiteAuxilio ?? 0} 
+                      onChange={e => updateField('limiteAuxilio', Number(e.target.value))} 
+                      required 
+                    />
+                    <p className="text-[10px] text-muted-foreground italic">Empleados con sueldo ≤ {formData.limiteAuxilio} SMMLV (${((formData.limiteAuxilio ?? 0) * (formData.smmlv ?? 0)).toLocaleString()}) reciben auxilio.</p>
                   </div>
                 </CardContent>
               </Card>
@@ -157,8 +184,26 @@ export default function GlobalAdminPage() {
               <Card className="border-none shadow-sm">
                 <CardHeader><CardTitle className="text-lg flex items-center gap-2"><Percent className="w-5 h-5 text-accent" /> Aportes Empleado</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="space-y-2"><Label>Salud (%)</Label><Input type="number" step="0.01" value={formData.pctSaludEmpleado} onChange={e => setFormData({...formData, pctSaludEmpleado: Number(e.target.value)})} required /></div>
-                  <div className="space-y-2"><Label>Pensión (%)</Label><Input type="number" step="0.01" value={formData.pctPensionEmpleado} onChange={e => setFormData({...formData, pctPensionEmpleado: Number(e.target.value)})} required /></div>
+                  <div className="space-y-2">
+                    <Label>Salud (%)</Label>
+                    <Input 
+                      type="number" 
+                      step="0.01" 
+                      value={formData.pctSaludEmpleado ?? 0} 
+                      onChange={e => updateField('pctSaludEmpleado', Number(e.target.value))} 
+                      required 
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Pensión (%)</Label>
+                    <Input 
+                      type="number" 
+                      step="0.01" 
+                      value={formData.pctPensionEmpleado ?? 0} 
+                      onChange={e => updateField('pctPensionEmpleado', Number(e.target.value))} 
+                      required 
+                    />
+                  </div>
                 </CardContent>
               </Card>
 
@@ -166,10 +211,37 @@ export default function GlobalAdminPage() {
                 <CardHeader><CardTitle className="text-lg flex items-center gap-2"><Activity className="w-5 h-5 text-accent" /> Carga Patrón</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2"><Label>Pensión Patrón (%)</Label><Input type="number" step="0.01" value={formData.pctPensionPatron} onChange={e => setFormData({...formData, pctPensionPatron: Number(e.target.value)})} required /></div>
-                    <div className="space-y-2"><Label>Salud Patrón (%)</Label><Input type="number" step="0.01" value={formData.pctSaludPatron} onChange={e => setFormData({...formData, pctSaludPatron: Number(e.target.value)})} required /></div>
+                    <div className="space-y-2">
+                      <Label>Pensión Patrón (%)</Label>
+                      <Input 
+                        type="number" 
+                        step="0.01" 
+                        value={formData.pctPensionPatron ?? 0} 
+                        onChange={e => updateField('pctPensionPatron', Number(e.target.value))} 
+                        required 
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Salud Patrón (%)</Label>
+                      <Input 
+                        type="number" 
+                        step="0.01" 
+                        value={formData.pctSaludPatron ?? 0} 
+                        onChange={e => updateField('pctSaludPatron', Number(e.target.value))} 
+                        required 
+                      />
+                    </div>
                   </div>
-                  <div className="space-y-2"><Label>ARL (%) - Nivel I Mínimo</Label><Input type="number" step="0.001" value={formData.pctARL} onChange={e => setFormData({...formData, pctARL: Number(e.target.value)})} required /></div>
+                  <div className="space-y-2">
+                    <Label>ARL (%) - Nivel I Mínimo</Label>
+                    <Input 
+                      type="number" 
+                      step="0.001" 
+                      value={formData.pctARL ?? 0} 
+                      onChange={e => updateField('pctARL', Number(e.target.value))} 
+                      required 
+                    />
+                  </div>
                 </CardContent>
               </Card>
             </div>
@@ -180,10 +252,10 @@ export default function GlobalAdminPage() {
               <Card className="border-none shadow-sm">
                 <CardHeader><CardTitle className="text-lg flex items-center gap-2"><Briefcase className="w-5 h-5 text-accent" /> Prestaciones Sociales</CardTitle></CardHeader>
                 <CardContent className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2"><Label>Primas (%)</Label><Input type="number" step="0.01" value={formData.pctPrima} onChange={e => setFormData({...formData, pctPrima: Number(e.target.value)})} required /></div>
-                  <div className="space-y-2"><Label>Cesantías (%)</Label><Input type="number" step="0.01" value={formData.pctCesantias} onChange={e => setFormData({...formData, pctCesantias: Number(e.target.value)})} required /></div>
-                  <div className="space-y-2"><Label>Intereses Ces. (%)</Label><Input type="number" step="0.01" value={formData.pctInteresesCesantias} onChange={e => setFormData({...formData, pctInteresesCesantias: Number(e.target.value)})} required /></div>
-                  <div className="space-y-2"><Label>Vacaciones (%)</Label><Input type="number" step="0.01" value={formData.pctVacaciones} onChange={e => setFormData({...formData, pctVacaciones: Number(e.target.value)})} required /></div>
+                  <div className="space-y-2"><Label>Primas (%)</Label><Input type="number" step="0.01" value={formData.pctPrima ?? 0} onChange={e => updateField('pctPrima', Number(e.target.value))} required /></div>
+                  <div className="space-y-2"><Label>Cesantías (%)</Label><Input type="number" step="0.01" value={formData.pctCesantias ?? 0} onChange={e => updateField('pctCesantias', Number(e.target.value))} required /></div>
+                  <div className="space-y-2"><Label>Intereses Ces. (%)</Label><Input type="number" step="0.01" value={formData.pctInteresesCesantias ?? 0} onChange={e => updateField('pctInteresesCesantias', Number(e.target.value))} required /></div>
+                  <div className="space-y-2"><Label>Vacaciones (%)</Label><Input type="number" step="0.01" value={formData.pctVacaciones ?? 0} onChange={e => updateField('pctVacaciones', Number(e.target.value))} required /></div>
                 </CardContent>
               </Card>
 
@@ -191,9 +263,9 @@ export default function GlobalAdminPage() {
                 <CardHeader><CardTitle className="text-lg flex items-center gap-2"><ShieldCheck className="w-5 h-5 text-accent" /> Parafiscales</CardTitle></CardHeader>
                 <CardContent className="space-y-4">
                   <div className="grid grid-cols-3 gap-2">
-                    <div className="space-y-2"><Label className="text-[10px]">CCF (%)</Label><Input type="number" step="0.01" value={formData.pctCajaCompensacion} onChange={e => setFormData({...formData, pctCajaCompensacion: Number(e.target.value)})} required /></div>
-                    <div className="space-y-2"><Label className="text-[10px]">SENA (%)</Label><Input type="number" step="0.01" value={formData.pctSena} onChange={e => setFormData({...formData, pctSena: Number(e.target.value)})} required /></div>
-                    <div className="space-y-2"><Label className="text-[10px]">ICBF (%)</Label><Input type="number" step="0.01" value={formData.pctICBF} onChange={e => setFormData({...formData, pctICBF: Number(e.target.value)})} required /></div>
+                    <div className="space-y-2"><Label className="text-[10px]">CCF (%)</Label><Input type="number" step="0.01" value={formData.pctCajaCompensacion ?? 0} onChange={e => updateField('pctCajaCompensacion', Number(e.target.value))} required /></div>
+                    <div className="space-y-2"><Label className="text-[10px]">SENA (%)</Label><Input type="number" step="0.01" value={formData.pctSena ?? 0} onChange={e => updateField('pctSena', Number(e.target.value))} required /></div>
+                    <div className="space-y-2"><Label className="text-[10px]">ICBF (%)</Label><Input type="number" step="0.01" value={formData.pctICBF ?? 0} onChange={e => updateField('pctICBF', Number(e.target.value))} required /></div>
                   </div>
                 </CardContent>
               </Card>
