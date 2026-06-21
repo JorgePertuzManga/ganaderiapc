@@ -327,6 +327,42 @@ export default function GruposFincaPage() {
                     <Badge variant="secondary" className="font-data font-bold block mb-1">{g.cargaActual || 0} U.G.G</Badge>
                   </div>
                 </div>
+
+                <div className="py-3 border-y border-dashed space-y-3">
+                  <div className="space-y-1.5">
+                    <p className="text-[9px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                      <Tags className="w-3 h-3 text-accent" /> Lotes Vinculados
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {g.lotesAsignados && g.lotesAsignados.length > 0 ? (
+                        g.lotesAsignados.map(l => (
+                          <Badge key={l.loteId} variant="secondary" className="text-[9px] font-bold h-4 bg-accent/10 text-accent-foreground border-accent/20">
+                            {l.nombre}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground italic">Ninguno</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-[9px] uppercase font-black text-muted-foreground flex items-center gap-1.5">
+                      <Layers className="w-3 h-3 text-primary" /> Potreros de Ubicación
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {g.potrerosAsignados && g.potrerosAsignados.length > 0 ? (
+                        g.potrerosAsignados.map(p => (
+                          <Badge key={p.potreroId} variant="outline" className="text-[9px] font-bold h-4 border-primary/20 text-primary bg-primary/5">
+                            {p.nombre}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground italic">Ninguno</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="flex justify-end gap-2 pt-1">
                   <Button variant="outline" size="sm" className="h-9 px-4 font-bold" onClick={() => { setEditingGrupo(g); setIsEditOpen(true); }} disabled={isReadOnly}>Editar</Button>
                   <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive bg-destructive/5" onClick={() => handleDelete(g)} disabled={isReadOnly || (g.cargaActual || 0) > 0}><Trash2 className="w-4 h-4" /></Button>
