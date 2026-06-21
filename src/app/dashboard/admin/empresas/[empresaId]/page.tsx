@@ -100,10 +100,10 @@ export default function EmpresaDetailPage() {
 
   // --- LÓGICA DE FILTRADO Y PAGINACIÓN DE FINCAS ---
   const filteredFincas = useMemo(() => {
-    return (fincasRaw as Finca[]).filter(f => 
-      f.nombre.toLowerCase().includes(searchFincas.toLowerCase()) ||
-      f.codigo.toString().includes(searchFincas) ||
-      f.propietario.toLowerCase().includes(searchFincas.toLowerCase())
+    return (fincasRaw as Finca[] || []).filter(f => 
+      f.nombre?.toLowerCase().includes(searchFincas.toLowerCase()) ||
+      f.codigo?.toString().includes(searchFincas) ||
+      f.propietario?.toLowerCase().includes(searchFincas.toLowerCase())
     );
   }, [fincasRaw, searchFincas]);
 
@@ -116,10 +116,10 @@ export default function EmpresaDetailPage() {
 
   // --- LÓGICA DE FILTRADO Y PAGINACIÓN DE TERCEROS ---
   const filteredTerceros = useMemo(() => {
-    return (tercerosRaw as Tercero[]).filter(t => 
-      t.nombreCompleto.toLowerCase().includes(searchTerceros.toLowerCase()) ||
-      t.identificacion.includes(searchTerceros) ||
-      t.relacion.toLowerCase().includes(searchTerceros.toLowerCase())
+    return (tercerosRaw as Tercero[] || []).filter(t => 
+      t.nombreCompleto?.toLowerCase().includes(searchTerceros.toLowerCase()) ||
+      t.identificacion?.includes(searchTerceros) ||
+      t.relacion?.toLowerCase().includes(searchTerceros.toLowerCase())
     );
   }, [tercerosRaw, searchTerceros]);
 
