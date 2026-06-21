@@ -1,9 +1,27 @@
+
 import { Timestamp } from 'firebase/firestore';
+
+// Roles Globales
+export type GlobalRole = 'Administrator' | 'Businessman' | 'Rancher' | 'Employee';
+
+// Roles de Empresa (Membresía)
+export type CompanyRole = 'Company_Admin' | 'Finca_Manager' | 'Third_Party_Read';
+
+// Relaciones de Tercero
+export type TerceroRelacion = 
+  | 'PROPIETARIO' 
+  | 'SOCIO' 
+  | 'VETERINARIO' 
+  | 'ADMINISTRADOR' 
+  | 'MAYORDOMO' 
+  | 'PROVEEDOR' 
+  | 'CLIENTE' 
+  | 'EMPLEADO' 
+  | 'OTRO';
 
 // Empresa (Cliente)
 export interface Empresa {
   id?: string;
-  empresaId: string;
   razonSocial: string;
   nit: string;
   email: string;
@@ -19,45 +37,21 @@ export interface Empresa {
 // Finca
 export interface Finca {
   id?: string;
-  fincaId: string;
   codigo: number;
   nombre: string;
   propietario: string;
   direccion: string;
   nit: string;
-  criador?: string;
   telefono: string;
   fechaInicio: string | Timestamp;
-  fechaUltimaVisita?: string | Timestamp;
-  fechaUltimaEntrada?: string | Timestamp;
   localizacion?: string;
-  interno?: boolean;
   empresaId: string;
   activo: boolean;
-}
-
-// Configuración de Finca
-export interface FincaConfiguracion {
-  id?: string;
-  configId: string;
-  novillaEdadMeses: number;
-  novillaPesoKg: number;
-  machoEdadMeses: number;
-  machoPesoKg: number;
-  categorizarNovillaPor: 'EDAD' | 'PESO' | 'AMBOS';
-  categorizarMachoPor: 'EDAD' | 'PESO' | 'AMBOS';
-  precioLitroLeche: number;
-  precioKgCarne: number;
-  diasGestacion: number;
-  iniciarOrdeño: number;
-  primerOrdeño: number;
-  divisorIndiceVaca: number;
 }
 
 // Tercero
 export interface Tercero {
   id?: string;
-  terceroId: string;
   interno: number;
   identificacion: string;
   nombres: string;
@@ -65,25 +59,40 @@ export interface Tercero {
   nombreCompleto: string;
   email?: string;
   telefono?: string;
-  direccion?: string;
-  ciudad?: string;
-  departamento?: string;
-  pais?: string;
-  relacion: string;
-  hierro?: string;
-  rutaHierro?: string;
+  relacion: TerceroRelacion;
   tipo: 'PERSONA' | 'SOCIEDAD';
   empresaId: string;
   activo: boolean;
 }
 
-// Usuario del sistema (dentro de una empresa)
+// Empleado (Nómina/Costos)
+export interface Empleado {
+  id?: string;
+  interno: number;
+  identificacion: string;
+  nombres: string;
+  apellidos: string;
+  nombreCompleto: string;
+  tipoContrato: 'INDEFINIDO' | 'TEMPORAL' | 'PRESTACION_SERVICIOS';
+  salarioMinimo: number;
+  salarioBasico: number;
+  auxilioTransporte: number;
+  totalIngresos: number;
+  estado: 'ACTIVO' | 'INACTIVO' | 'LICENCIA';
+  fechaContratacion?: string | Timestamp;
+  fechaTerminacion?: string | Timestamp;
+  cargo?: string;
+  empresaId: string;
+  fincaIdActual: string;
+  activo: boolean;
+}
+
+// Usuario de Empresa (Membresía)
 export interface UsuarioEmpresa {
   id?: string;
-  usuarioId: string;
   email: string;
   nombre: string;
-  rol: 'Company_Admin' | 'Finca_Manager' | 'Third_Party_Read';
+  rol: CompanyRole;
   terceroId?: string;
   fincasAsignadas: string[];
   permisos: {
@@ -92,7 +101,6 @@ export interface UsuarioEmpresa {
     eliminar: boolean;
   };
   activo: boolean;
-  eliminado?: boolean; // Borrado lógico exclusivo del administrador
+  eliminado?: boolean;
   fechaCreacion: string | Timestamp;
-  ultimoAcceso: string | Timestamp;
 }

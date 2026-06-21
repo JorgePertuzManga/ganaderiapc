@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "Empresa": {
@@ -7,7 +8,8 @@
         "razonSocial": { "type": "string" },
         "nit": { "type": "string" },
         "estado": { "enum": ["ACTIVO", "SUSPENDIDO", "CANCELADO"] },
-        "maxFincas": { "type": "number" }
+        "maxFincas": { "type": "number" },
+        "tipoLicencia": { "enum": ["BASICO", "PREMIUM", "EMPRESARIAL"] }
       }
     },
     "Finca": {
@@ -29,26 +31,40 @@
         "apellidos": { "type": "string" },
         "nombreCompleto": { "type": "string" },
         "email": { "type": "string", "format": "email" },
-        "relacion": { "type": "string" },
+        "relacion": { "enum": ["PROPIETARIO", "SOCIO", "VETERINARIO", "ADMINISTRADOR", "MAYORDOMO", "PROVEEDOR", "CLIENTE", "EMPLEADO", "OTRO"] },
         "tipo": { "enum": ["PERSONA", "SOCIEDAD"] }
+      }
+    },
+    "Empleado": {
+      "title": "Empleado",
+      "description": "Ficha de costos laborales vinculada a una finca.",
+      "properties": {
+        "interno": { "type": "number" },
+        "identificacion": { "type": "string" },
+        "tipoContrato": { "enum": ["INDEFINIDO", "TEMPORAL", "PRESTACION_SERVICIOS"] },
+        "salarioBasico": { "type": "number" },
+        "auxilioTransporte": { "type": "number" },
+        "estado": { "enum": ["ACTIVO", "INACTIVO", "LICENCIA"] },
+        "cargo": { "type": "string" }
       }
     }
   },
   "auth": {
-    "providers": ["password"]
+    "providers": ["password"],
+    "globalRoles": ["Administrator", "Businessman", "Rancher", "Employee"]
   },
   "firestore": {
     "/users/{userId}": {
-      "description": "Perfiles globales de usuario. El rol 'Administrator' permite gestionar la colección /empresas."
+      "description": "Perfiles globales. Rol 'Administrator' es la única llave maestra global."
     },
     "/empresas/{empresaId}": {
-      "description": "REGLAS: Lectura/Escritura permitida si el usuario es administrador global (rol Administrator)."
+      "description": "Multitenant. Acceso restringido a global admins o usuarios con membresía."
     },
-    "/empresas/{empresaId}/fincas/{fincaId}": {
-      "description": "REGLAS: Acceso basado en fincasAsignadas del usuario dentro de la empresa o rol Company_Admin."
+    "/empresas/{empresaId}/usuarios/{usuarioId}": {
+      "description": "Membresía: [Company_Admin, Finca_Manager, Third_Party_Read]."
     },
-    "/empresas/{empresaId}/terceros/{terceroId}": {
-      "description": "REGLAS: Gestión de socios y personal por parte del Company_Admin de la empresa."
+    "/empresas/{empresaId}/fincas/{fincaId}/empleados/{empleadoId}": {
+      "description": "Datos sensibles de nómina y costos por finca."
     }
   }
 }
