@@ -327,3 +327,20 @@ export interface CategoriaAnimal {
   ultimaActualizacion: string | Timestamp;
   creadoPor: string;
 }
+
+export type CategoriaColor = 'CLARO' | 'OSCURO' | 'ROJIZO' | 'AMARILLO' | 'VERDE' | 'AZUL' | 'MARRON' | 'GRIS' | 'OTRO';
+
+export interface Color {
+  id?: string;
+  nombre: string;
+  nombreNormalizado: string;
+  descripcion?: string;
+  codigoHex?: string;
+  categoria?: CategoriaColor;
+  activo: boolean;
+  esSistema: boolean;
+  fechaCreacion: string | Timestamp;
+  creadoPor: string;
+  creadoPorEmail?: string;
+  ultimaActualizacion: string | Timestamp;
+}

@@ -35,6 +35,9 @@ service cloud.firestore {
     match /colores/{colorId} {
       allow read: if request.auth != null;
       allow write: if isGlobalAdmin();
+      allow create: if isBusinessman();
+      // Un Businessman solo puede editar o borrar sus propios colores
+      allow update, delete: if isBusinessman() && resource.data.creadoPor == request.auth.uid;
     }
     
     match /razas/{razaId} {
