@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useFirestore, useCollection, useDoc, useUser } from "@/firebase";
-import { NominaRegistro, Tercero, Finca, GlobalConfig, UsuarioEmpresa } from "@/lib/types";
+import { NominaRegistro, Tercero, Finca, GlobalConfig, UsuarioEmpresa, NominaNovedad } from "@/lib/types";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, query, where, getDocs, limit } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, query, where, getDocs, limit, writeBatch } from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { 
@@ -27,7 +27,8 @@ import {
   User,
   TrendingUp,
   ShieldAlert,
-  Loader2
+  Loader2,
+  AlertCircle
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -76,7 +77,7 @@ export default function LiquidationPage() {
     findLinkedEmpresa();
   }, [user, db, profile]);
   
-  const { data: nominaRaw, loading: loadingNomina } = useCollection(empresaId ? `empresas/${empresaId}/nomina` : null);
+  const { data: nominaRaw } = useCollection(empresaId ? `empresas/${empresaId}/nomina` : null);
   const { data: tercerosRaw } = useCollection(empresaId ? `empresas/${empresaId}/terceros` : null);
   const { data: fincasRaw } = useCollection(empresaId ? `empresas/${empresaId}/fincas` : null);
   const { data: globalConfigRaw } = useDoc('configuracion/global');
@@ -122,7 +123,7 @@ export default function LiquidationPage() {
   const [periodoTypeFilter, setPeriodoTypeFilter] = useState("ALL");
   
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
   
   const [isNominaOpen, setIsNominaOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -142,6 +143,55 @@ export default function LiquidationPage() {
     periodo: "Q1" as 'Q1' | 'Q2' | 'MES',
     estado: "BORRADOR" as 'BORRADOR' | 'APROBADO' | 'PAGADO'
   });
+
+  const [pendingNovedades, setPendingNovedades] = useState<NominaNovedad[]>([]);
+
+  // Detectar Novedades cuando cambian parámetros clave
+  useEffect(() => {
+    async function fetchNovedades() {
+      if (!empresaId || !formData.terceroId || !formData.año || !formData.mes || isEditOpen) return;
+      
+      try {
+        const q = query(
+          collection(db, `empresas/${empresaId}/novedades`),
+          where("terceroId", "==", formData.terceroId),
+          where("año", "==", formData.año),
+          where("mes", "==", formData.mes),
+          where("periodoDestino", "==", formData.periodo),
+          where("estado", "==", "PENDIENTE")
+        );
+        const snap = await getDocs(q);
+        const data = snap.docs.map(d => ({ id: d.id, ...d.data() } as NominaNovedad));
+        setPendingNovedades(data);
+
+        // Aplicar Novedades a los campos del formulario
+        let extraIngresos = 0;
+        let extraDescuentos = 0;
+        let diasReduccion = 0;
+
+        data.forEach(n => {
+          if (n.impacto === 'SUMA') extraIngresos += n.montoCalculado;
+          if (n.impacto === 'RESTA') extraDescuentos += n.montoCalculado;
+          // Si es incapacidad o vacaciones, resta días laborados base
+          if (n.tipo === 'INCAPACIDAD' || n.tipo === 'VACACIONES' || n.tipo === 'LICENCIA') {
+            diasReduccion += n.cantidad;
+          }
+        });
+
+        const maxDias = formData.periodo === 'MES' ? 30 : 15;
+        setFormData(prev => ({
+          ...prev,
+          dias: Math.max(0, maxDias - diasReduccion),
+          otrosIngresos: extraIngresos,
+          otrosDescuentos: extraDescuentos
+        }));
+
+      } catch (e) {
+        console.error("Error cargando novedades:", e);
+      }
+    }
+    fetchNovedades();
+  }, [empresaId, formData.terceroId, formData.año, formData.mes, formData.periodo, db, isEditOpen]);
 
   useEffect(() => {
     if (globalConfig && isNominaOpen && !isEditOpen) {
@@ -168,6 +218,7 @@ export default function LiquidationPage() {
         periodo: selectedRecord.periodo,
         estado: selectedRecord.estado
       });
+      setPendingNovedades([]); // No se recalculan novedades en edición para evitar sobrescribir ajustes manuales
     }
   }, [isEditOpen, selectedRecord]);
 
@@ -294,26 +345,44 @@ export default function LiquidationPage() {
         ultimaActualizacion: serverTimestamp()
       };
 
+      let registroId = selectedRecord?.id || "";
+
       if (isEdit && selectedRecord?.id) {
         await updateDoc(doc(db, `empresas/${empresaId}/nomina`, selectedRecord.id), payload);
-        toast({ title: "Registro Actualizado" });
-        setIsEditOpen(false);
       } else {
-        await addDoc(collection(db, `empresas/${empresaId}/nomina`), payload);
-        toast({ title: "Nómina Registrada Exitosamente" });
-        setIsNominaOpen(false);
+        const docRef = await addDoc(collection(db, `empresas/${empresaId}/nomina`), payload);
+        registroId = docRef.id;
       }
+
+      // Marcar novedades como APLICADAS si es un nuevo registro
+      if (!isEdit && pendingNovedades.length > 0) {
+        const batch = writeBatch(db);
+        pendingNovedades.forEach(n => {
+          if (n.id) {
+            batch.update(doc(db, `empresas/${empresaId}/novedades`, n.id), {
+              estado: 'APLICADA',
+              nominaRegistroId: registroId
+            });
+          }
+        });
+        await batch.commit();
+      }
+
+      toast({ title: isEdit ? "Registro Actualizado" : "Nómina Registrada Exitosamente" });
+      setIsNominaOpen(false);
+      setIsEditOpen(false);
     } finally { setSaving(false); }
   };
 
-  const handleDelete = async () => {
-    if (!selectedRecord?.id || !empresaId) return;
-    setSaving(true);
-    try {
-      await deleteDoc(doc(db, `empresas/${empresaId}/nomina`, selectedRecord.id));
-      toast({ title: "Registro Eliminado" });
-      setIsDeleteAlertOpen(false);
-    } finally { setSaving(false); }
+  const getSubmitButtonText = () => {
+    if (saving) return "Procesando...";
+    const prefix = isEditOpen ? "Actualizar y " : "Confirmar y ";
+    switch (formData.estado) {
+      case 'BORRADOR': return isEditOpen ? "Actualizar Borrador" : "Guardar como Borrador";
+      case 'APROBADO': return prefix + "Aprobar";
+      case 'PAGADO': return prefix + "Conciliar Pago";
+      default: return prefix + "Liquidar";
+    }
   };
 
   const meses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
@@ -347,7 +416,7 @@ export default function LiquidationPage() {
           <h1 className="text-3xl font-headline font-bold text-primary">Liquidación Periódica</h1>
           <p className="text-muted-foreground">Gestión financiera de colillas de pago y costos operativos.</p>
         </div>
-        <Button onClick={() => setIsNominaOpen(true)} className="bg-primary hover:bg-secondary text-white font-bold gap-2 h-11 px-6 rounded-xl shadow-md">
+        <Button onClick={() => { setIsNominaOpen(true); setPendingNovedades([]); }} className="bg-primary hover:bg-secondary text-white font-bold gap-2 h-11 px-6 rounded-xl shadow-md">
           <Calculator className="w-4 h-4" /> Nueva Liquidación
         </Button>
       </div>
@@ -516,9 +585,25 @@ export default function LiquidationPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Otros Ingresos</Label><Input type="number" className="h-10" value={formData.otrosIngresos} onChange={e => setFormData({...formData, otrosIngresos: Number(e.target.value)})} /></div>
-                  <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Otros Descuentos</Label><Input type="number" className="h-10" value={formData.otrosDescuentos} onChange={e => setFormData({...formData, otrosDescuentos: Number(e.target.value)})} /></div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Otros Ingresos</Label>
+                    <Input type="number" className={cn("h-10", pendingNovedades.some(n => n.impacto === 'SUMA') && "border-secondary bg-secondary/5")} value={formData.otrosIngresos} onChange={e => setFormData({...formData, otrosIngresos: Number(e.target.value)})} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Otros Descuentos</Label>
+                    <Input type="number" className={cn("h-10", pendingNovedades.some(n => n.impacto === 'RESTA') && "border-destructive bg-destructive/5")} value={formData.otrosDescuentos} onChange={e => setFormData({...formData, otrosDescuentos: Number(e.target.value)})} />
+                  </div>
                 </div>
+
+                {pendingNovedades.length > 0 && (
+                  <div className="p-3 bg-secondary/10 rounded-xl border border-secondary/20 flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-secondary shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-[11px] font-bold text-secondary uppercase leading-none mb-1">Novedades Detectadas</p>
+                      <p className="text-[10px] text-muted-foreground italic">Se han importado {pendingNovedades.length} incidencias para este periodo. Los valores se ajustaron automáticamente.</p>
+                    </div>
+                  </div>
+                )}
 
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black text-accent">Estado de Liquidación</Label>
@@ -578,8 +663,8 @@ export default function LiquidationPage() {
 
             <DialogFooter className="gap-2 border-t pt-4">
               <Button type="button" variant="ghost" onClick={() => { setIsNominaOpen(false); setIsEditOpen(false); }}>Cerrar</Button>
-              <Button type="submit" className="bg-primary hover:bg-secondary font-bold px-10 min-w-[200px]" disabled={saving}>
-                {saving ? "Procesando..." : (isEditOpen ? "Actualizar Registro" : "Confirmar y Liquidar")}
+              <Button type="submit" className="bg-primary hover:bg-secondary font-bold px-10 min-w-[220px]" disabled={saving}>
+                {getSubmitButtonText()}
               </Button>
             </DialogFooter>
           </form>
