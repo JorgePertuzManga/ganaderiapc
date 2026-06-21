@@ -23,18 +23,28 @@
         "activo": { "type": "boolean" }
       }
     },
+    "Potrero": {
+      "title": "Potrero",
+      "description": "Divisiones físicas de una finca para pastoreo.",
+      "properties": {
+        "codigo": { "type": "number" },
+        "nombre": { "type": "string" },
+        "tipo": { "enum": ["LECHE", "ENGORDE", "PASTO DE CORTE", "GESTACIÓN", "VACAS SECAS", "CRÍAS", "PARIDAS", "MACHOS", "OTRO"] },
+        "hectareas": { "type": "number" },
+        "tipografia": { "enum": ["LLANO", "COLINADO", "ONDULADO", "FUERTEMENTE ONDULADO", "SUAVEMENTE ONDULADO", "MONTAÑOSO", "SOBACADO", "FUERTEMENTE SOBACADO"] },
+        "capacidadCarga": { "type": "number" },
+        "cargaActual": { "type": "number" },
+        "estadoCercas": { "enum": ["BUENAS", "MALAS", "REGULARES", "VIEJAS", "NUEVAS", "NO HAY", "EN REPARACIÓN", "FRAUDADAS"] }
+      }
+    },
     "Tercero": {
       "title": "Tercero",
       "description": "Personas o sociedades relacionadas con la empresa.",
       "properties": {
         "interno": { "type": "number" },
         "identificacion": { "type": "string" },
-        "nombres": { "type": "string" },
-        "apellidos": { "type": "string" },
         "nombreCompleto": { "type": "string" },
-        "email": { "type": "string", "format": "email" },
-        "relacion": { "enum": ["PROPIETARIO", "SOCIO", "VETERINARIO", "ADMINISTRADOR", "MAYORDOMO", "PROVEEDOR", "CLIENTE", "EMPLEADO", "OTRO"] },
-        "tipo": { "enum": ["PERSONA", "SOCIEDAD"] }
+        "relacion": { "enum": ["PROPIETARIO", "SOCIO", "VETERINARIO", "ADMINISTRADOR", "MAYORDOMO", "PROVEEDOR", "CLIENTE", "EMPLEADO", "OTRO"] }
       }
     },
     "NominaRegistro": {
@@ -42,50 +52,10 @@
       "description": "Registro periódico de pago y provisiones de ley.",
       "properties": {
         "terceroId": { "type": "string" },
-        "fincaId": { "type": "string" },
         "periodo": { "type": "string" },
         "salarioBasico": { "type": "number" },
-        "diasTrabajados": { "type": "number" },
-        "netoPagar": { "type": "number" },
-        "costoTotalEmpresa": { "type": "number" },
-        "detalles": { "type": "object" }
+        "netoPagar": { "type": "number" }
       }
-    },
-    "GlobalConfig": {
-      "title": "Configuración Global",
-      "description": "Parámetros legales de nómina actualizables.",
-      "properties": {
-        "smmlv": { "type": "number" },
-        "auxTransporte": { "type": "number" },
-        "pctSaludEmpleado": { "type": "number" },
-        "pctPensionEmpleado": { "type": "number" },
-        "pctSaludPatron": { "type": "number" },
-        "pctPensionPatron": { "type": "number" },
-        "pctARL": { "type": "number" },
-        "pctSena": { "type": "number" },
-        "pctICBF": { "type": "number" },
-        "pctCajaCompensacion": { "type": "number" },
-        "pctPrima": { "type": "number" },
-        "pctCesantias": { "type": "number" },
-        "pctInteresesCesantias": { "type": "number" },
-        "pctVacaciones": { "type": "number" },
-        "limiteAuxilio": { "type": "number" }
-      }
-    }
-  },
-  "auth": {
-    "providers": ["password"],
-    "globalRoles": ["Administrator", "Businessman", "Rancher", "Employee"]
-  },
-  "firestore": {
-    "/users/{userId}": {
-      "description": "Perfiles globales."
-    },
-    "/configuracion/global": {
-      "description": "Parámetros de ley."
-    },
-    "/empresas/{empresaId}": {
-      "description": "Multitenant."
     }
   }
 }

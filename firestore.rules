@@ -38,7 +38,7 @@ service cloud.firestore {
       allow write: if isGlobalAdmin() || isBusinessman();
     }
 
-    // Regla para soportar collectionGroup en 'usuarios' (Se mantiene por compatibilidad pero se recomienda vinculaciones)
+    // Regla para soportar collectionGroup en 'usuarios'
     match /{path=**}/usuarios/{usuarioId} {
       allow read: if request.auth != null && (isGlobalAdmin() || resource.data.email == request.auth.token.email);
       allow write: if isGlobalAdmin();
@@ -47,11 +47,13 @@ service cloud.firestore {
     // Colección de Empresas (Multitenant)
     match /empresas/{empresaId} {
       allow read, write: if isGlobalAdmin();
-      
-      // Permitir lectura a gerentes y personal operativo invitado
       allow read: if request.auth != null && (isBusinessman() || isOperator());
 
       match /nomina/{nominaId} {
+        allow read, write: if isGlobalAdmin() || isBusinessman();
+      }
+
+      match /novedades/{novedadId} {
         allow read, write: if isGlobalAdmin() || isBusinessman();
       }
 
@@ -65,6 +67,11 @@ service cloud.firestore {
         
         match /empleados/{empleadoId} {
           allow read, write: if isGlobalAdmin() || isBusinessman();
+        }
+
+        match /potreros/{potreroId} {
+          allow read: if request.auth != null && (isGlobalAdmin() || isBusinessman() || isOperator());
+          allow write: if isGlobalAdmin() || isBusinessman();
         }
 
         match /configuracion/{configId} {

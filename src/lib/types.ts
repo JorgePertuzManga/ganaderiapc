@@ -169,3 +169,75 @@ export interface UsuarioEmpresa {
   fechaCreacion: string | Timestamp;
   empresaId: string; // ID de la empresa vinculada
 }
+
+export interface FincaConfiguracion {
+  novillaEdadMeses: number;
+  novillaPesoKg: number;
+  machoEdadMeses: number;
+  machoPesoKg: number;
+  categorizarNovillaPor: 'EDAD' | 'PESO' | 'AMBOS';
+  categorizarMachoPor: 'EDAD' | 'PESO' | 'AMBOS';
+  precioLitroLeche: number;
+  precioKgCarne: number;
+  diasGestacion: number;
+  iniciarOrdeño: number;
+  primerOrdeño: number;
+  divisorIndiceVaca: number;
+}
+
+// NUEVOS TIPOS PARA POTREROS
+export type TipoPotrero = 
+  | 'LECHE' 
+  | 'ENGORDE' 
+  | 'PASTO DE CORTE' 
+  | 'GESTACIÓN' 
+  | 'VACAS SECAS' 
+  | 'CRÍAS' 
+  | 'PARIDAS' 
+  | 'MACHOS' 
+  | 'OTRO';
+
+export type Tipografia = 
+  | 'LLANO' 
+  | 'COLINADO' 
+  | 'ONDULADO' 
+  | 'FUERTEMENTE ONDULADO' 
+  | 'SUAVEMENTE ONDULADO' 
+  | 'MONTAÑOSO' 
+  | 'SOBACADO' 
+  | 'FUERTEMENTE SOBACADO';
+
+export type EstadoCercas = 
+  | 'BUENAS' 
+  | 'MALAS' 
+  | 'REGULARES' 
+  | 'VIEJAS' 
+  | 'NUEVAS' 
+  | 'NO HAY' 
+  | 'EN REPARACIÓN' 
+  | 'FRAUDADAS';
+
+export interface Potrero {
+  id?: string;
+  codigo: number;
+  nombre: string;
+  tipo: TipoPotrero;
+  hectareas: number;
+  fechaCreacion?: string | Timestamp;
+  observacion?: string;
+  porcentajeForraje?: number;
+  porcentajeMaleza?: number;
+  tipografia: Tipografia;
+  capacidadCarga?: number;
+  cargaActual?: number;
+  arbolesLeguminosas?: string;
+  arbolesOtros?: string;
+  diasEntradaAnimal?: number;
+  diasDescanso?: number;
+  estadoCercas?: EstadoCercas;
+  empresaId: string;
+  fincaId: string;
+  activo: boolean;
+  fechaRegistro: string | Timestamp;
+  ultimaActualizacion: string | Timestamp;
+}

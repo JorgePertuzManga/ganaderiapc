@@ -7,7 +7,7 @@ import { Finca, FincaConfiguracion } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Edit, Settings, MapPin, Loader2 } from "lucide-react";
+import { Plus, Edit, Settings, MapPin, Layers } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +18,7 @@ import { collection, addDoc, doc, Timestamp, setDoc, updateDoc, getDoc } from "f
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
 
 interface FincasTabProps {
   empresaId: string;
@@ -82,7 +83,7 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
       await setDoc(doc(db, `empresas/${empresaId}/fincas/${fincaRef.id}/configuracion`, "default"), {
         novillaEdadMeses: 14, novillaPesoKg: 200, machoEdadMeses: 14, machoPesoKg: 210,
         categorizarNovillaPor: "EDAD", categorizarMachoPor: "EDAD", precioLitroLeche: 1000,
-        precioKgCarne: 0, diasGestacion: 280, iniciarOrdeño: 8, primerOrdeño: 9, divisorIndiceVaca: 0
+        precioKgCarne: 0, dlasGestacion: 280, iniciarOrdeño: 8, primerOrdeño: 9, divisorIndiceVaca: 0
       });
       toast({ title: "Finca Registrada" });
       setIsCreateOpen(false);
@@ -160,9 +161,14 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
                   <p className="flex items-center gap-2"><MapPin className="w-3 h-3" /> {finca.localizacion || 'N/A'}</p>
                   <p className="font-medium text-primary">Dueño: {finca.propietario}</p>
                 </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" className="flex-1" onClick={() => handleOpenConfig(finca)}><Settings className="w-3 h-3 mr-2" /> Config</Button>
-                  <Button variant="outline" size="sm" className="flex-1" onClick={() => { setEditingFinca(finca); setIsEditOpen(true); }} disabled={isReadOnly}><Edit className="w-3 h-3 mr-2" /> Editar</Button>
+                <div className="grid grid-cols-3 gap-2">
+                  <Button variant="outline" size="sm" className="px-1" onClick={() => handleOpenConfig(finca)}><Settings className="w-3 h-3 mr-1.5" /> Config</Button>
+                  <Button variant="outline" size="sm" className="px-1" asChild>
+                    <Link href={`/dashboard/admin/empresas/${empresaId}/fincas/${finca.id}/potreros`}>
+                      <Layers className="w-3 h-3 mr-1.5" /> Potreros
+                    </Link>
+                  </Button>
+                  <Button variant="outline" size="sm" className="px-1" onClick={() => { setEditingFinca(finca); setIsEditOpen(true); }} disabled={isReadOnly}><Edit className="w-3 h-3 mr-1.5" /> Editar</Button>
                 </div>
               </CardContent>
             </Card>
