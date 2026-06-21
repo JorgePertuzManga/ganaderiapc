@@ -45,8 +45,8 @@ export interface FincaConfiguracion {
   novillaPesoKg: number;
   machoEdadMeses: number;
   machoPesoKg: number;
-  categorizarNovillaPor: 'EDAD' | 'PESO';
-  categorizarMachoPor: 'EDAD' | 'PESO';
+  categorizarNovillaPor: 'EDAD' | 'PESO' | 'AMBOS';
+  categorizarMachoPor: 'EDAD' | 'PESO' | 'AMBOS';
   precioLitroLeche: number;
   precioKgCarne: number;
   diasGestacion: number;

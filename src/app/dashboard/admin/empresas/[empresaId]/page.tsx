@@ -32,7 +32,8 @@ import {
   Save,
   Activity,
   DollarSign,
-  Clock
+  Clock,
+  HelpCircle
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +52,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useToast } from "@/hooks/use-toast";
 import { collection, addDoc, doc, Timestamp, setDoc, updateDoc, getDoc } from "firebase/firestore";
 import { Separator } from "@/components/ui/separator";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
@@ -675,7 +677,7 @@ export default function EmpresaDetailPage() {
           {configFinca && (
             <form onSubmit={handleUpdateConfig}>
               <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
+                <DialogTitle className="flex items-center gap-2 text-primary font-headline">
                   <Settings className="w-5 h-5" /> Configuración Técnica: {configFinca.nombre}
                 </DialogTitle>
                 <DialogDescription>
@@ -715,6 +717,7 @@ export default function EmpresaDetailPage() {
                             <SelectContent>
                               <SelectItem value="EDAD">Edad</SelectItem>
                               <SelectItem value="PESO">Peso</SelectItem>
+                              <SelectItem value="AMBOS">Ambos (Edad o Peso)</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -738,6 +741,7 @@ export default function EmpresaDetailPage() {
                             <SelectContent>
                               <SelectItem value="EDAD">Edad</SelectItem>
                               <SelectItem value="PESO">Peso</SelectItem>
+                              <SelectItem value="AMBOS">Ambos (Edad o Peso)</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
@@ -773,21 +777,38 @@ export default function EmpresaDetailPage() {
                         <div className="space-y-1">
                           <Label className="text-xs">Días de Gestación</Label>
                           <Input name="diasGestacion" type="number" defaultValue={configValues?.diasGestacion || 280} />
-                          <p className="text-[10px] text-muted-foreground">Standard: 280 días</p>
+                          <p className="text-[10px] text-muted-foreground">Standard: 280-285 días</p>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1">
-                            <Label className="text-xs">Inicio Ordeño (H)</Label>
+                            <Label className="text-xs flex items-center gap-1">
+                              Iniciar Ordeño &gt;
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild><HelpCircle className="w-3 h-3 text-muted-foreground" /></TooltipTrigger>
+                                  <TooltipContent>Umbral mínimo de días para iniciar reporte de ordeño</TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            </Label>
                             <Input name="iniciarOrdeño" type="number" defaultValue={configValues?.iniciarOrdeño} />
                           </div>
                           <div className="space-y-1">
-                            <Label className="text-xs">Primer Ordeño (H)</Label>
+                            <Label className="text-xs flex items-center gap-1">
+                              Como primer ordeño &lt;=
+                              <TooltipProvider>
+                                <Tooltip>
+                                  <TooltipTrigger asChild><HelpCircle className="w-3 h-3 text-muted-foreground" /></TooltipTrigger>
+                                  <TooltipContent>Días máximos para ser considerado primer ordeño de lactancia</TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            </Label>
                             <Input name="primerOrdeño" type="number" defaultValue={configValues?.primerOrdeño} />
                           </div>
                         </div>
                         <div className="space-y-1">
                           <Label className="text-xs">Divisor Índice Vaca</Label>
                           <Input name="divisorIndiceVaca" type="number" defaultValue={configValues?.divisorIndiceVaca || 0} />
+                          <p className="text-[10px] text-muted-foreground">Parámetro para cálculo de eficiencia productiva</p>
                         </div>
                       </div>
                     </div>
@@ -797,7 +818,7 @@ export default function EmpresaDetailPage() {
 
               <DialogFooter className="bg-muted/10 p-4 rounded-b-lg border-t">
                 <Button type="button" variant="ghost" onClick={() => setIsConfigOpen(false)}>Cerrar</Button>
-                <Button type="submit" disabled={saving || loadingConfig} className="bg-primary text-white">
+                <Button type="submit" disabled={saving || loadingConfig} className="bg-primary text-white font-bold">
                   {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
                   Aplicar Configuración
                 </Button>
