@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
@@ -16,7 +15,7 @@ import {
 } from "lucide-react";
 import { query, collection, where, getDocs } from "firebase/firestore";
 import { UsuarioEmpresa } from "@/lib/types";
-import Link from "next/link";
+import { AccessDeniedState } from "@/components/AccessDeniedState";
 
 export default function PayrollReportsPage() {
   const { user } = useUser();
@@ -58,20 +57,14 @@ export default function PayrollReportsPage() {
 
   if (!empresaId) {
     return (
-      <div className="max-w-4xl mx-auto py-20 text-center">
-        <div className="bg-white p-12 rounded-3xl border shadow-sm space-y-6">
-          <div className="bg-destructive/10 w-20 h-20 rounded-full flex items-center justify-center mx-auto">
-            <ShieldAlert className="w-10 h-10 text-destructive" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-2xl font-headline font-bold text-primary">Acceso Denegado</h2>
-            <p className="text-muted-foreground">Se requiere una empresa vinculada para acceder a los reportes financieros.</p>
-          </div>
-          <Button asChild variant="outline">
-            <Link href="/dashboard/admin/empresas">Mis Empresas</Link>
-          </Button>
-        </div>
-      </div>
+      <AccessDeniedState 
+        title="Acceso Denegado"
+        description="Se requiere una empresa vinculada para acceder a los reportes financieros y consolidados de nómina."
+        userEmail={user?.email}
+        icon={ShieldAlert}
+        actionHref="/dashboard/admin/empresas"
+        actionLabel="Mis Empresas"
+      />
     );
   }
 

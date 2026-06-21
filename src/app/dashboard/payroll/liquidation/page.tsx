@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -34,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import Link from "next/link";
+import { AccessDeniedState } from "@/components/AccessDeniedState";
 
 export default function LiquidationPage() {
   const { user } = useUser();
@@ -305,22 +305,14 @@ export default function LiquidationPage() {
 
   if (!empresaId) {
     return (
-      <div className="max-w-4xl mx-auto py-20 text-center animate-fade-in-up">
-        <div className="bg-white p-12 rounded-3xl border shadow-sm space-y-6">
-          <div className="bg-destructive/10 w-20 h-20 rounded-full flex items-center justify-center mx-auto">
-            <ShieldAlert className="w-10 h-10 text-destructive" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-2xl font-headline font-bold text-primary">Acceso Denegado a Liquidación</h2>
-            <p className="text-muted-foreground max-w-md mx-auto">
-              No tienes una empresa vinculada. Solo los Gerentes asociados pueden gestionar pagos de nómina.
-            </p>
-          </div>
-          <Button asChild variant="outline" className="mt-4">
-            <Link href="/dashboard/admin/empresas">Consultar Mis Empresas</Link>
-          </Button>
-        </div>
-      </div>
+      <AccessDeniedState 
+        title="Acceso Denegado a Liquidación"
+        description="No tienes una empresa vinculada. Solo los Gerentes asociados pueden gestionar pagos de nómina."
+        userEmail={user?.email}
+        icon={ShieldAlert}
+        actionHref="/dashboard/admin/empresas"
+        actionLabel="Consultar Mis Empresas"
+      />
     );
   }
 
@@ -496,8 +488,7 @@ export default function LiquidationPage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black text-primary">Días Laborados</Label>
-                    <Input type="number" className="h-11 font-data font-bold text-lg" max="30" value={formData.dias} onChange={e => setFormData({...formData, dias: Number(e.target.value)})} />
-                  </div>
+                    <Input type="number" className="h-11 font-data font-bold text-lg" max="30" value={formData.dias} onChange={e => setFormData({...formData, dias: Number(e.target.value)})} /></div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

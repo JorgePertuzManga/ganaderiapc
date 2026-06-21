@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useUser, useFirestore } from "@/firebase";
@@ -12,11 +11,13 @@ import {
   Loader2, 
   Info, 
   LayoutDashboard,
-  Dog as Cow
+  Dog as Cow,
+  ShieldAlert
 } from "lucide-react";
 import Link from "next/link";
 import { Finca, UsuarioEmpresa } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AccessDeniedState } from "@/components/AccessDeniedState";
 
 export default function MisFincasPage() {
   const { user } = useUser();
@@ -34,8 +35,6 @@ export default function MisFincasPage() {
       setLoading(true);
       try {
         const userEmail = user.email.toLowerCase().trim();
-        console.log("Sincronizando haciendas para:", userEmail);
-        
         const accessQuery = query(
           collection(db, 'vinculaciones'), 
           where('email', '==', userEmail)
@@ -101,9 +100,9 @@ export default function MisFincasPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {assignedFincas.length > 0 ? (
-          assignedFincas.map(({ finca, rol }) => (
+      {assignedFincas.length > 0 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {assignedFincas.map(({ finca, rol }) => (
             <FincaAccessCard 
               key={finca.id}
               name={finca.nombre} 
@@ -112,27 +111,18 @@ export default function MisFincasPage() {
               role={rol.replace(/_/g, ' ')}
               status={finca.activo ? "ACTIVA" : "INACTIVA"}
             />
-          ))
-        ) : (
-          <div className="col-span-full py-20 text-center bg-white rounded-3xl border-2 border-dashed flex flex-col items-center gap-6">
-            <div className="bg-muted/50 p-6 rounded-full">
-              <Info className="w-12 h-12 text-muted-foreground opacity-30" />
-            </div>
-            <div className="space-y-4">
-              <p className="text-xl font-headline font-bold text-primary">No se encontraron fincas vinculadas</p>
-              <p className="text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
-                Tu administrador aún no te ha asignado a una hacienda específica o tu acceso requiere una sincronización manual inicial.
-              </p>
-              <div className="mt-8 p-6 bg-accent/5 rounded-2xl text-xs text-left max-w-lg mx-auto border border-accent/20">
-                <p className="font-black uppercase text-accent mb-2 tracking-widest">Nota para el equipo administrativo:</p>
-                <p className="text-primary/70 leading-relaxed italic">
-                  Si este usuario fue invitado antes del cambio de arquitectura, por favor ve a <strong>Usuarios Empresa</strong>, selecciona su perfil, haz clic en <strong>Editar</strong> y luego en <strong>Guardar y Sincronizar</strong>. Esto habilitará su vista inmediatamente.
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+          ))}
+        </div>
+      ) : (
+        <AccessDeniedState 
+          title="No se encontraron fincas vinculadas"
+          description="Tu administrador aún no te ha asignado a una hacienda específica o tu acceso requiere una sincronización manual inicial."
+          userEmail={user?.email}
+          icon={ShieldAlert}
+          footerTitle="NOTA PARA EL EQUIPO ADMINISTRATIVO:"
+          footerDescription="Si este usuario fue invitado antes del cambio de arquitectura, por favor ve a Usuarios Empresa, selecciona su perfil, haz clic en Editar y luego en Guardar y Sincronizar. Esto habilitará su vista inmediatamente."
+        />
+      )}
 
       {assignedFincas.length > 0 && (
         <div className="bg-primary/5 p-6 rounded-2xl border border-primary/10 flex items-start gap-4 shadow-sm">

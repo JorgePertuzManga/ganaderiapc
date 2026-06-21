@@ -1,23 +1,21 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
 import { useFirestore, useUser } from "@/firebase";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { 
   History, 
   Plus, 
   ShieldAlert, 
   Loader2, 
-  Info,
   CalendarDays,
   Clock,
   AlertCircle
 } from "lucide-react";
 import { query, collection, where, getDocs } from "firebase/firestore";
 import { UsuarioEmpresa } from "@/lib/types";
-import Link from "next/link";
+import { AccessDeniedState } from "@/components/AccessDeniedState";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 
 export default function NovedadesPage() {
   const { user } = useUser();
@@ -59,20 +57,14 @@ export default function NovedadesPage() {
 
   if (!empresaId) {
     return (
-      <div className="max-w-4xl mx-auto py-20 text-center">
-        <div className="bg-white p-12 rounded-3xl border shadow-sm space-y-6">
-          <div className="bg-destructive/10 w-20 h-20 rounded-full flex items-center justify-center mx-auto">
-            <ShieldAlert className="w-10 h-10 text-destructive" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-2xl font-headline font-bold text-primary">Acceso Restringido</h2>
-            <p className="text-muted-foreground">Debes estar vinculado a una empresa para gestionar novedades laborales.</p>
-          </div>
-          <Button asChild variant="outline">
-            <Link href="/dashboard/admin/empresas">Ver Mis Empresas</Link>
-          </Button>
-        </div>
-      </div>
+      <AccessDeniedState 
+        title="Acceso Restringido"
+        description="Debes estar vinculado a una empresa para gestionar novedades laborales y horas extras."
+        userEmail={user?.email}
+        icon={ShieldAlert}
+        actionHref="/dashboard/admin/empresas"
+        actionLabel="Ver Mis Empresas"
+      />
     );
   }
 
@@ -99,16 +91,10 @@ export default function NovedadesPage() {
         <NovedadStatCard title="Permisos" value="0" sub="Ninguno registrado" icon={<CalendarDays className="text-accent" />} />
       </div>
 
-      <Card className="border-none shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-lg font-headline">Histórico Reciente</CardTitle>
-          <CardDescription>Seguimiento cronológico de incidencias laborales.</CardDescription>
-        </CardHeader>
-        <CardContent className="h-64 flex flex-col items-center justify-center text-muted-foreground bg-muted/5 rounded-xl border border-dashed mx-6 mb-6">
-          <Info className="w-12 h-12 mb-4 opacity-20" />
-          <p className="font-medium italic">No se han registrado novedades para este periodo.</p>
-        </CardContent>
-      </Card>
+      <div className="py-20 text-center bg-white rounded-3xl border-2 border-dashed flex flex-col items-center gap-4">
+        <History className="w-12 h-12 text-muted-foreground opacity-20" />
+        <p className="text-muted-foreground italic">No se han registrado novedades para este periodo.</p>
+      </div>
     </div>
   );
 }

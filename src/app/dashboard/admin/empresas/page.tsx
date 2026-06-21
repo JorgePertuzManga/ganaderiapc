@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -27,7 +26,7 @@ import {
   Smartphone,
   CheckCircle2,
   XCircle,
-  Info
+  ShieldAlert
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { 
@@ -54,6 +53,7 @@ import { format, addDays, isBefore, isAfter, differenceInDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
+import { AccessDeniedState } from "@/components/AccessDeniedState";
 
 export default function EmpresasAdminPage() {
   const { user } = useUser();
@@ -77,7 +77,6 @@ export default function EmpresasAdminPage() {
   const [selectedEmpresa, setSelectedEmpresa] = useState<Empresa | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Efecto para cargar empresas vinculadas si el usuario es Businessman
   useEffect(() => {
     async function fetchLinkedEmpresas() {
       if (!user?.email || isGlobalAdmin || !db) {
@@ -111,7 +110,7 @@ export default function EmpresasAdminPage() {
     fetchLinkedEmpresas();
   }, [user, isGlobalAdmin, db]);
 
-  const empresasRaw = isGlobalAdmin ? allEmpresasRaw : businessmanEmpresas;
+  const empresasRaw = isGlobalAdmin ? (allEmpresasRaw || []) : businessmanEmpresas;
   const loading = isGlobalAdmin ? loadingAll : loadingBusinessman;
 
   const stats = useMemo(() => {
@@ -136,9 +135,9 @@ export default function EmpresasAdminPage() {
   const filteredEmpresas = useMemo(() => {
     return (empresasRaw as Empresa[]).filter((emp) => {
       const matchesSearch = 
-        emp.razonSocial.toLowerCase().includes(searchTerm.toLowerCase()) || 
-        emp.nit.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        emp.email.toLowerCase().includes(searchTerm.toLowerCase());
+        emp.razonSocial?.toLowerCase().includes(searchTerm.toLowerCase()) || 
+        emp.nit?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        emp.email?.toLowerCase().includes(searchTerm.toLowerCase());
       
       const matchesStatus = statusFilter === "ALL" || emp.estado === statusFilter;
       
@@ -332,24 +331,13 @@ export default function EmpresasAdminPage() {
           </Card>
         </>
       ) : (
-        <div className="py-20 text-center bg-white rounded-3xl border-2 border-dashed flex flex-col items-center gap-6">
-          <div className="bg-muted/50 p-6 rounded-full">
-            <Info className="w-12 h-12 text-muted-foreground opacity-30" />
-          </div>
-          <div className="space-y-4">
-            <p className="text-xl font-headline font-bold text-primary">Aún no tienes empresas vinculadas</p>
-            <p className="text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
-              Como Gerente (Businessman), un Administrador Global debe asignarte a una o más empresas para que puedas gestionarlas.
-            </p>
-            <div className="mt-8 p-6 bg-accent/5 rounded-2xl text-xs text-left max-w-lg mx-auto border border-accent/20">
-              <p className="font-black uppercase text-accent mb-2 tracking-widest">¿Qué hacer ahora?</p>
-              <p className="text-primary/70 leading-relaxed">
-                Contacta al administrador principal de GanaderíaPC y bríndale tu correo electrónico: <strong>{user?.email}</strong>. 
-                Una vez que te vinculen como <strong>Company Admin</strong>, podrás ver aquí tus empresas, haciendas y nóminas.
-              </p>
-            </div>
-          </div>
-        </div>
+        <AccessDeniedState 
+          title="Aún no tienes empresas vinculadas"
+          description="Como Gerente (Businessman), un Administrador Global debe asignarte a una o más empresas para que puedas gestionarlas."
+          userEmail={user?.email}
+          icon={ShieldAlert}
+          footerDescription={`Contacta al administrador principal de GanaderíaPC y bríndale tu correo electrónico: ${user?.email}. Una vez que te vinculen como Company Admin, podrás ver aquí tus empresas, haciendas y nóminas.`}
+        />
       )}
 
       {isGlobalAdmin && (

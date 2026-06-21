@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -36,6 +35,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { query, collection, where, getDocs } from "firebase/firestore";
+import { AccessDeniedState } from "@/components/AccessDeniedState";
 
 export default function PayrollDashboard() {
   const { user } = useUser();
@@ -150,30 +150,14 @@ export default function PayrollDashboard() {
 
   if (!empresaId) {
     return (
-      <div className="max-w-4xl mx-auto py-20 text-center animate-fade-in-up">
-        <div className="bg-white p-12 rounded-3xl border shadow-sm space-y-6">
-          <div className="bg-primary/10 w-20 h-20 rounded-full flex items-center justify-center mx-auto">
-            <ShieldAlert className="w-10 h-10 text-primary" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="text-2xl font-headline font-bold text-primary">Nómina Inactiva</h2>
-            <p className="text-muted-foreground max-w-md mx-auto">
-              Para acceder a la inteligencia de nómina, primero debes estar vinculado a una empresa.
-            </p>
-          </div>
-          <div className="bg-accent/5 p-6 rounded-2xl border border-accent/20 text-left space-y-4">
-            <p className="text-xs font-black uppercase text-accent tracking-widest">Pasos requeridos:</p>
-            <ol className="text-sm text-primary/70 space-y-3 list-decimal pl-5">
-              <li>Asegúrate de que un Administrador Global haya registrado tu empresa.</li>
-              <li>Pide al administrador que vincule tu correo <strong>{user?.email}</strong> en la pestaña "Usuarios Empresa".</li>
-              <li>Una vez vinculado, este dashboard mostrará automáticamente tus proyecciones y egresos.</li>
-            </ol>
-          </div>
-          <Button asChild variant="outline" className="mt-4">
-            <Link href="/dashboard/admin/empresas">Ir a Mis Empresas</Link>
-          </Button>
-        </div>
-      </div>
+      <AccessDeniedState 
+        title="Nómina Inactiva"
+        description="Para acceder a la inteligencia de nómina, primero debes estar vinculado a una empresa por un Administrador Global."
+        userEmail={user?.email}
+        icon={ShieldAlert}
+        actionHref="/dashboard/admin/empresas"
+        actionLabel="Consultar Mis Empresas"
+      />
     );
   }
 
