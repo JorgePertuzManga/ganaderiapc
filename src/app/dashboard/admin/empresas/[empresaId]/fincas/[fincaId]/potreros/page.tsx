@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useDoc, useCollection, useFirestore } from "@/firebase";
 import { Potrero, TipoPotrero, Tipografia, EstadoCercas } from "@/lib/types";
@@ -58,6 +58,38 @@ export default function PotrerosPage() {
   const [editingPotrero, setEditingPotrero] = useState<Potrero | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Estados para Forraje y Maleza automáticos
+  const [forraje, setForraje] = useState<number>(100);
+  const [maleza, setMaleza] = useState<number>(0);
+
+  useEffect(() => {
+    if (isEditOpen && editingPotrero) {
+      setForraje(editingPotrero.porcentajeForraje ?? 100);
+      setMaleza(editingPotrero.porcentajeMaleza ?? 0);
+    } else if (isCreateOpen) {
+      setForraje(100);
+      setMaleza(0);
+    }
+  }, [isEditOpen, isCreateOpen, editingPotrero]);
+
+  const handleForrajeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let val = Number(e.target.value);
+    if (isNaN(val)) val = 0;
+    if (val > 100) val = 100;
+    if (val < 0) val = 0;
+    setForraje(val);
+    setMaleza(100 - val);
+  };
+
+  const handleMalezaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    let val = Number(e.target.value);
+    if (isNaN(val)) val = 0;
+    if (val > 100) val = 100;
+    if (val < 0) val = 0;
+    setMaleza(val);
+    setForraje(100 - val);
+  };
+
   const potreros = (potrerosRaw as Potrero[]) || [];
 
   const stats = useMemo(() => {
@@ -86,10 +118,7 @@ export default function PotrerosPage() {
     setSaving(true);
     const formData = new FormData(event.currentTarget);
     
-    const forraje = Number(formData.get("porcentajeForraje") || 0);
-    const maleza = Number(formData.get("porcentajeMaleza") || 0);
-
-    // Validación de porcentajes
+    // Validación de seguridad (aunque ya esté automatizado)
     if (forraje + maleza !== 100) {
       toast({ 
         variant: "destructive", 
@@ -398,11 +427,27 @@ export default function PotrerosPage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1">
                       <Label className="text-[10px] font-bold">Forraje (%)</Label>
-                      <Input name="porcentajeForraje" type="number" defaultValue={editingPotrero?.porcentajeForraje || 100} min={0} max={100} required />
+                      <Input 
+                        name="porcentajeForraje" 
+                        type="number" 
+                        value={forraje} 
+                        onChange={handleForrajeChange}
+                        min={0} 
+                        max={100} 
+                        required 
+                      />
                     </div>
                     <div className="space-y-1">
                       <Label className="text-[10px] font-bold">Maleza (%)</Label>
-                      <Input name="porcentajeMaleza" type="number" defaultValue={editingPotrero?.porcentajeMaleza || 0} min={0} max={100} required />
+                      <Input 
+                        name="porcentajeMaleza" 
+                        type="number" 
+                        value={maleza} 
+                        onChange={handleMalezaChange}
+                        min={0} 
+                        max={100} 
+                        required 
+                      />
                     </div>
                   </div>
                 </div>
