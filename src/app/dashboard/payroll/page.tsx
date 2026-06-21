@@ -5,20 +5,18 @@ import { useState, useMemo, useEffect } from "react";
 import { useCollection, useUser, useDoc, useFirestore } from "@/firebase";
 import { NominaRegistro, Finca, UsuarioEmpresa } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { 
   DollarSign, 
   TrendingUp, 
   Wallet, 
   PieChart as PieIcon, 
-  Filter, 
   Loader2,
   Calendar,
   Building2,
-  ChevronDown,
   ShieldCheck,
   Briefcase,
   Layers,
-  Info,
   ShieldAlert
 } from "lucide-react";
 import { 
@@ -42,15 +40,16 @@ import { query, collection, where, getDocs } from "firebase/firestore";
 export default function PayrollDashboard() {
   const { user } = useUser();
   const db = useFirestore();
-  const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loadingEmpresa, setLoadingEmpresa] = useState(true);
 
-  // Buscar la primera empresa vinculada para este usuario
   useEffect(() => {
     async function findLinkedEmpresa() {
-      if (!user?.email || !db) return;
+      if (!user?.email || !db) {
+        if (!user) setLoadingEmpresa(false);
+        return;
+      }
       try {
         const email = user.email.toLowerCase().trim();
         const q = query(collection(db, "vinculaciones"), where("email", "==", email), where("activo", "==", true));
@@ -75,8 +74,8 @@ export default function PayrollDashboard() {
   const [fincaFilter, setFincaFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
-  const nomina = nominaRaw as NominaRegistro[];
-  const fincas = (fincasRaw as Finca[]).filter(f => f.activo);
+  const nomina = (nominaRaw as NominaRegistro[]) || [];
+  const fincas = ((fincasRaw as Finca[]) || []).filter(f => f.activo);
 
   const formatCurrency = (value: number) => {
     return value.toLocaleString('es-CO', {

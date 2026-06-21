@@ -2,8 +2,8 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { useFirestore, useCollection, useDoc } from "@/firebase";
-import { NominaRegistro, Tercero, Finca, GlobalConfig } from "@/lib/types";
+import { useFirestore, useCollection, useDoc, useUser } from "@/firebase";
+import { NominaRegistro, Tercero, Finca, GlobalConfig, UsuarioEmpresa } from "@/lib/types";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, query, where, getDocs } from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { 
@@ -23,31 +23,55 @@ import {
   Trash2, 
   Calendar, 
   DollarSign, 
-  Filter, 
   BadgeCheck, 
   User,
-  TrendingUp 
+  TrendingUp,
+  ShieldAlert,
+  Loader2
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import Link from "next/link";
 
 export default function LiquidationPage() {
+  const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
   
-  // En un entorno real, el empresaId vendría del contexto del usuario/tenant
-  const empresaId = "6xLa1pEjoGcfDxiS9kIt"; 
+  const [empresaId, setEmpresaId] = useState<string | null>(null);
+  const [loadingContext, setLoadingContext] = useState(true);
+
+  useEffect(() => {
+    async function findLinkedEmpresa() {
+      if (!user?.email || !db) {
+        if (!user) setLoadingContext(false);
+        return;
+      }
+      try {
+        const email = user.email.toLowerCase().trim();
+        const q = query(collection(db, "vinculaciones"), where("email", "==", email), where("activo", "==", true));
+        const snap = await getDocs(q);
+        if (!snap.empty) {
+          setEmpresaId((snap.docs[0].data() as UsuarioEmpresa).empresaId);
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setLoadingContext(false);
+      }
+    }
+    findLinkedEmpresa();
+  }, [user, db]);
   
-  const { data: nominaRaw, loading: loadingNomina } = useCollection(`empresas/${empresaId}/nomina`);
-  const { data: tercerosRaw } = useCollection(`empresas/${empresaId}/terceros`);
-  const { data: fincasRaw } = useCollection(`empresas/${empresaId}/fincas`);
+  const { data: nominaRaw, loading: loadingNomina } = useCollection(empresaId ? `empresas/${empresaId}/nomina` : null);
+  const { data: tercerosRaw } = useCollection(empresaId ? `empresas/${empresaId}/terceros` : null);
+  const { data: fincasRaw } = useCollection(empresaId ? `empresas/${empresaId}/fincas` : null);
   const { data: globalConfigRaw } = useDoc('configuracion/global');
 
   const globalConfig = globalConfigRaw as GlobalConfig;
 
-  // Formateador de moneda colombiana con 2 decimales
   const formatCurrency = (value: number) => {
     return value.toLocaleString('es-CO', {
       style: 'currency',
@@ -57,17 +81,16 @@ export default function LiquidationPage() {
     });
   };
   
-  // Ordenamiento seguro de nómina
   const nomina = useMemo(() => {
-    return (nominaRaw as NominaRegistro[]).sort((a, b) => {
+    return ((nominaRaw as NominaRegistro[]) || []).sort((a, b) => {
       const yearDiff = (b.año || 0) - (a.año || 0);
       if (yearDiff !== 0) return yearDiff;
       return (b.mes || 0) - (a.mes || 0);
     });
   }, [nominaRaw]);
 
-  const terceros = (tercerosRaw as Tercero[]).filter(t => t.activo);
-  const fincas = (fincasRaw as Finca[]).filter(f => f.activo);
+  const terceros = ((tercerosRaw as Tercero[]) || []).filter(t => t.activo);
+  const fincas = ((fincasRaw as Finca[]) || []).filter(f => f.activo);
 
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState("ALL");
@@ -195,6 +218,7 @@ export default function LiquidationPage() {
   }, [nomina]);
 
   const handleSave = async (isEdit: boolean) => {
+    if (!empresaId) return;
     setSaving(true);
     try {
       const selectedTercero = terceros.find(t => t.id === formData.terceroId);
@@ -259,7 +283,7 @@ export default function LiquidationPage() {
   };
 
   const handleDelete = async () => {
-    if (!selectedRecord?.id) return;
+    if (!selectedRecord?.id || !empresaId) return;
     setSaving(true);
     try {
       await deleteDoc(doc(db, `empresas/${empresaId}/nomina`, selectedRecord.id));
@@ -269,6 +293,36 @@ export default function LiquidationPage() {
   };
 
   const meses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
+
+  if (loadingContext) {
+    return (
+      <div className="flex flex-col items-center justify-center h-[60vh] gap-4">
+        <Loader2 className="w-12 h-12 animate-spin text-primary" />
+        <p className="text-muted-foreground animate-pulse font-bold uppercase tracking-widest text-xs">Validando credenciales corporativas...</p>
+      </div>
+    );
+  }
+
+  if (!empresaId) {
+    return (
+      <div className="max-w-4xl mx-auto py-20 text-center animate-fade-in-up">
+        <div className="bg-white p-12 rounded-3xl border shadow-sm space-y-6">
+          <div className="bg-destructive/10 w-20 h-20 rounded-full flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-10 h-10 text-destructive" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-2xl font-headline font-bold text-primary">Acceso Denegado a Liquidación</h2>
+            <p className="text-muted-foreground max-w-md mx-auto">
+              No tienes una empresa vinculada. Solo los Gerentes asociados pueden gestionar pagos de nómina.
+            </p>
+          </div>
+          <Button asChild variant="outline" className="mt-4">
+            <Link href="/dashboard/admin/empresas">Consultar Mis Empresas</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-fade-in-up">
