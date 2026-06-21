@@ -25,7 +25,8 @@
         "edadMaximaMeses": { "type": "number" },
         "pesoMinimoKg": { "type": "number" },
         "pesoMaximoKg": { "type": "number" },
-        "activoEnEmpresa": { "type": "boolean", "description": "Permite a la empresa activar o desactivar la categoría en sus operaciones." }
+        "activoEnEmpresa": { "type": "boolean", "description": "Permite a la empresa activar o desactivar la categoría en sus operaciones." },
+        "cambioAutomatico": { "type": "boolean", "description": "Habilita o deshabilita la recategorización automática basada en reglas biométricas." }
       }
     },
     "Finca": {

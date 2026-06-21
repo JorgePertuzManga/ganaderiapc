@@ -11,11 +11,11 @@ import {
   Settings2, 
   Edit, 
   CheckCircle2, 
-  AlertCircle, 
   Loader2,
-  Lock,
   Globe,
-  Building2
+  Building2,
+  Zap,
+  UserCog
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -70,6 +70,7 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
           pesoMinimo: custom ? custom.pesoMinimoKg : gc.pesoMinimoKg,
           pesoMaximo: custom ? custom.pesoMaximoKg : gc.pesoMaximoKg,
           activoEmpresa: custom ? custom.activoEnEmpresa : true,
+          cambioAutomatico: custom ? (custom.cambioAutomatico ?? true) : true,
           isCustomized: !!custom,
           originalGlobal: gc,
           customData: custom
@@ -102,11 +103,11 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
       pesoMinimoKg: Number(formData.get("pesoMinimoKg")),
       pesoMaximoKg: Number(formData.get("pesoMaximoKg")),
       activoEnEmpresa: formData.get("activo") === "on",
+      cambioAutomatico: formData.get("cambioAutomatico") === "on",
       ultimaActualizacion: serverTimestamp(),
     };
 
     try {
-      // Guardar en la subcolección de la empresa (Usa el ID de la categoría global como ID del documento para unicidad)
       await setDoc(doc(db, `empresas/${empresaId}/configuraciones_categorias`, editingConfig.global.id!), payload);
       toast({ title: "Configuración personalizada guardada" });
       setIsEditOpen(false);
@@ -139,7 +140,7 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
         </div>
         <CardTitle className="text-lg font-headline font-bold text-primary">Límites Biométricos de la Empresa</CardTitle>
         <CardDescription className="text-xs">
-          Ajusta los rangos de edad y peso para que coincidan con la genética de tus haciendas. Los cambios se heredan automáticamente.
+          Ajusta los rangos técnicos. Activa el modo automático para permitir que el sistema re-categorice el hato por ti.
         </CardDescription>
       </CardHeader>
 
@@ -161,6 +162,13 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
                     <p className="font-bold text-sm text-primary leading-none mb-1">{item.nombre}</p>
                     <div className="flex items-center gap-2">
                        <Badge variant="outline" className="text-[8px] font-black uppercase h-4 px-1.5">{item.sexo}</Badge>
+                       <Badge variant="secondary" className={cn(
+                         "text-[8px] font-black uppercase h-4 px-1.5 gap-1", 
+                         item.cambioAutomatico ? "bg-secondary/10 text-secondary border-secondary/20" : "bg-muted text-muted-foreground border-muted-foreground/20"
+                       )}>
+                         {item.cambioAutomatico ? <Zap className="w-2 h-2" /> : <UserCog className="w-2 h-2" />}
+                         {item.cambioAutomatico ? "Auto" : "Manual"}
+                       </Badge>
                        {item.isCustomized && <Badge className="text-[8px] font-black uppercase h-4 px-1.5 bg-accent text-white border-none animate-pulse">Personalizado</Badge>}
                     </div>
                   </div>
@@ -234,12 +242,22 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between p-4 bg-accent/5 rounded-xl border border-accent/20">
-                  <div className="space-y-0.5">
-                    <Label className="text-xs font-bold text-primary">Categoría Habilitada</Label>
-                    <p className="text-[10px] text-muted-foreground">Si se desactiva, no aparecerá en los formularios de tus fincas.</p>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-4 bg-accent/5 rounded-xl border border-accent/20">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold text-primary">Categorización Inteligente</Label>
+                      <p className="text-[10px] text-muted-foreground">Si está activo, el sistema re-categorizará animales automáticamente.</p>
+                    </div>
+                    <Switch name="cambioAutomatico" defaultChecked={editingConfig.custom ? (editingConfig.custom.cambioAutomatico ?? true) : true} />
                   </div>
-                  <Switch name="activo" defaultChecked={editingConfig.custom ? editingConfig.custom.activoEnEmpresa : true} />
+
+                  <div className="flex items-center justify-between p-4 bg-primary/5 rounded-xl border border-primary/20">
+                    <div className="space-y-0.5">
+                      <Label className="text-xs font-bold text-primary">Categoría Habilitada</Label>
+                      <p className="text-[10px] text-muted-foreground">Si se desactiva, no aparecerá en los formularios de tus fincas.</p>
+                    </div>
+                    <Switch name="activo" defaultChecked={editingConfig.custom ? editingConfig.custom.activoEnEmpresa : true} />
+                  </div>
                 </div>
               </div>
 
