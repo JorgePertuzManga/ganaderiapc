@@ -49,6 +49,7 @@ export default function NovedadesPage() {
   const [monthFilter, setMonthFilter] = useState("ALL");
   const [fincaFilter, setFincaFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
   
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
@@ -133,14 +134,15 @@ export default function NovedadesPage() {
 
       const matchesFinca = fincaFilter === "ALL" || n.fincaId === fincaFilter;
       const matchesType = typeFilter === "ALL" || n.tipo === typeFilter;
+      const matchesStatus = statusFilter === "ALL" || n.estado === statusFilter;
       
-      return matchesSearch && matchesYear && matchesMonth && matchesFinca && matchesType;
+      return matchesSearch && matchesYear && matchesMonth && matchesFinca && matchesType && matchesStatus;
     }).sort((a, b) => {
       const dateA = (a.fechaCreacion as any)?.seconds || 0;
       const dateB = (b.fechaCreacion as any)?.seconds || 0;
       return dateB - dateA;
     });
-  }, [novedadesRaw, search, yearFilter, monthFilter, fincaFilter, typeFilter, assignedFincaIds, isGlobalAdmin]);
+  }, [novedadesRaw, search, yearFilter, monthFilter, fincaFilter, typeFilter, statusFilter, assignedFincaIds, isGlobalAdmin]);
 
   const paginatedNovedades = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -267,6 +269,7 @@ export default function NovedadesPage() {
             setMonthFilter("ALL");
             setFincaFilter("ALL");
             setTypeFilter("ALL");
+            setStatusFilter("ALL");
           }}
         >
           <Select value={monthFilter} onValueChange={setMonthFilter}>
@@ -286,11 +289,19 @@ export default function NovedadesPage() {
           <Select value={typeFilter} onValueChange={setTypeFilter}>
             <SelectTrigger className="w-[140px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Categoría" /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">Todas</SelectItem>
+              <SelectItem value="ALL">Todas Categorías</SelectItem>
               <SelectItem value="HORAS_EXTRAS">Horas Extras</SelectItem>
               <SelectItem value="INCAPACIDAD">Incapacidades</SelectItem>
               <SelectItem value="ANTICIPO">Anticipos</SelectItem>
               <SelectItem value="BONIFICACION">Bonificaciones</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[120px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Estado" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todos Estados</SelectItem>
+              <SelectItem value="PENDIENTE">Pendiente</SelectItem>
+              <SelectItem value="APLICADA">Aplicada</SelectItem>
             </SelectContent>
           </Select>
         </DataTableFilterBar>
