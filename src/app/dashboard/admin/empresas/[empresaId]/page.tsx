@@ -481,22 +481,32 @@ export default function EmpresaDetailPage() {
                 </DataTableFilterBar>
 
                 <div className="bg-white overflow-hidden">
-                  <Table>
-                    <TableHeader className="bg-muted/30"><TableRow><TableHead className="font-bold">ID</TableHead><TableHead className="font-bold">Identificación</TableHead><TableHead className="font-bold">Nombre</TableHead><TableHead className="font-bold">Email</TableHead><TableHead className="font-bold">Relación</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="w-20 font-bold text-right">Acciones</TableHead></TableRow></TableHeader>
-                    <TableBody>
-                      {paginatedTerceros.length === 0 ? <TableRow><TableCell colSpan={7} className="text-center py-8">No hay terceros.</TableCell></TableRow> : paginatedTerceros.map(ter => (
-                        <TableRow key={ter.id}>
-                          <TableCell className="font-data text-xs">#{ter.interno}</TableCell>
-                          <TableCell className="font-data font-bold">{ter.identificacion}</TableCell>
-                          <TableCell className="font-medium">{ter.nombreCompleto}</TableCell>
-                          <TableCell className="text-xs">{ter.email || 'N/A'}</TableCell>
-                          <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{ter.relacion}</Badge></TableCell>
-                          <TableCell className="text-center"><div className={cn("h-2 w-2 rounded-full mx-auto", ter.activo ? "bg-secondary" : "bg-destructive")}></div></TableCell>
-                          <TableCell className="text-right"><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingTercero(ter); setIsEditTerceroOpen(true); }} disabled={isReadOnly}><Edit className="w-4 h-4" /></Button></TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                  {/* Desktop Table */}
+                  <div className="hidden md:block">
+                    <Table>
+                      <TableHeader className="bg-muted/30"><TableRow><TableHead className="font-bold">ID</TableHead><TableHead className="font-bold">Identificación</TableHead><TableHead className="font-bold">Nombre</TableHead><TableHead className="font-bold">Email</TableHead><TableHead className="font-bold">Relación</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="w-20 font-bold text-right">Acciones</TableHead></TableRow></TableHeader>
+                      <TableBody>
+                        {paginatedTerceros.length === 0 ? <TableRow><TableCell colSpan={7} className="text-center py-8">No hay terceros.</TableCell></TableRow> : paginatedTerceros.map(ter => (
+                          <TableRow key={ter.id}>
+                            <TableCell className="font-data text-xs">#{ter.interno}</TableCell>
+                            <TableCell className="font-data font-bold">{ter.identificacion}</TableCell>
+                            <TableCell className="font-medium">{ter.nombreCompleto}</TableCell>
+                            <TableCell className="text-xs">{ter.email || 'N/A'}</TableCell>
+                            <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{ter.relacion}</Badge></TableCell>
+                            <TableCell className="text-center"><div className={cn("h-2 w-2 rounded-full mx-auto", ter.activo ? "bg-secondary" : "bg-destructive")}></div></TableCell>
+                            <TableCell className="text-right"><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingTercero(ter); setIsEditTerceroOpen(true); }} disabled={isReadOnly}><Edit className="w-4 h-4" /></Button></TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                  {/* Mobile Grid */}
+                  <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-muted/5">
+                    {paginatedTerceros.map(ter => (
+                      <TerceroMobileCard key={ter.id} ter={ter} onEdit={() => { setEditingTercero(ter); setIsEditTerceroOpen(true); }} isReadOnly={isReadOnly} />
+                    ))}
+                    {paginatedTerceros.length === 0 && <div className="text-center py-8 text-muted-foreground italic">No hay terceros registrados.</div>}
+                  </div>
                 </div>
                 <DataTablePagination totalItems={filteredTerceros.length} pageSize={pageSizeTerceros} onPageSizeChange={setPageSizeTerceros} currentPage={currentPageTerceros} onPageChange={setCurrentPageTerceros} label="terceros" />
               </Card>
@@ -713,5 +723,40 @@ export default function EmpresaDetailPage() {
       </div><DialogFooter><Button type="submit">Guardar Configuración</Button></DialogFooter></form>}</DialogContent></Dialog>
       <Dialog open={isEditFincaOpen} onOpenChange={setIsEditFincaOpen}><DialogContent>{editingFinca && <form onSubmit={handleUpdateFinca}><DialogHeader><DialogTitle>Editar {editingFinca.nombre}</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Nombre</Label><Input name="nombre" defaultValue={editingFinca.nombre} /><Label>Propietario</Label><Input name="propietario" defaultValue={editingFinca.propietario} /><div className="flex items-center space-x-2"><Checkbox id="activo_finca" name="activo" defaultChecked={editingFinca.activo} /><Label htmlFor="activo_finca">Activo</Label></div></div><DialogFooter><Button type="submit">Actualizar</Button></DialogFooter></form>}</DialogContent></Dialog>
     </div>
+  );
+}
+
+function TerceroMobileCard({ ter, onEdit, isReadOnly }: { ter: Tercero, onEdit: () => void, isReadOnly: boolean }) {
+  return (
+    <Card className="border shadow-none overflow-hidden">
+      <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
+        <div className="flex flex-col">
+          <span className="font-bold text-primary truncate max-w-[200px]">{ter.nombreCompleto}</span>
+          <span className="text-[10px] text-muted-foreground font-data">ID: #{ter.interno}</span>
+        </div>
+        <div className={cn("h-2.5 w-2.5 rounded-full", ter.activo ? "bg-secondary" : "bg-destructive")}></div>
+      </CardHeader>
+      <CardContent className="p-4 pt-0 space-y-3">
+        <div className="grid grid-cols-2 gap-2 py-2 border-t border-b bg-muted/5">
+          <div>
+            <p className="text-[9px] uppercase font-bold text-muted-foreground">Identificación</p>
+            <p className="text-xs font-data font-bold">{ter.identificacion}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-[9px] uppercase font-bold text-muted-foreground">Relación</p>
+            <Badge variant="outline" className="text-[9px] h-5 px-2 font-black uppercase">{ter.relacion}</Badge>
+          </div>
+        </div>
+        <div className="flex justify-between items-center gap-2 pt-1">
+          <div className="flex flex-col">
+            <p className="text-[9px] uppercase font-bold text-muted-foreground">Email</p>
+            <p className="text-[10px] truncate max-w-[180px]">{ter.email || 'N/A'}</p>
+          </div>
+          <Button variant="outline" size="sm" className="h-9 w-9 p-0" onClick={onEdit} disabled={isReadOnly}>
+            <Edit className="w-4 h-4" />
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
