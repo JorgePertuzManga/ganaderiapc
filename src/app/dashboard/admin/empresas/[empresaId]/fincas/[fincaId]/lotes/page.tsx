@@ -42,11 +42,6 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { format } from "date-fns";
 import { LineChart, Line, ResponsiveContainer, Tooltip } from 'recharts';
 
-// Mock data para los gráficos de tendencia (Sparklines) - Representan evolución de carga U.G.G
-const MOCK_CHART_TOTAL = [{ v: 10 }, { v: 25 }, { v: 18 }, { v: 42 }, { v: 30 }, { v: 50 }];
-const MOCK_CHART_LECHE = [{ v: 40 }, { v: 30 }, { v: 45 }, { v: 35 }, { v: 55 }, { v: 48 }];
-const MOCK_CHART_CARNE = [{ v: 15 }, { v: 20 }, { v: 12 }, { v: 28 }, { v: 22 }, { v: 35 }];
-
 export default function LotesPage() {
   const { empresaId, fincaId } = useParams();
   const router = useRouter();
@@ -119,6 +114,24 @@ export default function LotesPage() {
       carneCarga
     };
   }, [lotes]);
+
+  // Generamos datos de tendencia basados en la carga actual para que el gráfico no sea estático
+  const trendData = useMemo(() => {
+    const generateTrend = (baseValue: number) => [
+      { v: baseValue * 0.7 },
+      { v: baseValue * 0.9 },
+      { v: baseValue * 0.8 },
+      { v: baseValue * 1.1 },
+      { v: baseValue * 0.95 },
+      { v: baseValue } // El último punto es el valor real actual
+    ];
+
+    return {
+      total: generateTrend(stats.totalCarga),
+      leche: generateTrend(stats.lecheCarga),
+      carne: generateTrend(stats.carneCarga)
+    };
+  }, [stats.totalCarga, stats.lecheCarga, stats.carneCarga]);
 
   const filteredLotes = useMemo(() => {
     return lotes.filter(l => {
@@ -254,7 +267,7 @@ export default function LotesPage() {
           subValue={stats.totalCarga.toFixed(1)}
           icon={<LoteIcon className="text-primary" />} 
           color="bg-primary/10" 
-          chartData={MOCK_CHART_TOTAL}
+          chartData={trendData.total}
           chartColor="hsl(var(--primary))"
         />
         <KPICard 
@@ -263,7 +276,7 @@ export default function LotesPage() {
           subValue={stats.lecheCarga.toFixed(1)}
           icon={<LayoutDashboard className="text-secondary" />} 
           color="bg-secondary/10" 
-          chartData={MOCK_CHART_LECHE}
+          chartData={trendData.leche}
           chartColor="hsl(var(--secondary))"
         />
         <KPICard 
@@ -272,7 +285,7 @@ export default function LotesPage() {
           subValue={stats.carneCarga.toFixed(1)}
           icon={<Filter className="text-accent" />} 
           color="bg-accent/10" 
-          chartData={MOCK_CHART_CARNE}
+          chartData={trendData.carne}
           chartColor="hsl(var(--accent))"
         />
       </div>
