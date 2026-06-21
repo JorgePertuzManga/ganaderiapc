@@ -295,10 +295,25 @@ export default function ColoresGlobalPage() {
                   <Input name="nombre" defaultValue={editingColor?.nombre || ''} required placeholder="Ej: BARCINO" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">HEX</Label>
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Paleta / HEX</Label>
                   <div className="flex gap-2">
-                    <div className="w-10 h-10 rounded-lg border shadow-inner shrink-0" style={{ backgroundColor: hexPreview }} />
-                    <Input name="codigoHex" value={hexPreview} onChange={(e) => setHexPreview(e.target.value)} required className="font-data font-bold text-xs" />
+                    <div className="relative w-10 h-10 overflow-hidden rounded-lg border shadow-inner shrink-0 group hover:ring-2 hover:ring-accent transition-all">
+                      <input 
+                        type="color" 
+                        className="absolute inset-[-5px] w-[150%] h-[150%] cursor-pointer"
+                        value={hexPreview}
+                        onChange={(e) => setHexPreview(e.target.value.toUpperCase())}
+                        title="Abrir paleta de colores"
+                      />
+                    </div>
+                    <Input 
+                      name="codigoHex" 
+                      value={hexPreview} 
+                      onChange={(e) => setHexPreview(e.target.value.toUpperCase())} 
+                      required 
+                      className="font-data font-bold text-xs uppercase" 
+                      placeholder="#FFFFFF"
+                    />
                   </div>
                 </div>
               </div>
