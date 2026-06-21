@@ -4,7 +4,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useDoc, useCollection, useFirestore, useUser } from "@/firebase";
-import { Lote, ControlDe, Potrero, Empresa, AsignacionPotrero } from "@/lib/types";
+import { Lote, Potrero, Empresa, AsignacionPotrero } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,12 +18,9 @@ import {
   Filter, 
   LayoutDashboard,
   ShieldAlert,
-  Calendar,
   Layers,
-  CheckCircle2,
   AlertCircle,
-  Activity,
-  TrendingUp
+  Activity
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -537,24 +534,22 @@ function KPICard({
 }) {
   return (
     <Card className="border-none shadow-sm bg-white overflow-hidden">
-      <CardContent className="pt-6 pb-6">
-        <div className="flex items-start justify-between">
-          <div className="space-y-1">
-            <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest leading-none mb-1">{title}</p>
-            <div className="flex items-baseline gap-2">
-              <p className="text-3xl font-data font-bold text-primary">{value}</p>
-              <p className="text-[10px] font-bold text-muted-foreground uppercase">Grupos</p>
+      <CardContent className="p-5 flex items-center justify-between">
+        <div className="space-y-2">
+          <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest leading-none">{title}</p>
+          <div className="flex items-baseline gap-2">
+            <p className="text-2xl font-data font-bold text-primary">{value}</p>
+            <span className="text-[9px] font-bold text-muted-foreground uppercase">Grupos</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Activity className="w-3.5 h-3.5 text-accent" />
+            <div className="flex flex-col">
+              <span className="text-[8px] font-bold text-muted-foreground uppercase leading-none mb-0.5">Carga Consolidada</span>
+              <span className="text-sm font-data font-bold text-primary">{subValue} <span className="text-[9px] opacity-60">U.G.G</span></span>
             </div>
           </div>
-          <div className={cn("p-2.5 rounded-xl", color)}>{icon}</div>
         </div>
-        
-        <div className="mt-4 pt-4 border-t border-dashed">
-          <p className="text-[9px] font-black uppercase text-muted-foreground opacity-60 mb-1">Carga Total Consolidada</p>
-          <p className="text-lg font-data font-bold text-primary flex items-center gap-2">
-            <Activity className="w-4 h-4 text-accent" /> {subValue} <span className="text-[10px] opacity-70">U.G.G</span>
-          </p>
-        </div>
+        <div className={cn("p-3 rounded-2xl", color)}>{icon}</div>
       </CardContent>
     </Card>
   );
