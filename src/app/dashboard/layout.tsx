@@ -27,7 +27,8 @@ import {
   Calculator,
   History,
   FileText,
-  MapPin
+  MapPin,
+  Library
 } from "lucide-react";
 import Link from "next/link";
 import { signOut } from "firebase/auth";
@@ -137,6 +138,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const adminItems = isGlobalAdmin ? [
     { title: "Empresas", icon: Building2, href: "/dashboard/admin/empresas" },
+    { title: "Catálogo Global", icon: Library, href: "/dashboard/catalog" },
     { title: "Gestión Global", icon: ShieldAlert, href: "/dashboard/admin/global" },
   ] : isBusinessman ? [
     { title: "Mis Empresas", icon: Building2, href: "/dashboard/admin/empresas" },

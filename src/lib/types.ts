@@ -4,6 +4,9 @@ import { Timestamp } from 'firebase/firestore';
 export type GlobalRole = 'Administrator' | 'Businessman' | 'Rancher' | 'Employee';
 export type CompanyRole = 'Company_Admin' | 'Finca_Manager' | 'Third_Party_Read';
 
+export type SexoAnimal = 'MACHO' | 'HEMBRA' | 'AMBOS';
+export type PropositoCategoria = 'LECHE' | 'CARNE' | 'DOBLE PROPÓSITO';
+
 export type TerceroRelacion = 
   | 'PROPIETARIO' 
   | 'SOCIO' 
@@ -289,4 +292,23 @@ export interface Grupo {
   activo: boolean;
   fechaRegistro: string | Timestamp;
   ultimaActualizacion: string | Timestamp;
+}
+
+export interface CategoriaAnimal {
+  id?: string;
+  abreviatura: string;
+  nombre: string;
+  sexo: SexoAnimal;
+  descripcion?: string;
+  edadMinimaMeses?: number;
+  edadMaximaMeses?: number;
+  pesoMinimoKg?: number;
+  pesoMaximoKg?: number;
+  proposito?: PropositoCategoria;
+  estadoPredeterminado?: string;
+  activo: boolean;
+  orden?: number;
+  fechaCreacion: string | Timestamp;
+  ultimaActualizacion: string | Timestamp;
+  creadoPor: string;
 }
