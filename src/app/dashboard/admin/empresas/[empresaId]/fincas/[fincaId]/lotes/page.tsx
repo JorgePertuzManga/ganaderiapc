@@ -21,7 +21,8 @@ import {
   Calendar,
   Layers,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Activity
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -76,14 +77,17 @@ export default function LotesPage() {
 
   const [isActive, setIsActive] = useState(true);
   const [selectedPotreros, setSelectedPotreros] = useState<string[]>([]);
+  const [cargaAnimal, setCargaAnimal] = useState<number>(0);
 
   useEffect(() => {
     if (isEditOpen && editingLote) {
       setIsActive(editingLote.activo ?? true);
       setSelectedPotreros(editingLote.potrerosAsignados?.map(p => p.potreroId) || []);
+      setCargaAnimal(editingLote.cargaActual || 0);
     } else if (isCreateOpen) {
       setIsActive(true);
       setSelectedPotreros([]);
+      setCargaAnimal(0);
     }
   }, [isEditOpen, isCreateOpen, editingLote]);
 
@@ -116,9 +120,6 @@ export default function LotesPage() {
     
     setSaving(true);
     const formData = new FormData(event.currentTarget);
-    
-    // Firestore no permite FieldValue.serverTimestamp() dentro de arreglos.
-    // Usamos Timestamp.now() para la fecha de asignación en cada objeto del arreglo.
     const now = Timestamp.now();
     
     const potrerosAsignados: AsignacionPotrero[] = selectedPotreros.map(id => {
@@ -136,6 +137,7 @@ export default function LotesPage() {
       nombre: formData.get("nombre"),
       controlDe: formData.get("controlDe"),
       detalle: formData.get("detalle") || "",
+      cargaActual: Number(formData.get("cargaActual") || 0),
       fechaCreacion: Timestamp.fromDate(new Date(formData.get("fechaCreacion") as string)),
       potrerosAsignados,
       empresaId,
@@ -167,6 +169,10 @@ export default function LotesPage() {
 
   const handleDelete = async (l: Lote) => {
     if (isReadOnly) return;
+    if ((l.cargaActual || 0) > 0) {
+      toast({ variant: "destructive", title: "Eliminación Denegada", description: "No puedes eliminar un lote que tiene carga animal asignada." });
+      return;
+    }
     if (!confirm(`¿Seguro que deseas eliminar el lote "${l.nombre}"? Esta acción no se puede deshacer.`)) return;
     try {
       await deleteDoc(doc(db, `empresas/${empresaId}/fincas/${fincaId}/lotes`, l.id!));
@@ -195,9 +201,9 @@ export default function LotesPage() {
     <div className="space-y-8 animate-fade-in-up">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.back()} className="rounded-full bg-white shadow-sm">
-            <ArrowLeft className="w-5 h-5" />
-          </Button>
+          <button onClick={() => router.back()} className="p-2.5 rounded-full bg-white shadow-sm hover:bg-muted transition-colors border border-border/40">
+            <ArrowLeft className="w-5 h-5 text-primary" />
+          </button>
           <div>
             <h1 className="text-3xl font-headline font-bold text-primary">Lotes: {finca?.nombre}</h1>
             <p className="text-sm text-muted-foreground font-medium">Agrupación productiva de animales.</p>
@@ -246,8 +252,9 @@ export default function LotesPage() {
                 <TableHead className="w-16 text-center text-[10px] font-black uppercase">Cód</TableHead>
                 <TableHead className="text-[10px] font-black uppercase">Nombre del Lote</TableHead>
                 <TableHead className="text-[10px] font-black uppercase">Propósito / Control</TableHead>
+                <TableHead className="text-[10px] font-black uppercase text-center">Carga (U.G.G)</TableHead>
                 <TableHead className="text-[10px] font-black uppercase">Potreros Asignados</TableHead>
-                <TableHead className="text-[10px] font-black uppercase">Fecha Creación</TableHead>
+                <TableHead className="text-[10px] font-black uppercase text-right pr-10">Fecha Creación</TableHead>
                 <TableHead className="w-24 text-right pr-6 text-[10px] font-black uppercase">Acciones</TableHead>
               </TableRow>
             </TableHeader>
@@ -269,20 +276,33 @@ export default function LotesPage() {
                       {l.controlDe}
                     </Badge>
                   </TableCell>
+                  <TableCell className="text-center">
+                    <div className="inline-flex items-center gap-1.5 bg-primary/5 px-2.5 py-1 rounded-lg border border-primary/10">
+                      <Activity className="w-3 h-3 text-primary opacity-50" />
+                      <span className="font-data font-bold text-primary text-xs">{l.cargaActual || 0}</span>
+                    </div>
+                  </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap gap-1 max-w-[250px]">
                       {l.potrerosAsignados && l.potrerosAsignados.length > 0 ? (
-                        l.potrerosAsignados.map(p => (
-                          <Badge key={p.potreroId} variant="secondary" className="text-[9px] font-bold h-5 bg-muted/50">
-                            {p.nombre}
-                          </Badge>
-                        ))
+                        <>
+                          {l.potrerosAsignados.slice(0, 2).map(p => (
+                            <Badge key={p.potreroId} variant="secondary" className="text-[9px] font-bold h-5 bg-muted/50">
+                              {p.nombre}
+                            </Badge>
+                          ))}
+                          {l.potrerosAsignados.length > 2 && (
+                            <Badge variant="outline" className="text-[9px] font-black h-5 border-dashed">
+                              +{l.potrerosAsignados.length - 2} más
+                            </Badge>
+                          )}
+                        </>
                       ) : (
-                        <span className="text-[10px] text-muted-foreground italic">Sin potrero</span>
+                        <span className="text-[10px] text-muted-foreground italic">Sin potreros</span>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="font-data text-xs text-muted-foreground">
+                  <TableCell className="font-data text-xs text-muted-foreground text-right pr-10">
                     {l.fechaCreacion instanceof Timestamp ? format(l.fechaCreacion.toDate(), 'dd/MM/yyyy') : 'N/A'}
                   </TableCell>
                   <TableCell>
@@ -293,6 +313,11 @@ export default function LotesPage() {
                   </TableCell>
                 </TableRow>
               ))}
+              {paginatedLotes.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={8} className="h-32 text-center text-muted-foreground italic">No se encontraron lotes registrados.</TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </div>
@@ -309,16 +334,24 @@ export default function LotesPage() {
                       <p className="text-[10px] uppercase font-black text-muted-foreground tracking-tighter">{l.controlDe}</p>
                     </div>
                   </div>
-                  <Badge variant="secondary" className="font-data font-bold">
-                    {l.fechaCreacion instanceof Timestamp ? format(l.fechaCreacion.toDate(), 'dd/MM/yy') : 'N/A'}
-                  </Badge>
+                  <div className="text-right">
+                    <Badge variant="secondary" className="font-data font-bold block mb-1">
+                      {l.fechaCreacion instanceof Timestamp ? format(l.fechaCreacion.toDate(), 'dd/MM/yy') : 'N/A'}
+                    </Badge>
+                    <div className="flex items-center gap-1.5 justify-end text-[10px] font-bold text-primary">
+                      <Activity className="w-3 h-3" /> {l.cargaActual || 0} U.G.G
+                    </div>
+                  </div>
                 </div>
                 <div className="py-3 border-y border-dashed space-y-2">
-                  <p className="text-[9px] uppercase font-bold text-muted-foreground flex items-center gap-1"><Layers className="w-2.5 h-2.5" /> Potreros</p>
+                  <p className="text-[9px] uppercase font-bold text-muted-foreground flex items-center gap-1"><Layers className="w-2.5 h-2.5" /> Potreros Asignados</p>
                   <div className="flex flex-wrap gap-1">
-                    {l.potrerosAsignados?.map(p => (
+                    {l.potrerosAsignados?.slice(0, 3).map(p => (
                       <Badge key={p.potreroId} variant="outline" className="text-[8px] font-bold h-4">{p.nombre}</Badge>
                     ))}
+                    {l.potrerosAsignados && l.potrerosAsignados.length > 3 && (
+                      <span className="text-[9px] font-bold text-muted-foreground">+{l.potrerosAsignados.length - 3} más</span>
+                    )}
                     {(!l.potrerosAsignados || l.potrerosAsignados.length === 0) && <span className="text-[10px] italic text-muted-foreground">Ninguno</span>}
                   </div>
                 </div>
@@ -346,7 +379,7 @@ export default function LotesPage() {
                 {isEditOpen && (
                   <div className="flex items-center gap-2 bg-muted/50 px-3 py-1.5 rounded-xl border">
                     <Label htmlFor="active_l" className="text-[10px] font-black uppercase text-primary">Habilitado</Label>
-                    <Switch id="active_l" checked={isActive} onCheckedChange={setIsActive} />
+                    <Switch id="active_l" checked={isActive} onCheckedChange={setIsActive} disabled={(editingLote?.cargaActual || 0) > 0} />
                   </div>
                 )}
               </div>
@@ -354,7 +387,7 @@ export default function LotesPage() {
             </DialogHeader>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 py-6">
-              <div className="space-y-4">
+              <div className="space-y-6">
                 <div className="grid grid-cols-3 gap-4">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black text-muted-foreground">Código</Label>
@@ -388,9 +421,27 @@ export default function LotesPage() {
                   </div>
                 </div>
 
+                <div className="p-4 bg-primary/5 rounded-2xl border border-primary/10 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2">
+                      <Activity className="w-3 h-3" /> Carga Animal Actual (U.G.G)
+                    </Label>
+                    {isGlobalAdmin && <Badge variant="outline" className="text-[8px] font-black uppercase text-accent border-accent/20">Ajuste Manual</Badge>}
+                  </div>
+                  <Input 
+                    name="cargaActual" 
+                    type="number" 
+                    step="0.01" 
+                    defaultValue={cargaAnimal} 
+                    readOnly={!isGlobalAdmin}
+                    className={cn(!isGlobalAdmin && "bg-muted cursor-not-allowed opacity-70", "font-data font-bold text-lg h-11")}
+                  />
+                  {!isGlobalAdmin && <p className="text-[9px] text-muted-foreground italic leading-tight">* Campo sincronizado automáticamente con el inventario animal.</p>}
+                </div>
+
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black text-muted-foreground">Detalle / Observaciones</Label>
-                  <Textarea name="detalle" defaultValue={editingLote?.detalle} placeholder="Descripción del propósito del lote..." className="h-32 resize-none" />
+                  <Textarea name="detalle" defaultValue={editingLote?.detalle} placeholder="Descripción del propósito del lote..." className="h-24 resize-none" />
                 </div>
               </div>
 
@@ -398,7 +449,7 @@ export default function LotesPage() {
                 <Label className="text-[10px] uppercase font-black text-primary flex items-center gap-2">
                   <Layers className="w-3 h-3" /> Ubicación: Potreros Disponibles
                 </Label>
-                <div className="border rounded-2xl p-4 h-[300px] overflow-y-auto bg-muted/20 space-y-3">
+                <div className="border rounded-2xl p-4 h-[320px] overflow-y-auto bg-muted/20 space-y-3">
                   {potreros.filter(p => p.activo).length === 0 && (
                     <div className="h-full flex flex-col items-center justify-center text-center p-6 text-muted-foreground italic">
                       <AlertCircle className="w-8 h-8 mb-2 opacity-20" />

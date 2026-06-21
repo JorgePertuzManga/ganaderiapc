@@ -241,7 +241,6 @@ export interface Potrero {
   ultimaActualizacion: string | Timestamp;
 }
 
-// NUEVOS TIPOS PARA LOTES
 export type ControlDe = 'LECHE' | 'CARNE';
 
 export interface AsignacionPotrero {
@@ -259,6 +258,7 @@ export interface Lote {
   fechaCreacion: string | Timestamp;
   controlDe: ControlDe;
   detalle?: string;
+  cargaActual?: number;
   potrerosAsignados: AsignacionPotrero[];
   empresaId: string;
   fincaId: string;
