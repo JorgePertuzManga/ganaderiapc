@@ -34,6 +34,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import Link from "next/link";
 
 export default function PayrollDashboard() {
   const { user } = useUser();
@@ -53,6 +54,16 @@ export default function PayrollDashboard() {
   const nomina = nominaRaw as NominaRegistro[];
   const fincas = (fincasRaw as Finca[]).filter(f => f.activo);
 
+  // Formateador de moneda colombiana con 2 decimales
+  const formatCurrency = (value: number) => {
+    return value.toLocaleString('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  };
+
   // Extraer años únicos de los registros existentes
   const availableYears = useMemo(() => {
     const yearsSet = new Set<string>();
@@ -60,7 +71,6 @@ export default function PayrollDashboard() {
       if (n.año) yearsSet.add(n.año.toString());
     });
     const years = Array.from(yearsSet);
-    // Asegurar que el año actual esté en la lista para que el default no falle
     if (!years.includes(currentYear)) years.push(currentYear);
     return years.sort((a, b) => b.localeCompare(a));
   }, [nomina, currentYear]);
@@ -78,7 +88,6 @@ export default function PayrollDashboard() {
     const totalNeto = filteredData.reduce((acc, curr) => acc + (curr.netoPagar || 0), 0);
     const totalCosto = filteredData.reduce((acc, curr) => acc + (curr.costoTotalEmpresa || 0), 0);
     
-    // Suma de todas las provisiones (Primas, Cesantías, Intereses, Vacaciones)
     const totalProvisiones = filteredData.reduce((acc, curr) => {
       const p = curr.costoPatronal?.prestacionesSociales;
       return acc + (p?.prima || 0) + (p?.cesantias || 0) + (p?.interesesCesantias || 0) + (p?.vacaciones || 0);
@@ -180,6 +189,7 @@ export default function PayrollDashboard() {
           sub="Salidas de caja" 
           icon={<Wallet className="w-5 h-5 text-secondary" />} 
           color="secondary" 
+          formatCurrency={formatCurrency}
         />
         <KPIItem 
           title="Costo Operativo" 
@@ -187,6 +197,7 @@ export default function PayrollDashboard() {
           sub="Carga prestacional incl." 
           icon={<TrendingUp className="w-5 h-5 text-primary" />} 
           color="primary" 
+          formatCurrency={formatCurrency}
         />
         <KPIItem 
           title="Aprovisionamiento" 
@@ -194,6 +205,7 @@ export default function PayrollDashboard() {
           sub="Deuda social acumulada" 
           icon={<Briefcase className="w-5 h-5 text-accent" />} 
           color="accent" 
+          formatCurrency={formatCurrency}
         />
         <Card className="border-none shadow-sm bg-white">
           <CardHeader className="pb-2">
@@ -244,7 +256,7 @@ export default function PayrollDashboard() {
                   <Tooltip 
                     cursor={{fill: 'hsl(var(--muted)/0.2)'}}
                     contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 30px rgba(0,0,0,0.08)' }}
-                    formatter={(value: any) => [`$${value.toLocaleString()}`, ""]}
+                    formatter={(value: any) => [formatCurrency(value), ""]}
                   />
                   <Bar dataKey="costo" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={28} />
                   <Bar dataKey="neto" fill="hsl(var(--secondary))" radius={[4, 4, 0, 0]} barSize={28} />
@@ -269,7 +281,7 @@ export default function PayrollDashboard() {
               <div className="flex flex-col gap-1 mb-6">
                 <span className="text-[10px] font-black uppercase tracking-widest text-white/50">Provisión Social Estimada</span>
                 <span className="text-3xl font-data font-bold">
-                  ${stats.totalProvisiones.toLocaleString()}
+                  {formatCurrency(stats.totalProvisiones)}
                 </span>
               </div>
               <div className="p-4 bg-white/10 rounded-xl border border-white/5 space-y-2">
@@ -289,7 +301,7 @@ export default function PayrollDashboard() {
   );
 }
 
-function KPIItem({ title, value, sub, icon, color }: { title: string, value: number, sub: string, icon: React.ReactNode, color: string }) {
+function KPIItem({ title, value, sub, icon, color, formatCurrency }: { title: string, value: number, sub: string, icon: React.ReactNode, color: string, formatCurrency: (v: number) => string }) {
   return (
     <Card className="border-none shadow-sm group hover:scale-[1.02] transition-all duration-300 cursor-default bg-white">
       <CardContent className="p-6">
@@ -300,7 +312,11 @@ function KPIItem({ title, value, sub, icon, color }: { title: string, value: num
           )}>
             {icon}
           </div>
-          <Badge variant="outline" className="text-[8px] font-black uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity border-muted-foreground/20">Auditar</Badge>
+          <Link href="/dashboard/payroll/liquidation">
+            <Badge variant="outline" className="text-[8px] font-black uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity border-muted-foreground/20 cursor-pointer hover:bg-muted">
+              Auditar
+            </Badge>
+          </Link>
         </div>
         <div className="space-y-1">
           <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">{title}</p>
@@ -308,7 +324,7 @@ function KPIItem({ title, value, sub, icon, color }: { title: string, value: num
             color === 'secondary' ? 'text-secondary' : 
             color === 'accent' ? 'text-accent' : 'text-primary'
           )}>
-            ${value.toLocaleString()}
+            {formatCurrency(value)}
           </p>
           <p className="text-[10px] font-medium text-muted-foreground/60">{sub}</p>
         </div>

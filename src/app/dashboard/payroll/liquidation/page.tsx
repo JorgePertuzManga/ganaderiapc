@@ -46,6 +46,16 @@ export default function LiquidationPage() {
   const { data: globalConfigRaw } = useDoc('configuracion/global');
 
   const globalConfig = globalConfigRaw as GlobalConfig;
+
+  // Formateador de moneda colombiana con 2 decimales
+  const formatCurrency = (value: number) => {
+    return value.toLocaleString('es-CO', {
+      style: 'currency',
+      currency: 'COP',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  };
   
   // Ordenamiento seguro de nómina
   const nomina = useMemo(() => {
@@ -350,10 +360,10 @@ export default function LiquidationPage() {
                   </div>
                 </TableCell>
                 <TableCell className="text-right font-data font-bold text-secondary text-sm">
-                  ${(n.netoPagar || 0).toLocaleString()}
+                  {formatCurrency(n.netoPagar || 0)}
                 </TableCell>
                 <TableCell className="text-right font-data font-bold text-primary text-sm">
-                  ${(n.costoTotalEmpresa || 0).toLocaleString()}
+                  {formatCurrency(n.costoTotalEmpresa || 0)}
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -454,12 +464,12 @@ export default function LiquidationPage() {
                 <div className="bg-secondary p-5 rounded-2xl text-white shadow-lg relative overflow-hidden">
                   <DollarSign className="absolute -bottom-4 -right-4 w-24 h-24 opacity-10" />
                   <p className="text-[10px] uppercase font-black text-white/70 mb-1 tracking-widest">Neto a Pagar</p>
-                  <p className="text-4xl font-data font-bold">${calculated.neto.toLocaleString()}</p>
+                  <p className="text-4xl font-data font-bold">{formatCurrency(calculated.neto)}</p>
                 </div>
                 <div className="bg-primary p-5 rounded-2xl text-white shadow-lg relative overflow-hidden">
                   <TrendingUp className="absolute -bottom-4 -right-4 w-24 h-24 opacity-10" />
                   <p className="text-[10px] uppercase font-black text-white/70 mb-1 tracking-widest">Costo Total Empresa</p>
-                  <p className="text-4xl font-data font-bold">${calculated.costoTotal.toLocaleString()}</p>
+                  <p className="text-4xl font-data font-bold">{formatCurrency(calculated.costoTotal)}</p>
                 </div>
 
                 <Accordion type="single" collapsible className="w-full space-y-2">
@@ -468,9 +478,9 @@ export default function LiquidationPage() {
                       <div className="flex items-center gap-2"><Briefcase className="w-4 h-4 text-accent" /> Prestaciones</div>
                     </AccordionTrigger>
                     <AccordionContent className="space-y-2 pb-4 text-xs font-medium pt-3">
-                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Prima:</span><span className="font-bold text-primary">${calculated.prestaciones.prima.toLocaleString()}</span></div>
-                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Cesantías:</span><span className="font-bold text-primary">${calculated.prestaciones.cesantias.toLocaleString()}</span></div>
-                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Vacaciones:</span><span className="font-bold text-primary">${calculated.prestaciones.vacaciones.toLocaleString()}</span></div>
+                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Prima:</span><span className="font-bold text-primary">{formatCurrency(calculated.prestaciones.prima)}</span></div>
+                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Cesantías:</span><span className="font-bold text-primary">{formatCurrency(calculated.prestaciones.cesantias)}</span></div>
+                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Vacaciones:</span><span className="font-bold text-primary">{formatCurrency(calculated.prestaciones.vacaciones)}</span></div>
                     </AccordionContent>
                   </AccordionItem>
                   <AccordionItem value="seguridad" className="border rounded-xl bg-white px-4">
@@ -478,9 +488,9 @@ export default function LiquidationPage() {
                       <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-secondary" /> Seg. Social & Parafiscales</div>
                     </AccordionTrigger>
                     <AccordionContent className="space-y-2 pb-4 text-xs font-medium pt-3">
-                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Pensión Patrón:</span><span className="font-bold text-primary">${calculated.seguridadSocial.pensionPatron.toLocaleString()}</span></div>
-                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Salud Patrón:</span><span className="font-bold text-primary">${calculated.seguridadSocial.saludPatron.toLocaleString()}</span></div>
-                      <div className="flex justify-between items-center border-t border-dashed pt-2 mt-2 text-secondary font-black"><span className="uppercase">Total Parafiscales:</span><span>${(calculated.parafiscales.ccf + calculated.parafiscales.sena + calculated.parafiscales.icbf).toLocaleString()}</span></div>
+                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Pensión Patrón:</span><span className="font-bold text-primary">{formatCurrency(calculated.seguridadSocial.pensionPatron)}</span></div>
+                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Salud Patrón:</span><span className="font-bold text-primary">{formatCurrency(calculated.seguridadSocial.saludPatron)}</span></div>
+                      <div className="flex justify-between items-center border-t border-dashed pt-2 mt-2 text-secondary font-black"><span className="uppercase">Total Parafiscales:</span><span>{formatCurrency(calculated.parafiscales.ccf + calculated.parafiscales.sena + calculated.parafiscales.icbf)}</span></div>
                     </AccordionContent>
                   </AccordionItem>
                 </Accordion>
@@ -490,7 +500,7 @@ export default function LiquidationPage() {
                     <BadgeCheck className="w-5 h-5 text-secondary" />
                     <div>
                       <p className="text-[10px] font-black uppercase text-primary leading-none mb-1">Snapshot Legal Activo</p>
-                      <p className="text-[9px] text-muted-foreground leading-tight">Cálculos basados en SMMLV de ${globalConfig.smmlv.toLocaleString()}</p>
+                      <p className="text-[9px] text-muted-foreground leading-tight">Cálculos basados en SMMLV de {formatCurrency(globalConfig.smmlv)}</p>
                     </div>
                   </div>
                 )}
