@@ -15,7 +15,9 @@ import {
   Globe,
   Building2,
   Zap,
-  UserCog
+  UserCog,
+  Weight,
+  CalendarClock
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -36,9 +38,7 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
   const db = useFirestore();
   const { toast } = useToast();
   
-  // 1. Obtener categorías globales
   const { data: globalCatsRaw, loading: loadingGlobal } = useCollection("categorias");
-  // 2. Obtener personalizaciones de la empresa
   const { data: configsRaw, loading: loadingConfigs } = useCollection(`empresas/${empresaId}/configuraciones_categorias`);
 
   const [search, setSearch] = useState("");
@@ -49,13 +49,12 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
   const [editingConfig, setEditingConfig] = useState<{global: CategoriaAnimal, custom?: ConfiguracionCategoriaEmpresa} | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // LOGICA DE RESOLUCIÓN CON PRIORIDAD
   const mergedCategories = useMemo(() => {
     const globalCats = (globalCatsRaw as CategoriaAnimal[]) || [];
     const customConfigs = (configsRaw as ConfiguracionCategoriaEmpresa[]) || [];
 
     return globalCats
-      .filter(gc => gc.activo) // Solo categorías globales activas
+      .filter(gc => gc.activo)
       .map(gc => {
         const custom = customConfigs.find(c => c.categoriaGlobalId === gc.id);
         return {
@@ -64,13 +63,13 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
           nombre: gc.nombre,
           sexo: gc.sexo,
           proposito: gc.proposito,
-          // Prioridad Empresa -> Global
           edadMinima: custom ? custom.edadMinimaMeses : gc.edadMinimaMeses,
           edadMaxima: custom ? custom.edadMaximaMeses : gc.edadMaximaMeses,
           pesoMinimo: custom ? custom.pesoMinimoKg : gc.pesoMinimoKg,
           pesoMaximo: custom ? custom.pesoMaximoKg : gc.pesoMaximoKg,
           activoEmpresa: custom ? custom.activoEnEmpresa : true,
-          cambioAutomatico: custom ? (custom.cambioAutomatico ?? true) : true,
+          cambioAutoEdad: custom ? (custom.cambioAutomaticoEdad ?? true) : true,
+          cambioAutoPeso: custom ? (custom.cambioAutomaticoPeso ?? true) : true,
           isCustomized: !!custom,
           originalGlobal: gc,
           customData: custom
@@ -103,7 +102,8 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
       pesoMinimoKg: Number(formData.get("pesoMinimoKg")),
       pesoMaximoKg: Number(formData.get("pesoMaximoKg")),
       activoEnEmpresa: formData.get("activo") === "on",
-      cambioAutomatico: formData.get("cambioAutomatico") === "on",
+      cambioAutomaticoEdad: formData.get("cambioAutomaticoEdad") === "on",
+      cambioAutomaticoPeso: formData.get("cambioAutomaticoPeso") === "on",
       ultimaActualizacion: serverTimestamp(),
     };
 
@@ -140,7 +140,7 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
         </div>
         <CardTitle className="text-lg font-headline font-bold text-primary">Límites Biométricos de la Empresa</CardTitle>
         <CardDescription className="text-xs">
-          Ajusta los rangos técnicos. Activa el modo automático para permitir que el sistema re-categorice el hato por ti.
+          Ajusta los rangos técnicos. Activa la automatización por edad o peso para permitir recategorizaciones automáticas.
         </CardDescription>
       </CardHeader>
 
@@ -162,18 +162,26 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
                     <p className="font-bold text-sm text-primary leading-none mb-1">{item.nombre}</p>
                     <div className="flex items-center gap-2">
                        <Badge variant="outline" className="text-[8px] font-black uppercase h-4 px-1.5">{item.sexo}</Badge>
-                       <Badge variant="secondary" className={cn(
-                         "text-[8px] font-black uppercase h-4 px-1.5 gap-1", 
-                         item.cambioAutomatico ? "bg-secondary/10 text-secondary border-secondary/20" : "bg-muted text-muted-foreground border-muted-foreground/20"
-                       )}>
-                         {item.cambioAutomatico ? <Zap className="w-2 h-2" /> : <UserCog className="w-2 h-2" />}
-                         {item.cambioAutomatico ? "Auto" : "Manual"}
-                       </Badge>
-                       {item.isCustomized && <Badge className="text-[8px] font-black uppercase h-4 px-1.5 bg-accent text-white border-none animate-pulse">Personalizado</Badge>}
+                       <div className="flex gap-1">
+                         <Badge variant="secondary" className={cn(
+                           "text-[8px] font-black uppercase h-4 px-1.5 gap-1", 
+                           item.cambioAutoEdad ? "bg-secondary/10 text-secondary border-secondary/20" : "bg-muted text-muted-foreground border-muted-foreground/20"
+                         )}>
+                           {item.cambioAutoEdad ? <CalendarClock className="w-2 h-2" /> : <UserCog className="w-2 h-2" />}
+                           Edad: {item.cambioAutoEdad ? "Auto" : "Man"}
+                         </Badge>
+                         <Badge variant="secondary" className={cn(
+                           "text-[8px] font-black uppercase h-4 px-1.5 gap-1", 
+                           item.cambioAutoPeso ? "bg-secondary/10 text-secondary border-secondary/20" : "bg-muted text-muted-foreground border-muted-foreground/20"
+                         )}>
+                           {item.cambioAutoPeso ? <Weight className="w-2 h-2" /> : <UserCog className="w-2 h-2" />}
+                           Peso: {item.cambioAutoPeso ? "Auto" : "Man"}
+                         </Badge>
+                       </div>
                     </div>
                   </div>
                 </div>
-                {!item.activoEmpresa && <Badge variant="destructive" className="text-[8px] uppercase font-black">Inactiva en Empresa</Badge>}
+                {!item.activoEmpresa && <Badge variant="destructive" className="text-[8px] uppercase font-black">Deshabilitada</Badge>}
               </div>
 
               <div className="grid grid-cols-2 gap-4 py-3 border-y border-dashed border-muted-foreground/20">
@@ -190,7 +198,7 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
               <div className="flex justify-between items-center pt-1">
                 <div className="text-[9px] text-muted-foreground italic flex items-center gap-1">
                   {item.isCustomized ? <Building2 className="w-3 h-3 text-accent" /> : <Globe className="w-3 h-3" />}
-                  {item.isCustomized ? "Usando reglas corporativas" : "Usando reglas globales"}
+                  {item.isCustomized ? "Corporativa" : "Global"}
                 </div>
                 <Button 
                   variant={item.isCustomized ? "default" : "outline"} 
@@ -212,7 +220,6 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
 
       <DataTablePagination totalItems={mergedCategories.length} pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} onPageChange={setCurrentPage} label="categorías" />
 
-      {/* MODAL DE PERSONALIZACIÓN */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogContent className="sm:max-w-[500px]">
           {editingConfig && (
@@ -222,42 +229,48 @@ export function ReglasBiometricasTab({ empresaId, isReadOnly }: ReglasBiometrica
                   <Settings2 className="w-6 h-6 text-accent" />
                   Personalizar: {editingConfig.global.nombre}
                 </DialogTitle>
-                <DialogDescription>Ajusta los límites técnicos para que esta categoría se comporte según el estándar de tu empresa.</DialogDescription>
+                <DialogDescription>Ajusta los límites técnicos y define qué reglas de automatización aplicar.</DialogDescription>
               </DialogHeader>
 
               <div className="grid gap-6 py-6">
-                <div className="p-4 bg-muted/30 rounded-xl space-y-4 border border-dashed border-primary/20">
-                  <p className="text-[10px] font-black uppercase text-primary">Regla de Edad (Meses)</p>
+                <div className="p-5 bg-muted/30 rounded-xl space-y-4 border border-dashed border-primary/20">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-black uppercase text-primary flex items-center gap-2">
+                      <CalendarClock className="w-3.5 h-3.5" /> Regla de Edad (Meses)
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase">Automatizar</span>
+                      <Switch name="cambioAutomaticoEdad" defaultChecked={editingConfig.custom ? (editingConfig.custom.cambioAutomaticoEdad ?? true) : true} />
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Mínimo</Label><Input name="edadMinimaMeses" type="number" defaultValue={editingConfig.custom ? editingConfig.custom.edadMinimaMeses : editingConfig.global.edadMinimaMeses} required /></div>
                     <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Máximo</Label><Input name="edadMaximaMeses" type="number" defaultValue={editingConfig.custom ? editingConfig.custom.edadMaximaMeses : editingConfig.global.edadMaximaMeses} required /></div>
                   </div>
                 </div>
 
-                <div className="p-4 bg-muted/30 rounded-xl space-y-4 border border-dashed border-primary/20">
-                  <p className="text-[10px] font-black uppercase text-primary">Regla de Peso (Kg)</p>
+                <div className="p-5 bg-muted/30 rounded-xl space-y-4 border border-dashed border-primary/20">
+                  <div className="flex items-center justify-between">
+                    <p className="text-[10px] font-black uppercase text-primary flex items-center gap-2">
+                      <Weight className="w-3.5 h-3.5" /> Regla de Peso (Kg)
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase">Automatizar</span>
+                      <Switch name="cambioAutomaticoPeso" defaultChecked={editingConfig.custom ? (editingConfig.custom.cambioAutomaticoPeso ?? true) : true} />
+                    </div>
+                  </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Mínimo</Label><Input name="pesoMinimoKg" type="number" defaultValue={editingConfig.custom ? editingConfig.custom.pesoMinimoKg : editingConfig.global.pesoMinimoKg} required /></div>
                     <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Máximo</Label><Input name="pesoMaximoKg" type="number" defaultValue={editingConfig.custom ? editingConfig.custom.pesoMaximoKg : editingConfig.global.pesoMaximoKg} required /></div>
                   </div>
                 </div>
 
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between p-4 bg-accent/5 rounded-xl border border-accent/20">
-                    <div className="space-y-0.5">
-                      <Label className="text-xs font-bold text-primary">Categorización Inteligente</Label>
-                      <p className="text-[10px] text-muted-foreground">Si está activo, el sistema re-categorizará animales automáticamente.</p>
-                    </div>
-                    <Switch name="cambioAutomatico" defaultChecked={editingConfig.custom ? (editingConfig.custom.cambioAutomatico ?? true) : true} />
+                <div className="flex items-center justify-between p-4 bg-primary/5 rounded-xl border border-primary/20">
+                  <div className="space-y-0.5">
+                    <Label className="text-xs font-bold text-primary">Categoría Habilitada</Label>
+                    <p className="text-[10px] text-muted-foreground leading-tight">Si se desactiva, no aparecerá en los formularios de tus fincas.</p>
                   </div>
-
-                  <div className="flex items-center justify-between p-4 bg-primary/5 rounded-xl border border-primary/20">
-                    <div className="space-y-0.5">
-                      <Label className="text-xs font-bold text-primary">Categoría Habilitada</Label>
-                      <p className="text-[10px] text-muted-foreground">Si se desactiva, no aparecerá en los formularios de tus fincas.</p>
-                    </div>
-                    <Switch name="activo" defaultChecked={editingConfig.custom ? editingConfig.custom.activoEnEmpresa : true} />
-                  </div>
+                  <Switch name="activo" defaultChecked={editingConfig.custom ? editingConfig.custom.activoEnEmpresa : true} />
                 </div>
               </div>
 

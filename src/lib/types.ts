@@ -44,7 +44,8 @@ export interface ConfiguracionCategoriaEmpresa {
   pesoMinimoKg: number;
   pesoMaximoKg: number;
   activoEnEmpresa: boolean;
-  cambioAutomatico: boolean;
+  cambioAutomaticoEdad: boolean;
+  cambioAutomaticoPeso: boolean;
   ultimaActualizacion: string | Timestamp;
 }
 

@@ -26,7 +26,8 @@
         "pesoMinimoKg": { "type": "number" },
         "pesoMaximoKg": { "type": "number" },
         "activoEnEmpresa": { "type": "boolean", "description": "Permite a la empresa activar o desactivar la categoría en sus operaciones." },
-        "cambioAutomatico": { "type": "boolean", "description": "Habilita o deshabilita la recategorización automática basada en reglas biométricas." }
+        "cambioAutomaticoEdad": { "type": "boolean", "description": "Habilita la recategorización automática basada en la edad." },
+        "cambioAutomaticoPeso": { "type": "boolean", "description": "Habilita la recategorización automática basada en el peso." }
       }
     },
     "Finca": {
