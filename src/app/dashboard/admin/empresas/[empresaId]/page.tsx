@@ -27,23 +27,10 @@ import {
   Plus, 
   Edit,
   Settings,
-  CheckCircle2,
-  Save,
-  Activity,
-  DollarSign,
-  Clock,
-  HelpCircle,
-  AlertTriangle,
-  Lock,
-  Search,
-  ChevronRight,
-  ChevronLeft,
-  ChevronsLeft,
-  ChevronsRight,
-  FilterX,
-  UserPlus,
   ShieldCheck,
-  Check
+  Search,
+  AlertTriangle,
+  UserPlus
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -53,18 +40,15 @@ import {
   DialogDescription, 
   DialogHeader, 
   DialogTitle, 
-  DialogTrigger,
   DialogFooter
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, doc, Timestamp, setDoc, updateDoc, getDoc } from "firebase/firestore";
-import { Separator } from "@/components/ui/separator";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { collection, addDoc, doc, Timestamp, setDoc, updateDoc, getDoc, serverTimestamp } from "firebase/firestore";
+import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export default function EmpresaDetailPage() {
@@ -77,20 +61,18 @@ export default function EmpresaDetailPage() {
   const { data: tercerosRaw, loading: loadingTerceros } = useCollection(`empresas/${empresaId}/terceros`);
   const { data: usuariosRaw, loading: loadingUsuarios } = useCollection(`empresas/${empresaId}/usuarios`);
 
-  // --- ESTADOS DE FILTRADO Y PAGINACIÓN PARA FINCAS ---
+  // --- ESTADOS DE FILTRADO Y PAGINACIÓN ---
   const [searchFincas, setSearchFincas] = useState("");
   const [currentPageFincas, setCurrentPageFincas] = useState(1);
-  const [pageSizeFincas, setPageSizeFincas] = useState(5);
+  const pageSizeFincas = 5;
 
-  // --- ESTADOS DE FILTRADO Y PAGINACIÓN PARA TERCEROS ---
   const [searchTerceros, setSearchTerceros] = useState("");
   const [currentPageTerceros, setCurrentPageTerceros] = useState(1);
-  const [pageSizeTerceros, setPageSizeTerceros] = useState(5);
+  const pageSizeTerceros = 5;
 
-  // --- ESTADOS DE FILTRADO Y PAGINACIÓN PARA USUARIOS ---
   const [searchUsuarios, setSearchUsuarios] = useState("");
   const [currentPageUsuarios, setCurrentPageUsuarios] = useState(1);
-  const [pageSizeUsuarios, setPageSizeUsuarios] = useState(5);
+  const pageSizeUsuarios = 6;
 
   // Estados para diálogos
   const [isFincaOpen, setIsFincaOpen] = useState(false);
@@ -112,7 +94,7 @@ export default function EmpresaDetailPage() {
 
   const [saving, setSaving] = useState(false);
 
-  // --- LÓGICA DE FILTRADO Y PAGINACIÓN ---
+  // --- LÓGICA DE FILTRADO ---
   const filteredFincas = useMemo(() => {
     return (fincasRaw as Finca[] || []).filter(f => 
       f.nombre?.toLowerCase().includes(searchFincas.toLowerCase()) ||
@@ -123,7 +105,7 @@ export default function EmpresaDetailPage() {
   const paginatedFincas = useMemo(() => {
     const start = (currentPageFincas - 1) * pageSizeFincas;
     return filteredFincas.slice(start, start + pageSizeFincas);
-  }, [filteredFincas, currentPageFincas, pageSizeFincas]);
+  }, [filteredFincas, currentPageFincas]);
 
   const filteredTerceros = useMemo(() => {
     return (tercerosRaw as Tercero[] || []).filter(t => 
@@ -135,7 +117,7 @@ export default function EmpresaDetailPage() {
   const paginatedTerceros = useMemo(() => {
     const start = (currentPageTerceros - 1) * pageSizeTerceros;
     return filteredTerceros.slice(start, start + pageSizeTerceros);
-  }, [filteredTerceros, currentPageTerceros, pageSizeTerceros]);
+  }, [filteredTerceros, currentPageTerceros]);
 
   const filteredUsuarios = useMemo(() => {
     return (usuariosRaw as UsuarioEmpresa[] || []).filter(u => 
@@ -147,7 +129,7 @@ export default function EmpresaDetailPage() {
   const paginatedUsuarios = useMemo(() => {
     const start = (currentPageUsuarios - 1) * pageSizeUsuarios;
     return filteredUsuarios.slice(start, start + pageSizeUsuarios);
-  }, [filteredUsuarios, currentPageUsuarios, pageSizeUsuarios]);
+  }, [filteredUsuarios, currentPageUsuarios]);
 
   if (loadingEmpresa) {
     return (
@@ -164,7 +146,7 @@ export default function EmpresaDetailPage() {
   const isReadOnly = e.estado !== 'ACTIVO';
   const farmLimitReached = (fincasRaw || []).length >= e.maxFincas;
 
-  // Cálculos automáticos
+  // Autocalculated codes
   const nextCodigoFinca = fincasRaw && fincasRaw.length > 0 ? Math.max(...fincasRaw.map(f => (f as any).codigo || 0)) + 1 : 1;
   const nextInternoTercero = tercerosRaw && tercerosRaw.length > 0 ? Math.max(0, ...tercerosRaw.map(t => Number((t as any).interno) || 0)) + 1 : 1;
 
@@ -189,11 +171,14 @@ export default function EmpresaDetailPage() {
         interno: formData.get("interno") === "true",
       };
       const fincaRef = await addDoc(collection(db, `empresas/${empresaId}/fincas`), fincaData);
+      
+      // Default technical config
       await setDoc(doc(db, `empresas/${empresaId}/fincas/${fincaRef.id}/configuracion`, "default"), {
         novillaEdadMeses: 14, novillaPesoKg: 200, machoEdadMeses: 14, machoPesoKg: 210,
         categorizarNovillaPor: "EDAD", categorizarMachoPor: "EDAD", precioLitroLeche: 1000,
         precioKgCarne: 0, diasGestacion: 280, iniciarOrdeño: 8, primerOrdeño: 9, divisorIndiceVaca: 0
       });
+
       toast({ title: "Finca Registrada", description: `Código #${nextCodigoFinca} creado.` });
       setIsFincaOpen(false);
     } catch (error) {
@@ -218,10 +203,8 @@ export default function EmpresaDetailPage() {
         localizacion: formData.get("localizacion"),
         activo: formData.get("activo") === "true",
       });
-      toast({ title: "Finca Actualizada", description: "Cambios guardados." });
+      toast({ title: "Finca Actualizada" });
       setIsEditFincaOpen(false);
-    } catch (error) {
-      toast({ variant: "destructive", title: "Error" });
     } finally {
       setSaving(false);
     }
@@ -301,7 +284,6 @@ export default function EmpresaDetailPage() {
     setSaving(true);
     const formData = new FormData(event.currentTarget);
     
-    // Obtener fincas seleccionadas
     const assignedFincas: string[] = [];
     (fincasRaw || []).forEach(f => {
       if (formData.get(`finca_${f.id}`) === "on") assignedFincas.push(f.id!);
@@ -323,14 +305,12 @@ export default function EmpresaDetailPage() {
         fechaCreacion: serverTimestamp(),
         ultimoAcceso: null,
       });
-      toast({ title: "Usuario Creado", description: "Acceso configurado para la empresa." });
+      toast({ title: "Acceso Configurado", description: "El usuario ya tiene permisos dentro de la empresa." });
       setIsUsuarioOpen(false);
     } finally {
       setSaving(false);
     }
   };
-
-  const serverTimestamp = () => Timestamp.now();
 
   return (
     <div className="space-y-8 animate-fade-in-up">
@@ -348,7 +328,6 @@ export default function EmpresaDetailPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-        {/* Info Sidebar */}
         <div className="lg:col-span-1 space-y-6">
           <Card className="border-none shadow-sm">
             <CardHeader><CardTitle className="text-sm uppercase tracking-widest text-muted-foreground font-bold">Contacto</CardTitle></CardHeader>
@@ -367,12 +346,11 @@ export default function EmpresaDetailPage() {
                 <span>Capacidad</span>
                 <span>{(fincasRaw || []).length} / {e.maxFincas} Fincas</span>
               </div>
-              <Progress value={((fincasRaw || []).length / e.maxFincas) * 100} className="h-1.5 bg-white/20" />
+              <Progress value={Math.min(100, ((fincasRaw || []).length / e.maxFincas) * 100)} className="h-1.5 bg-white/20" />
             </CardContent>
           </Card>
         </div>
 
-        {/* Content Tabs */}
         <div className="lg:col-span-3">
           <Tabs defaultValue="fincas" className="w-full">
             <TabsList className="w-full justify-start bg-transparent border-b rounded-none h-12 p-0 gap-8">
@@ -387,7 +365,6 @@ export default function EmpresaDetailPage() {
               </TabsTrigger>
             </TabsList>
 
-            {/* TAB FINCAS */}
             <TabsContent value="fincas" className="pt-6 space-y-6">
               <div className="flex justify-between gap-4">
                 <div className="relative flex-1 max-w-sm">
@@ -423,7 +400,6 @@ export default function EmpresaDetailPage() {
               </div>
             </TabsContent>
 
-            {/* TAB TERCEROS */}
             <TabsContent value="terceros" className="pt-6 space-y-6">
               <div className="flex justify-between gap-4">
                 <div className="relative flex-1 max-w-sm">
@@ -458,7 +434,6 @@ export default function EmpresaDetailPage() {
               </div>
             </TabsContent>
 
-            {/* TAB USUARIOS EMPRESA */}
             <TabsContent value="usuarios" className="pt-6 space-y-6">
               <div className="flex justify-between gap-4">
                 <div className="relative flex-1 max-w-sm">
@@ -473,14 +448,11 @@ export default function EmpresaDetailPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {paginatedUsuarios.length === 0 ? (
                   <div className="col-span-full py-12 text-center text-muted-foreground italic border-2 border-dashed rounded-xl">
-                    No hay usuarios asignados a esta empresa.
+                    No hay usuarios configurados para esta empresa.
                   </div>
                 ) : (
                   paginatedUsuarios.map(u => (
                     <Card key={u.id} className="border-none shadow-sm relative overflow-hidden group">
-                      <div className="absolute top-0 right-0 p-2 opacity-5 group-hover:opacity-10 transition-opacity">
-                        <Shield className="w-12 h-12" />
-                      </div>
                       <CardHeader className="pb-2">
                         <div className="flex justify-between items-start">
                           <CardTitle className="text-sm font-bold text-primary truncate max-w-[150px]">{u.nombre}</CardTitle>
@@ -501,7 +473,7 @@ export default function EmpresaDetailPage() {
                           <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-medium">
                             <Map className="w-3 h-3" /> {u.fincasAsignadas?.length || 0} Fincas
                           </div>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setEditingUsuario(u); setIsEditUsuarioOpen(true); }} disabled={isReadOnly}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" disabled={isReadOnly}>
                             <Edit className="w-3 h-3" />
                           </Button>
                         </div>
@@ -530,7 +502,7 @@ export default function EmpresaDetailPage() {
                   <Input name="nombre" required placeholder="Ej: Juan Pérez" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Email (Debe existir en Auth)</Label>
+                  <Label>Email (ID en Auth)</Label>
                   <Input name="email" type="email" required placeholder="usuario@correo.com" />
                 </div>
                 <div className="space-y-2">
@@ -544,18 +516,6 @@ export default function EmpresaDetailPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
-                  <Label>Vincular a Tercero (Opcional)</Label>
-                  <Select name="terceroId">
-                    <SelectTrigger><SelectValue placeholder="Seleccione un tercero" /></SelectTrigger>
-                    <SelectContent>
-                      {(tercerosRaw || []).map(t => (
-                        <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                
                 <div className="pt-4 space-y-3">
                   <Label className="text-xs uppercase font-bold text-muted-foreground">Permisos Granulares</Label>
                   <div className="flex flex-col gap-2 p-3 bg-muted/30 rounded-lg border">
@@ -594,10 +554,6 @@ export default function EmpresaDetailPage() {
                     ))
                   )}
                 </div>
-                <p className="text-[10px] text-muted-foreground leading-tight">
-                  <AlertTriangle className="inline w-3 h-3 mr-1 text-accent" />
-                  Los Administradores de Empresa ven todas las fincas por defecto.
-                </p>
               </div>
             </div>
             <DialogFooter>
@@ -611,7 +567,7 @@ export default function EmpresaDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* DIALOG NUEVA FINCA (Simplificado para brevedad) */}
+      {/* DIALOG NUEVA FINCA */}
       <Dialog open={isFincaOpen} onOpenChange={setIsFincaOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <form onSubmit={handleCreateFinca}>
@@ -665,18 +621,84 @@ export default function EmpresaDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* DIALOG CONFIGURACIÓN TÉCNICA (Ya implementado antes) */}
+      {/* DIALOG CONFIGURACIÓN TÉCNICA */}
       <Dialog open={isConfigOpen} onOpenChange={setIsConfigOpen}>
-        {/* ... (Contenido de configuración técnica omitido por brevedad pero mantenido en lógica) */}
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+          {configValues && (
+            <form onSubmit={handleUpdateConfig}>
+              <DialogHeader>
+                <DialogTitle>Configuración Técnica: {configFinca?.nombre}</DialogTitle>
+                <DialogDescription>Ajusta los parámetros operativos y de categorización.</DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6 text-sm">
+                <div className="space-y-4">
+                  <p className="font-bold text-primary uppercase text-xs">Categorización Hembras</p>
+                  <div className="space-y-2">
+                    <Label>Categorizar Por</Label>
+                    <Select name="categorizarNovillaPor" defaultValue={configValues.categorizarNovillaPor}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="EDAD">Solo Edad</SelectItem>
+                        <SelectItem value="PESO">Solo Peso</SelectItem>
+                        <SelectItem value="AMBOS">Ambos (Primero que ocurra)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1"><Label>Edad (Meses)</Label><Input name="novillaEdadMeses" type="number" defaultValue={configValues.novillaEdadMeses} /></div>
+                    <div className="space-y-1"><Label>Peso (Kg)</Label><Input name="novillaPesoKg" type="number" defaultValue={configValues.novillaPesoKg} /></div>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <p className="font-bold text-primary uppercase text-xs">Categorización Machos</p>
+                  <div className="space-y-2">
+                    <Label>Categorizar Por</Label>
+                    <Select name="categorizarMachoPor" defaultValue={configValues.categorizarMachoPor}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="EDAD">Solo Edad</SelectItem>
+                        <SelectItem value="PESO">Solo Peso</SelectItem>
+                        <SelectItem value="AMBOS">Ambos (Primero que ocurra)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1"><Label>Edad (Meses)</Label><Input name="machoEdadMeses" type="number" defaultValue={configValues.machoEdadMeses} /></div>
+                    <div className="space-y-1"><Label>Peso (Kg)</Label><Input name="machoPesoKg" type="number" defaultValue={configValues.machoPesoKg} /></div>
+                  </div>
+                </div>
+
+                <div className="space-y-4 md:col-span-2 border-t pt-4">
+                  <p className="font-bold text-primary uppercase text-xs">Parámetros Operativos</p>
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="space-y-1"><Label>Días Gestación</Label><Input name="diasGestacion" type="number" defaultValue={configValues.diasGestacion} /></div>
+                    <div className="space-y-1"><Label>Iniciar Ordeño (H)</Label><Input name="iniciarOrdeño" type="number" step="0.5" defaultValue={configValues.iniciarOrdeño} /></div>
+                    <div className="space-y-1"><Label>Primer Ordeño (H)</Label><Input name="primerOrdeño" type="number" step="0.5" defaultValue={configValues.primerOrdeño} /></div>
+                  </div>
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div className="space-y-1"><Label>Precio Litro Leche</Label><Input name="precioLitroLeche" type="number" defaultValue={configValues.precioLitroLeche} /></div>
+                    <div className="space-y-1"><Label>Precio Kg Carne</Label><Input name="precioKgCarne" type="number" defaultValue={configValues.precioKgCarne} /></div>
+                    <div className="space-y-1"><Label>Divisor Índice Vaca</Label><Input name="divisorIndiceVaca" type="number" defaultValue={configValues.divisorIndiceVaca} /></div>
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={() => setIsConfigOpen(false)}>Cancelar</Button>
+                <Button type="submit" disabled={saving}>Guardar Configuración</Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
       </Dialog>
 
-      {/* DIALOG NUEVO TERCERO (Ya implementado antes) */}
+      {/* DIALOG REGISTRAR TERCERO */}
       <Dialog open={isTerceroOpen} onOpenChange={setIsTerceroOpen}>
         <DialogContent className="sm:max-w-[500px]">
           <form onSubmit={handleCreateTercero}>
             <DialogHeader>
               <DialogTitle>Registrar Tercero</DialogTitle>
-              <DialogDescription>Añade un nuevo socio o proveedor.</DialogDescription>
+              <DialogDescription>Añade un nuevo socio o proveedor para la empresa.</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-1 gap-4 py-4">
               <div className="grid grid-cols-2 gap-4">
@@ -696,6 +718,9 @@ export default function EmpresaDetailPage() {
                       <SelectItem value="SOCIO">Socio</SelectItem>
                       <SelectItem value="VETERINARIO">Veterinario</SelectItem>
                       <SelectItem value="ADMINISTRADOR">Administrador</SelectItem>
+                      <SelectItem value="MAYORDOMO">Mayordomo</SelectItem>
+                      <SelectItem value="PROVEEDOR">Proveedor</SelectItem>
+                      <SelectItem value="CLIENTE">Cliente</SelectItem>
                       <SelectItem value="OTRO">Otro</SelectItem>
                     </SelectContent>
                   </Select>
