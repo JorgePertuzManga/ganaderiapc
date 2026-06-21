@@ -14,6 +14,20 @@
         "tipoLicencia": { "enum": ["BASICO", "PREMIUM", "EMPRESARIAL"] }
       }
     },
+    "ConfiguracionCategoriaEmpresa": {
+      "title": "Configuración Categoría Empresa",
+      "description": "Límites biométricos personalizados por la empresa que heredan todas sus fincas hijas.",
+      "properties": {
+        "categoriaGlobalId": { "type": "string", "description": "ID del documento de referencia en /categorias" },
+        "abreviatura": { "type": "string", "description": "Referencia visual (solo lectura)" },
+        "nombre": { "type": "string", "description": "Referencia visual (solo lectura)" },
+        "edadMinimaMeses": { "type": "number" },
+        "edadMaximaMeses": { "type": "number" },
+        "pesoMinimoKg": { "type": "number" },
+        "pesoMaximoKg": { "type": "number" },
+        "activoEnEmpresa": { "type": "boolean", "description": "Permite a la empresa activar o desactivar la categoría en sus operaciones." }
+      }
+    },
     "Finca": {
       "title": "Finca",
       "description": "Haciendas pertenecientes a una empresa.",
@@ -96,6 +110,10 @@
     "/categorias": {
       "schema": "#/backend/entities/Categoria",
       "description": "Catálogo global de categorías de hato."
+    },
+    "/empresas/{empresaId}/configuraciones_categorias": {
+      "schema": "#/backend/entities/ConfiguracionCategoriaEmpresa",
+      "description": "Subcolección para almacenar las reglas biométricas customizadas de la empresa."
     },
     "/empresas/{empresaId}/fincas/{fincaId}/potreros": {
       "schema": "#/backend/entities/Potrero",

@@ -34,6 +34,19 @@ export interface Empresa {
   fechaVencimiento: string | Timestamp;
 }
 
+export interface ConfiguracionCategoriaEmpresa {
+  id?: string;
+  categoriaGlobalId: string;
+  abreviatura: string;
+  nombre: string;
+  edadMinimaMeses: number;
+  edadMaximaMeses: number;
+  pesoMinimoKg: number;
+  pesoMaximoKg: number;
+  activoEnEmpresa: boolean;
+  ultimaActualizacion: string | Timestamp;
+}
+
 export interface Finca {
   id?: string;
   codigo: number;

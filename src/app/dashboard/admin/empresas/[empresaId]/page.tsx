@@ -11,7 +11,8 @@ import {
   Map, 
   Users2, 
   Shield, 
-  ArrowLeft
+  ArrowLeft,
+  Activity
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -23,6 +24,7 @@ import { EmpresaInfoSidebar } from "./components/empresa-info-sidebar";
 import { FincasTab } from "./components/fincas-tab";
 import { TercerosTab } from "./components/terceros-tab";
 import { UsuariosTab } from "./components/usuarios-tab";
+import { ReglasBiometricasTab } from "./components/reglas-biometricas-tab";
 
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
@@ -75,6 +77,9 @@ export default function EmpresaDetailPage() {
               <TabsTrigger value="fincas" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
                 <Map className="w-4 h-4 mr-2" /> Fincas ({fincasRaw.length})
               </TabsTrigger>
+              <TabsTrigger value="biometrics" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
+                <Activity className="w-4 h-4 mr-2" /> Reglas Biométricas
+              </TabsTrigger>
               <TabsTrigger value="terceros" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
                 <Users2 className="w-4 h-4 mr-2" /> Terceros ({tercerosRaw.length})
               </TabsTrigger>
@@ -85,6 +90,10 @@ export default function EmpresaDetailPage() {
 
             <TabsContent value="fincas" className="pt-6">
               <FincasTab empresaId={empresaId as string} fincas={fincasRaw as any} isReadOnly={isReadOnly} maxFincas={e.maxFincas} />
+            </TabsContent>
+
+            <TabsContent value="biometrics" className="pt-6">
+              <ReglasBiometricasTab empresaId={empresaId as string} isReadOnly={isReadOnly} />
             </TabsContent>
 
             <TabsContent value="terceros" className="pt-6">
