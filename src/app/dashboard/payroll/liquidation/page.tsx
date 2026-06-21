@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -109,8 +108,6 @@ export default function LiquidationPage() {
     return ((tercerosRaw as Tercero[]) || []).filter(t => {
       if (!t.activo) return false;
       if (isGlobalAdmin && assignedFincaIds.length === 0) return true;
-      // Para nómina, a menudo los terceros están vinculados a la finca, pero aquí listamos todos los de la empresa
-      // que estén bajo la jurisdicción del usuario (todas las fincas de la empresa para Company_Admin o específicas para Finca_Manager)
       return true; 
     });
   }, [tercerosRaw, isGlobalAdmin, assignedFincaIds]);
@@ -447,27 +444,27 @@ export default function LiquidationPage() {
             setPeriodoTypeFilter("ALL");
           }}
         >
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full lg:w-auto">
+          <div className="flex flex-wrap lg:flex-nowrap gap-2 items-center">
             <Select value={yearFilter} onValueChange={setYearFilter}>
-              <SelectTrigger className="w-full sm:w-[90px] h-9 text-[10px] font-black uppercase bg-white"><SelectValue placeholder="Año" /></SelectTrigger>
+              <SelectTrigger className="w-[85px] h-9 text-[10px] font-black uppercase bg-white"><SelectValue placeholder="Año" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">Años</SelectItem>
                 {availableYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={monthFilter} onValueChange={setMonthFilter}>
-              <SelectTrigger className="w-full sm:w-[110px] h-9 text-[10px] font-black uppercase bg-white"><SelectValue placeholder="Mes" /></SelectTrigger>
+              <SelectTrigger className="w-[100px] h-9 text-[10px] font-black uppercase bg-white"><SelectValue placeholder="Mes" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">Meses</SelectItem>
                 {meses.map((m, i) => <SelectItem key={i} value={(i+1).toString()}>{m}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={periodoTypeFilter} onValueChange={setPeriodoTypeFilter}>
-              <SelectTrigger className="w-full sm:w-[120px] h-9 text-[10px] font-black uppercase bg-white"><SelectValue placeholder="Periodo" /></SelectTrigger>
+              <SelectTrigger className="w-[110px] h-9 text-[10px] font-black uppercase bg-white"><SelectValue placeholder="Periodo" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">Todo</SelectItem>
-                <SelectItem value="Q1">Quincena 1</SelectItem>
-                <SelectItem value="Q2">Quincena 2</SelectItem>
+                <SelectItem value="Q1">Q1</SelectItem>
+                <SelectItem value="Q2">Q2</SelectItem>
                 <SelectItem value="MES">Mes</SelectItem>
               </SelectContent>
             </Select>

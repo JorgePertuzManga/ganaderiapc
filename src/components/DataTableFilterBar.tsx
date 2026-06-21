@@ -25,23 +25,23 @@ export function DataTableFilterBar({
 }: DataTableFilterBarProps) {
   return (
     <div className="p-4 border-b bg-muted/20 flex flex-col lg:flex-row gap-4 items-center">
-      <div className="relative flex-grow w-full">
+      <div className="relative w-full lg:max-w-sm shrink-0">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input 
+        <input 
           placeholder={placeholder}
-          className="pl-10 bg-white"
+          className="flex h-10 w-full rounded-md border border-input bg-white px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 pl-10"
           value={searchValue}
           onChange={(e) => onSearchChange(e.target.value)}
         />
       </div>
-      <div className="flex gap-2 w-full lg:w-auto justify-end">
+      <div className="flex gap-2 w-full lg:w-auto lg:flex-1 justify-end items-center">
         {children}
         <Button 
           variant="outline" 
           size="icon" 
           onClick={onClear} 
           title="Limpiar filtros"
-          className="bg-white shrink-0"
+          className="bg-white shrink-0 h-9 w-9"
         >
           <FilterX className="w-4 h-4" />
         </Button>
