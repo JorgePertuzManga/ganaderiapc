@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useFirestore } from "@/firebase";
 import { NominaRegistro, Tercero, Finca, GlobalConfig } from "@/lib/types";
 import { Card } from "@/components/ui/card";
@@ -44,12 +44,11 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
   const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<NominaRegistro | null>(null);
   const [saving, setSaving] = useState(false);
-  const [showFullCost, setShowFullCost] = useState(false);
 
   const [formData, setFormData] = useState({
     terceroId: "",
     fincaId: "",
-    salario: 1300000,
+    salario: 0,
     dias: 15,
     otrosIngresos: 0,
     otrosDescuentos: 0,
@@ -57,6 +56,41 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
     mes: new Date().getMonth() + 1,
     tipoPeriodo: "Q1"
   });
+
+  // Efecto para inicializar el salario con el SMMLV global cuando se abre para CREAR
+  useEffect(() => {
+    if (isNominaOpen && !isEditOpen) {
+      setFormData({
+        terceroId: "",
+        fincaId: "",
+        salario: globalConfig?.smmlv || 1300000,
+        dias: 15,
+        otrosIngresos: 0,
+        otrosDescuentos: 0,
+        año: new Date().getFullYear(),
+        mes: new Date().getMonth() + 1,
+        tipoPeriodo: "Q1"
+      });
+    }
+  }, [isNominaOpen, isEditOpen, globalConfig]);
+
+  // Efecto para cargar datos cuando se abre para EDITAR
+  useEffect(() => {
+    if (isEditOpen && selectedRecord) {
+      const periodoParts = (selectedRecord.periodo || "").split("-");
+      setFormData({
+        terceroId: selectedRecord.terceroId || "",
+        fincaId: selectedRecord.fincaId || "",
+        salario: selectedRecord.salarioBasico || 0,
+        dias: selectedRecord.diasTrabajados || 0,
+        otrosIngresos: selectedRecord.otrosIngresos || 0,
+        otrosDescuentos: selectedRecord.otrosDescuentos || 0,
+        año: Number(periodoParts[0]) || new Date().getFullYear(),
+        mes: Number(periodoParts[1]) || new Date().getMonth() + 1,
+        tipoPeriodo: periodoParts[2] || "MES"
+      });
+    }
+  }, [isEditOpen, selectedRecord]);
 
   const availableYears = useMemo(() => {
     const years = new Set<string>();
