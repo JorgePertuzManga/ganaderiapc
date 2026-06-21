@@ -400,10 +400,25 @@ export default function EmpresaDetailPage() {
 
         <div className="lg:col-span-3">
           <Tabs defaultValue="fincas" className="w-full">
-            <TabsList className="w-full justify-start bg-transparent border-b rounded-none h-12 p-0 gap-8">
-              <TabsTrigger value="fincas" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-0"><Map className="w-4 h-4 mr-2" /> Fincas ({(fincasRaw || []).length})</TabsTrigger>
-              <TabsTrigger value="terceros" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-0"><Users2 className="w-4 h-4 mr-2" /> Terceros ({(tercerosRaw || []).length})</TabsTrigger>
-              <TabsTrigger value="usuarios" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-0"><Shield className="w-4 h-4 mr-2" /> Usuarios Empresa ({filteredUsuarios.length})</TabsTrigger>
+            <TabsList className="flex flex-col md:flex-row w-full justify-start bg-transparent md:border-b rounded-none h-auto md:h-12 p-0 gap-2 md:gap-8 mb-4 md:mb-0">
+              <TabsTrigger 
+                value="fincas" 
+                className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all"
+              >
+                <Map className="w-4 h-4 mr-2" /> Fincas ({(fincasRaw || []).length})
+              </TabsTrigger>
+              <TabsTrigger 
+                value="terceros" 
+                className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all"
+              >
+                <Users2 className="w-4 h-4 mr-2" /> Terceros ({(tercerosRaw || []).length})
+              </TabsTrigger>
+              <TabsTrigger 
+                value="usuarios" 
+                className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all"
+              >
+                <Shield className="w-4 h-4 mr-2" /> Usuarios Empresa ({filteredUsuarios.length})
+              </TabsTrigger>
             </TabsList>
 
             <TabsContent value="fincas" className="pt-6 space-y-6">
