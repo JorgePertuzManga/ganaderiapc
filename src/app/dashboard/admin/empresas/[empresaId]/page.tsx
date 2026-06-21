@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useDoc, useCollection, useFirestore } from "@/firebase";
 import { Empresa, Finca, Tercero, FincaConfiguracion } from "@/lib/types";
 import { useParams } from "next/navigation";
@@ -34,7 +34,13 @@ import {
   Clock,
   HelpCircle,
   AlertTriangle,
-  Lock
+  Lock,
+  Search,
+  ChevronRight,
+  ChevronLeft,
+  ChevronsLeft,
+  ChevronsRight,
+  FilterX
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -63,8 +69,18 @@ export default function EmpresaDetailPage() {
   const { toast } = useToast();
   
   const { data: empresa, loading: loadingEmpresa } = useDoc(`empresas/${empresaId}`);
-  const { data: fincas, loading: loadingFincas } = useCollection(`empresas/${empresaId}/fincas`);
-  const { data: terceros, loading: loadingTerceros } = useCollection(`empresas/${empresaId}/terceros`);
+  const { data: fincasRaw, loading: loadingFincas } = useCollection(`empresas/${empresaId}/fincas`);
+  const { data: tercerosRaw, loading: loadingTerceros } = useCollection(`empresas/${empresaId}/terceros`);
+
+  // --- ESTADOS DE FILTRADO Y PAGINACIÓN PARA FINCAS ---
+  const [searchFincas, setSearchFincas] = useState("");
+  const [currentPageFincas, setCurrentPageFincas] = useState(1);
+  const [pageSizeFincas, setPageSizeFincas] = useState(5);
+
+  // --- ESTADOS DE FILTRADO Y PAGINACIÓN PARA TERCEROS ---
+  const [searchTerceros, setSearchTerceros] = useState("");
+  const [currentPageTerceros, setCurrentPageTerceros] = useState(1);
+  const [pageSizeTerceros, setPageSizeTerceros] = useState(5);
 
   // Estados para diálogos
   const [isFincaOpen, setIsFincaOpen] = useState(false);
@@ -82,6 +98,38 @@ export default function EmpresaDetailPage() {
 
   const [saving, setSaving] = useState(false);
 
+  // --- LÓGICA DE FILTRADO Y PAGINACIÓN DE FINCAS ---
+  const filteredFincas = useMemo(() => {
+    return (fincasRaw as Finca[]).filter(f => 
+      f.nombre.toLowerCase().includes(searchFincas.toLowerCase()) ||
+      f.codigo.toString().includes(searchFincas) ||
+      f.propietario.toLowerCase().includes(searchFincas.toLowerCase())
+    );
+  }, [fincasRaw, searchFincas]);
+
+  const paginatedFincas = useMemo(() => {
+    const start = (currentPageFincas - 1) * pageSizeFincas;
+    return filteredFincas.slice(start, start + pageSizeFincas);
+  }, [filteredFincas, currentPageFincas, pageSizeFincas]);
+
+  const totalPagesFincas = Math.ceil(filteredFincas.length / pageSizeFincas);
+
+  // --- LÓGICA DE FILTRADO Y PAGINACIÓN DE TERCEROS ---
+  const filteredTerceros = useMemo(() => {
+    return (tercerosRaw as Tercero[]).filter(t => 
+      t.nombreCompleto.toLowerCase().includes(searchTerceros.toLowerCase()) ||
+      t.identificacion.includes(searchTerceros) ||
+      t.relacion.toLowerCase().includes(searchTerceros.toLowerCase())
+    );
+  }, [tercerosRaw, searchTerceros]);
+
+  const paginatedTerceros = useMemo(() => {
+    const start = (currentPageTerceros - 1) * pageSizeTerceros;
+    return filteredTerceros.slice(start, start + pageSizeTerceros);
+  }, [filteredTerceros, currentPageTerceros, pageSizeTerceros]);
+
+  const totalPagesTerceros = Math.ceil(filteredTerceros.length / pageSizeTerceros);
+
   if (loadingEmpresa) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-4">
@@ -95,16 +143,16 @@ export default function EmpresaDetailPage() {
 
   const e = empresa as Empresa;
   const isReadOnly = e.estado !== 'ACTIVO';
-  const farmLimitReached = fincas.length >= e.maxFincas;
+  const farmLimitReached = (fincasRaw || []).length >= e.maxFincas;
 
   // Calcular el siguiente código disponible para Fincas
-  const nextCodigoFinca = fincas && fincas.length > 0 
-    ? Math.max(...fincas.map(f => (f as any).codigo || 0)) + 1 
+  const nextCodigoFinca = fincasRaw && fincasRaw.length > 0 
+    ? Math.max(...fincasRaw.map(f => (f as any).codigo || 0)) + 1 
     : 1;
 
   // Calcular el siguiente ID Interno para Terceros
-  const nextInternoTercero = terceros && terceros.length > 0
-    ? Math.max(0, ...terceros.map(t => Number((t as any).interno) || 0)) + 1
+  const nextInternoTercero = tercerosRaw && tercerosRaw.length > 0
+    ? Math.max(0, ...tercerosRaw.map(t => Number((t as any).interno) || 0)) + 1
     : 1;
 
   const handleCreateFinca = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -356,7 +404,7 @@ export default function EmpresaDetailPage() {
                 <p className="text-2xl font-headline font-bold">{e.tipoLicencia}</p>
                 <div className="flex items-center justify-between mt-2">
                   <p className="text-xs opacity-80 uppercase font-bold">Capacidad</p>
-                  <p className="text-xs font-bold">{fincas.length} / {e.maxFincas} Fincas</p>
+                  <p className="text-xs font-bold">{(fincasRaw || []).length} / {e.maxFincas} Fincas</p>
                 </div>
                 <div className="w-full bg-white/20 h-1.5 rounded-full mt-1 overflow-hidden">
                   <div 
@@ -364,7 +412,7 @@ export default function EmpresaDetailPage() {
                       "h-full transition-all duration-500",
                       farmLimitReached ? "bg-accent" : "bg-secondary"
                     )} 
-                    style={{ width: `${Math.min(100, (fincas.length / e.maxFincas) * 100)}%` }}
+                    style={{ width: `${Math.min(100, ((fincasRaw || []).length / e.maxFincas) * 100)}%` }}
                   />
                 </div>
               </div>
@@ -383,10 +431,10 @@ export default function EmpresaDetailPage() {
           <Tabs defaultValue="fincas" className="w-full">
             <TabsList className="w-full justify-start bg-transparent border-b rounded-none h-12 p-0 gap-8">
               <TabsTrigger value="fincas" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-0">
-                <Map className="w-4 h-4 mr-2" /> Fincas ({fincas.length})
+                <Map className="w-4 h-4 mr-2" /> Fincas ({(fincasRaw || []).length})
               </TabsTrigger>
               <TabsTrigger value="terceros" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-0">
-                <Users2 className="w-4 h-4 mr-2" /> Terceros ({terceros.length})
+                <Users2 className="w-4 h-4 mr-2" /> Terceros ({(tercerosRaw || []).length})
               </TabsTrigger>
               <TabsTrigger value="usuarios" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-0">
                 <Shield className="w-4 h-4 mr-2" /> Usuarios Empresa
@@ -394,96 +442,99 @@ export default function EmpresaDetailPage() {
             </TabsList>
 
             <TabsContent value="fincas" className="pt-6 space-y-6">
-              <div className="flex justify-between items-center">
-                <div className="space-y-1">
-                  <h3 className="font-headline font-bold text-xl text-primary">Haciendas Registradas</h3>
-                  {farmLimitReached && !isReadOnly && (
-                    <p className="text-[10px] text-accent font-bold uppercase flex items-center gap-1">
-                      <AlertTriangle className="w-3 h-3" /> Límite de fincas alcanzado para este plan
-                    </p>
-                  )}
+              <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                <div className="flex-1 w-full lg:max-w-md relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Buscar finca por nombre o código..." 
+                    className="pl-10 h-10 bg-white"
+                    value={searchFincas}
+                    onChange={(e) => { setSearchFincas(e.target.value); setCurrentPageFincas(1); }}
+                  />
                 </div>
-                <Dialog open={isFincaOpen} onOpenChange={setIsFincaOpen}>
-                  <DialogTrigger asChild>
-                    <Button 
-                      size="sm" 
-                      className="bg-primary text-white font-bold"
-                      disabled={isReadOnly || farmLimitReached}
-                    >
-                      <Plus className="w-4 h-4 mr-2" /> Nueva Finca
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
-                    <form onSubmit={handleCreateFinca}>
-                      <DialogHeader>
-                        <DialogTitle>Nueva Hacienda</DialogTitle>
-                        <DialogDescription>Registra una nueva finca bajo la empresa {e.razonSocial}. Se creará una configuración técnica por defecto.</DialogDescription>
-                      </DialogHeader>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
-                        <div className="space-y-2">
-                          <Label>Código Hacienda (Automático)</Label>
-                          <Input disabled value={nextCodigoFinca} className="bg-muted font-bold text-primary" />
+                <div className="flex items-center gap-4">
+                  <Dialog open={isFincaOpen} onOpenChange={setIsFincaOpen}>
+                    <DialogTrigger asChild>
+                      <Button 
+                        size="sm" 
+                        className="bg-primary text-white font-bold h-10 px-4"
+                        disabled={isReadOnly || farmLimitReached}
+                      >
+                        <Plus className="w-4 h-4 mr-2" /> Nueva Finca
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+                      <form onSubmit={handleCreateFinca}>
+                        <DialogHeader>
+                          <DialogTitle>Nueva Hacienda</DialogTitle>
+                          <DialogDescription>Registra una nueva finca bajo la empresa {e.razonSocial}. Se creará una configuración técnica por defecto.</DialogDescription>
+                        </DialogHeader>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
+                          <div className="space-y-2">
+                            <Label>Código Hacienda (Automático)</Label>
+                            <Input disabled value={nextCodigoFinca} className="bg-muted font-bold text-primary" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Nombre Hacienda</Label>
+                            <Input name="nombre" required placeholder="Nombre de la finca" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Propietario</Label>
+                            <Input name="propietario" required placeholder="Nombre del dueño" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>NIT Finca</Label>
+                            <Input name="nit" required placeholder="NIT o Identificación" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Teléfono</Label>
+                            <Input name="telefono" required placeholder="Contacto de la finca" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Fecha de Inicio</Label>
+                            <Input name="fechaInicio" type="date" required />
+                          </div>
+                          <div className="md:col-span-2 space-y-2">
+                            <Label>Localización / Ciudad</Label>
+                            <Input name="localizacion" placeholder="Vereda, Municipio..." />
+                          </div>
+                          <div className="md:col-span-2 space-y-2">
+                            <Label>Dirección Física</Label>
+                            <Input name="direccion" required placeholder="Ubicación exacta" />
+                          </div>
+                          <div className="space-y-2">
+                            <Label>Tipo Registro</Label>
+                            <Select name="interno" defaultValue="false">
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="true">Interno</SelectItem>
+                                <SelectItem value="false">Público</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
                         </div>
-                        <div className="space-y-2">
-                          <Label>Nombre Hacienda</Label>
-                          <Input name="nombre" required placeholder="Nombre de la finca" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Propietario</Label>
-                          <Input name="propietario" required placeholder="Nombre del dueño" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>NIT Finca</Label>
-                          <Input name="nit" required placeholder="NIT o Identificación" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Teléfono</Label>
-                          <Input name="telefono" required placeholder="Contacto de la finca" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Fecha de Inicio</Label>
-                          <Input name="fechaInicio" type="date" required />
-                        </div>
-                        <div className="md:col-span-2 space-y-2">
-                          <Label>Localización / Ciudad</Label>
-                          <Input name="localizacion" placeholder="Vereda, Municipio..." />
-                        </div>
-                        <div className="md:col-span-2 space-y-2">
-                          <Label>Dirección Física</Label>
-                          <Input name="direccion" required placeholder="Ubicación exacta" />
-                        </div>
-                        <div className="space-y-2">
-                          <Label>Tipo Registro</Label>
-                          <Select name="interno" defaultValue="false">
-                            <SelectTrigger><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="true">Interno</SelectItem>
-                              <SelectItem value="false">Público</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      </div>
-                      <DialogFooter>
-                        <Button type="button" variant="ghost" onClick={() => setIsFincaOpen(false)}>Cancelar</Button>
-                        <Button type="submit" disabled={saving}>
-                          {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-                          Crear Hacienda
-                        </Button>
-                      </DialogFooter>
-                    </form>
-                  </DialogContent>
-                </Dialog>
+                        <DialogFooter>
+                          <Button type="button" variant="ghost" onClick={() => setIsFincaOpen(false)}>Cancelar</Button>
+                          <Button type="submit" disabled={saving}>
+                            {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
+                            Crear Hacienda
+                          </Button>
+                        </DialogFooter>
+                      </form>
+                    </DialogContent>
+                  </Dialog>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {loadingFincas ? (
-                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-                ) : fincas.length === 0 ? (
+                  <div className="col-span-2 py-12 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-muted-foreground" /></div>
+                ) : paginatedFincas.length === 0 ? (
                   <div className="col-span-2 p-12 bg-muted/20 rounded-xl border border-dashed text-center text-muted-foreground italic">
-                    No hay fincas vinculadas a esta empresa.
+                    No se encontraron fincas con los criterios de búsqueda.
                   </div>
                 ) : (
-                  fincas.map((f) => {
+                  paginatedFincas.map((f) => {
                     const finca = f as Finca;
                     return (
                       <Card key={finca.id} className="border-none shadow-sm hover:shadow-md transition-shadow">
@@ -538,16 +589,59 @@ export default function EmpresaDetailPage() {
                   })
                 )}
               </div>
+
+              {/* PAGINADOR DE FINCAS */}
+              {filteredFincas.length > 0 && (
+                <div className="p-4 bg-muted/20 rounded-xl border flex flex-col md:flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-4 text-xs font-medium text-muted-foreground">
+                    <span>Mostrando {Math.min(filteredFincas.length, (currentPageFincas - 1) * pageSizeFincas + 1)} al {Math.min(filteredFincas.length, currentPageFincas * pageSizeFincas)} de {filteredFincas.length} fincas</span>
+                    <div className="flex items-center gap-2">
+                      <span>Filas:</span>
+                      <Select value={pageSizeFincas.toString()} onValueChange={(v) => { setPageSizeFincas(Number(v)); setCurrentPageFincas(1); }}>
+                        <SelectTrigger className="h-8 w-16 bg-white"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="5">5</SelectItem>
+                          <SelectItem value="10">10</SelectItem>
+                          <SelectItem value="20">20</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageFincas(1)} disabled={currentPageFincas === 1}>
+                      <ChevronsLeft className="w-4 h-4" />
+                    </Button>
+                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageFincas(p => Math.max(1, p - 1))} disabled={currentPageFincas === 1}>
+                      <ChevronLeft className="w-4 h-4" />
+                    </Button>
+                    <div className="px-4 text-xs font-bold text-primary">Pág {currentPageFincas} de {totalPagesFincas || 1}</div>
+                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageFincas(p => Math.min(totalPagesFincas, p + 1))} disabled={currentPageFincas === totalPagesFincas || totalPagesFincas === 0}>
+                      <ChevronRight className="w-4 h-4" />
+                    </Button>
+                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageFincas(totalPagesFincas)} disabled={currentPageFincas === totalPagesFincas || totalPagesFincas === 0}>
+                      <ChevronsRight className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
             </TabsContent>
 
             <TabsContent value="terceros" className="pt-6 space-y-6">
-              <div className="flex justify-between items-center">
-                <h3 className="font-headline font-bold text-xl text-primary">Terceros y Socios</h3>
+              <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+                <div className="flex-1 w-full lg:max-w-md relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Buscar por nombre, NIT o relación..." 
+                    className="pl-10 h-10 bg-white"
+                    value={searchTerceros}
+                    onChange={(e) => { setSearchTerceros(e.target.value); setCurrentPageTerceros(1); }}
+                  />
+                </div>
                 <Dialog open={isTerceroOpen} onOpenChange={setIsTerceroOpen}>
                   <DialogTrigger asChild>
                     <Button 
                       size="sm" 
-                      className="bg-primary text-white font-bold"
+                      className="bg-primary text-white font-bold h-10 px-4"
                       disabled={isReadOnly}
                     >
                       <Plus className="w-4 h-4 mr-2" /> Nuevo Tercero
@@ -626,6 +720,7 @@ export default function EmpresaDetailPage() {
                   </DialogContent>
                 </Dialog>
               </div>
+
               <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
                 <Table>
                   <TableHeader className="bg-muted/30">
@@ -640,10 +735,10 @@ export default function EmpresaDetailPage() {
                   <TableBody>
                     {loadingTerceros ? (
                       <TableRow><TableCell colSpan={5} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
-                    ) : terceros.length === 0 ? (
-                      <TableRow><TableCell colSpan={5} className="text-center py-12 text-muted-foreground italic">No hay terceros registrados.</TableCell></TableRow>
+                    ) : paginatedTerceros.length === 0 ? (
+                      <TableRow><TableCell colSpan={5} className="text-center py-12 text-muted-foreground italic">No se encontraron terceros registrados.</TableCell></TableRow>
                     ) : (
-                      terceros.map((t) => {
+                      paginatedTerceros.map((t) => {
                         const ter = t as Tercero;
                         return (
                           <TableRow key={ter.id}>
@@ -661,6 +756,41 @@ export default function EmpresaDetailPage() {
                   </TableBody>
                 </Table>
               </div>
+
+              {/* PAGINADOR DE TERCEROS */}
+              {filteredTerceros.length > 0 && (
+                <div className="p-4 bg-muted/20 rounded-xl border flex flex-col md:flex-row items-center justify-between gap-4">
+                  <div className="flex items-center gap-4 text-xs font-medium text-muted-foreground">
+                    <span>Mostrando {Math.min(filteredTerceros.length, (currentPageTerceros - 1) * pageSizeTerceros + 1)} al {Math.min(filteredTerceros.length, currentPageTerceros * pageSizeTerceros)} de {filteredTerceros.length} terceros</span>
+                    <div className="flex items-center gap-2">
+                      <span>Filas:</span>
+                      <Select value={pageSizeTerceros.toString()} onValueChange={(v) => { setPageSizeTerceros(Number(v)); setCurrentPageTerceros(1); }}>
+                        <SelectTrigger className="h-8 w-16 bg-white"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="5">5</SelectItem>
+                          <SelectItem value="10">10</SelectItem>
+                          <SelectItem value="20">20</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageTerceros(1)} disabled={currentPageTerceros === 1}>
+                      <ChevronsLeft className="w-4 h-4" />
+                    </Button>
+                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageTerceros(p => Math.max(1, p - 1))} disabled={currentPageTerceros === 1}>
+                      <ChevronLeft className="w-4 h-4" />
+                    </Button>
+                    <div className="px-4 text-xs font-bold text-primary">Pág {currentPageTerceros} de {totalPagesTerceros || 1}</div>
+                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageTerceros(p => Math.min(totalPagesTerceros, p + 1))} disabled={currentPageTerceros === totalPagesTerceros || totalPagesTerceros === 0}>
+                      <ChevronRight className="w-4 h-4" />
+                    </Button>
+                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setCurrentPageTerceros(totalPagesTerceros)} disabled={currentPageTerceros === totalPagesTerceros || totalPagesTerceros === 0}>
+                      <ChevronsRight className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
             </TabsContent>
 
             <TabsContent value="usuarios" className="pt-6">
