@@ -1,7 +1,8 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
-import { useFirestore, useUser } from "@/firebase";
+import { useFirestore, useUser, useDoc } from "@/firebase";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
@@ -13,21 +14,22 @@ import {
   TrendingUp,
   Files
 } from "lucide-react";
-import { query, collection, where, getDocs } from "firebase/firestore";
+import { query, collection, where, getDocs, limit } from "firebase/firestore";
 import { UsuarioEmpresa } from "@/lib/types";
 import { AccessDeniedState } from "@/components/AccessDeniedState";
 
 export default function PayrollReportsPage() {
   const { user } = useUser();
   const db = useFirestore();
+  const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function checkAccess() {
-      if (!user?.email || !db) {
-        if (!user) setLoading(false);
+      if (!user?.email || !db || !profile) {
+        if (!user || (user && profile === null)) setLoading(false);
         return;
       }
       try {
@@ -36,6 +38,11 @@ export default function PayrollReportsPage() {
         const snap = await getDocs(q);
         if (!snap.empty) {
           setEmpresaId((snap.docs[0].data() as UsuarioEmpresa).empresaId);
+        } else if (profile?.role === 'Administrator') {
+          const companiesSnap = await getDocs(query(collection(db, "empresas"), limit(1)));
+          if (!companiesSnap.empty) {
+            setEmpresaId(companiesSnap.docs[0].id);
+          }
         }
       } catch (e) {
         console.error(e);
@@ -44,7 +51,7 @@ export default function PayrollReportsPage() {
       }
     }
     checkAccess();
-  }, [user, db]);
+  }, [user, db, profile]);
 
   if (loading) {
     return (

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -6,10 +7,8 @@ import { NominaRegistro, Finca, UsuarioEmpresa } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { 
-  DollarSign, 
   TrendingUp, 
   Wallet, 
-  PieChart as PieIcon, 
   Loader2,
   Calendar,
   Building2,
@@ -34,28 +33,38 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
-import { query, collection, where, getDocs } from "firebase/firestore";
+import { query, collection, where, getDocs, limit } from "firebase/firestore";
 import { AccessDeniedState } from "@/components/AccessDeniedState";
 
 export default function PayrollDashboard() {
   const { user } = useUser();
   const db = useFirestore();
+  const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loadingEmpresa, setLoadingEmpresa] = useState(true);
 
   useEffect(() => {
     async function findLinkedEmpresa() {
-      if (!user?.email || !db) {
-        if (!user) setLoadingEmpresa(false);
+      if (!user?.email || !db || !profile) {
+        if (!user || (user && profile === null)) setLoadingEmpresa(false);
         return;
       }
+      
       try {
         const email = user.email.toLowerCase().trim();
+        // 1. Prioridad: Buscar vinculación explícita
         const q = query(collection(db, "vinculaciones"), where("email", "==", email), where("activo", "==", true));
         const snap = await getDocs(q);
+        
         if (!snap.empty) {
           setEmpresaId((snap.docs[0].data() as UsuarioEmpresa).empresaId);
+        } else if (profile?.role === 'Administrator') {
+          // 2. Administrador Global: Si no tiene vinculación, tomar la primera empresa
+          const companiesSnap = await getDocs(query(collection(db, "empresas"), limit(1)));
+          if (!companiesSnap.empty) {
+            setEmpresaId(companiesSnap.docs[0].id);
+          }
         }
       } catch (e) {
         console.error(e);
@@ -64,7 +73,7 @@ export default function PayrollDashboard() {
       }
     }
     findLinkedEmpresa();
-  }, [user, db]);
+  }, [user, db, profile]);
   
   const { data: nominaRaw, loading: loadingNomina } = useCollection(empresaId ? `empresas/${empresaId}/nomina` : null);
   const { data: fincasRaw } = useCollection(empresaId ? `empresas/${empresaId}/fincas` : null);

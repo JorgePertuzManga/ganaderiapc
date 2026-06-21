@@ -11,21 +11,16 @@ import {
   CalendarDays,
   Clock,
   AlertCircle,
-  Search,
-  FilterX,
   User,
-  Building2,
-  Calendar,
   TrendingUp,
   TrendingDown,
   Trash2,
-  CheckCircle2,
-  DollarSign
+  CheckCircle2
 } from "lucide-react";
-import { query, collection, where, getDocs, addDoc, serverTimestamp, doc, deleteDoc, updateDoc } from "firebase/firestore";
+import { query, collection, where, getDocs, addDoc, serverTimestamp, doc, deleteDoc, limit } from "firebase/firestore";
 import { UsuarioEmpresa, NominaNovedad, Tercero, Finca, NovedadTipo, GlobalConfig } from "@/lib/types";
 import { AccessDeniedState } from "@/components/AccessDeniedState";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +38,7 @@ export default function NovedadesPage() {
   const db = useFirestore();
   const { toast } = useToast();
   
+  const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loadingContext, setLoadingContext] = useState(true);
 
@@ -61,16 +57,25 @@ export default function NovedadesPage() {
 
   useEffect(() => {
     async function checkAccess() {
-      if (!user?.email || !db) {
-        if (!user) setLoadingContext(false);
+      if (!user?.email || !db || !profile) {
+        if (!user || (user && profile === null)) setLoadingContext(false);
         return;
       }
+      
       try {
         const email = user.email.toLowerCase().trim();
+        // 1. Intentar buscar vinculación específica
         const q = query(collection(db, "vinculaciones"), where("email", "==", email), where("activo", "==", true));
         const snap = await getDocs(q);
+        
         if (!snap.empty) {
           setEmpresaId((snap.docs[0].data() as UsuarioEmpresa).empresaId);
+        } else if (profile?.role === 'Administrator') {
+          // 2. Si es Admin Global y no tiene vinculación, tomar la primera empresa del sistema
+          const companiesSnap = await getDocs(query(collection(db, "empresas"), limit(1)));
+          if (!companiesSnap.empty) {
+            setEmpresaId(companiesSnap.docs[0].id);
+          }
         }
       } catch (e) {
         console.error(e);
@@ -79,7 +84,7 @@ export default function NovedadesPage() {
       }
     }
     checkAccess();
-  }, [user, db]);
+  }, [user, db, profile]);
 
   const { data: novedadesRaw, loading: loadingNovedades } = useCollection(empresaId ? `empresas/${empresaId}/novedades` : null);
   const { data: tercerosRaw } = useCollection(empresaId ? `empresas/${empresaId}/terceros` : null);
@@ -111,7 +116,11 @@ export default function NovedadesPage() {
       const matchesFinca = fincaFilter === "ALL" || n.fincaId === fincaFilter;
       const matchesType = typeFilter === "ALL" || n.tipo === typeFilter;
       return matchesSearch && matchesYear && matchesMonth && matchesFinca && matchesType;
-    }).sort((a, b) => (b.fechaCreacion as any)?.seconds - (a.fechaCreacion as any)?.seconds);
+    }).sort((a, b) => {
+      const dateA = (a.fechaCreacion as any)?.seconds || 0;
+      const dateB = (b.fechaCreacion as any)?.seconds || 0;
+      return dateB - dateA;
+    });
   }, [novedadesRaw, search, yearFilter, monthFilter, fincaFilter, typeFilter]);
 
   const paginatedNovedades = useMemo(() => {
@@ -128,9 +137,7 @@ export default function NovedadesPage() {
       const selectedTercero = terceros.find(t => t.id === formData.terceroId);
       const selectedFinca = fincas.find(f => f.id === formData.fincaId);
       
-      // Lógica de cálculo simplificada para la demo operativa
-      // En un entorno productivo real, esto se calcula basado en el valor hora/día del empleado
-      const valorBaseSimulado = 50000; // Simulación de valor jornal/día
+      const valorBaseSimulado = 50000; 
       let impacto: 'SUMA' | 'RESTA' = 'SUMA';
       let montoCalculado = 0;
 
@@ -139,7 +146,7 @@ export default function NovedadesPage() {
         montoCalculado = (valorBaseSimulado / 8) * formData.cantidad * factor;
       } else if (formData.tipo === 'ANTICIPO' || formData.tipo === 'LICENCIA') {
         impacto = 'RESTA';
-        montoCalculado = formData.cantidad * (valorBaseSimulado / 8); // Simplificado
+        montoCalculado = formData.cantidad * (valorBaseSimulado / 8); 
       } else {
         montoCalculado = formData.cantidad * valorBaseSimulado;
       }
@@ -302,7 +309,7 @@ export default function NovedadesPage() {
                     n.impacto === 'SUMA' ? 'text-secondary' : 'text-destructive'
                   )}>
                     {n.impacto === 'SUMA' ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                    ${n.montoCalculado.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                    ${n.montoCalculado.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </div>
                 </TableCell>
                 <TableCell className="text-center">

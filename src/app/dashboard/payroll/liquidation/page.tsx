@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -11,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, query, where, getDocs } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc, query, where, getDocs, limit } from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { 
@@ -32,21 +33,21 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import Link from "next/link";
 import { AccessDeniedState } from "@/components/AccessDeniedState";
 
 export default function LiquidationPage() {
   const { user } = useUser();
   const db = useFirestore();
   const { toast } = useToast();
+  const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loadingContext, setLoadingContext] = useState(true);
 
   useEffect(() => {
     async function findLinkedEmpresa() {
-      if (!user?.email || !db) {
-        if (!user) setLoadingContext(false);
+      if (!user?.email || !db || !profile) {
+        if (!user || (user && profile === null)) setLoadingContext(false);
         return;
       }
       try {
@@ -55,6 +56,11 @@ export default function LiquidationPage() {
         const snap = await getDocs(q);
         if (!snap.empty) {
           setEmpresaId((snap.docs[0].data() as UsuarioEmpresa).empresaId);
+        } else if (profile?.role === 'Administrator') {
+          const companiesSnap = await getDocs(query(collection(db, "empresas"), limit(1)));
+          if (!companiesSnap.empty) {
+            setEmpresaId(companiesSnap.docs[0].id);
+          }
         }
       } catch (e) {
         console.error(e);
@@ -63,7 +69,7 @@ export default function LiquidationPage() {
       }
     }
     findLinkedEmpresa();
-  }, [user, db]);
+  }, [user, db, profile]);
   
   const { data: nominaRaw, loading: loadingNomina } = useCollection(empresaId ? `empresas/${empresaId}/nomina` : null);
   const { data: tercerosRaw } = useCollection(empresaId ? `empresas/${empresaId}/terceros` : null);
