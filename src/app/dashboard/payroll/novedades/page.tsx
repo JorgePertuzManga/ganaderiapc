@@ -15,7 +15,8 @@ import {
   TrendingUp,
   TrendingDown,
   Trash2,
-  CheckCircle2
+  CheckCircle2,
+  MapPin
 } from "lucide-react";
 import { query, collection, where, getDocs, addDoc, serverTimestamp, doc, deleteDoc, limit } from "firebase/firestore";
 import { UsuarioEmpresa, NominaNovedad, Tercero, Finca, NovedadTipo, GlobalConfig } from "@/lib/types";
@@ -247,7 +248,7 @@ export default function NovedadesPage() {
             <p className="text-muted-foreground">Control preventivo de horas extras e incapacidades antes de liquidar.</p>
           </div>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)} className="bg-primary hover:bg-secondary font-bold gap-2 h-11 rounded-xl shadow-lg">
+        <Button onClick={() => setIsCreateOpen(true)} className="bg-primary hover:bg-secondary text-white font-bold gap-2 h-11 rounded-xl shadow-lg w-full md:w-auto">
           <Plus className="w-4 h-4" /> Registrar Novedad
         </Button>
       </div>
@@ -272,116 +273,178 @@ export default function NovedadesPage() {
             setStatusFilter("ALL");
           }}
         >
-          <Select value={monthFilter} onValueChange={setMonthFilter}>
-            <SelectTrigger className="w-[110px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Mes" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Meses</SelectItem>
-              {meses.map((m, i) => <SelectItem key={i} value={(i+1).toString()}>{m}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={fincaFilter} onValueChange={setFincaFilter}>
-            <SelectTrigger className="w-[130px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Hacienda" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Haciendas</SelectItem>
-              {fincas.map(f => <SelectItem key={f.id} value={f.id!}>{f.nombre}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger className="w-[140px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Categoría" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todas Categorías</SelectItem>
-              <SelectItem value="HORAS_EXTRAS">Horas Extras</SelectItem>
-              <SelectItem value="INCAPACIDAD">Incapacidades</SelectItem>
-              <SelectItem value="ANTICIPO">Anticipos</SelectItem>
-              <SelectItem value="BONIFICACION">Bonificaciones</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[120px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Estado" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Todos Estados</SelectItem>
-              <SelectItem value="PENDIENTE">Pendiente</SelectItem>
-              <SelectItem value="APLICADA">Aplicada</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 w-full lg:w-auto">
+            <Select value={monthFilter} onValueChange={setMonthFilter}>
+              <SelectTrigger className="bg-white h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Mes" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Meses</SelectItem>
+                {meses.map((m, i) => <SelectItem key={i} value={(i+1).toString()}>{m}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={fincaFilter} onValueChange={setFincaFilter}>
+              <SelectTrigger className="bg-white h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Hacienda" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Haciendas</SelectItem>
+                {fincas.map(f => <SelectItem key={f.id} value={f.id!}>{f.nombre}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={typeFilter} onValueChange={setTypeFilter}>
+              <SelectTrigger className="bg-white h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Categoría" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todas Categorías</SelectItem>
+                <SelectItem value="HORAS_EXTRAS">Horas Extras</SelectItem>
+                <SelectItem value="INCAPACIDAD">Incapacidades</SelectItem>
+                <SelectItem value="ANTICIPO">Anticipos</SelectItem>
+                <SelectItem value="BONIFICACION">Bonificaciones</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="bg-white h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Estado" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos Estados</SelectItem>
+                <SelectItem value="PENDIENTE">Pendiente</SelectItem>
+                <SelectItem value="APLICADA">Aplicada</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </DataTableFilterBar>
 
-        <Table>
-          <TableHeader className="bg-muted/30">
-            <TableRow>
-              <TableHead className="text-[10px] font-black uppercase py-4">Colaborador / Finca</TableHead>
-              <TableHead className="text-[10px] font-black uppercase">Novedad</TableHead>
-              <TableHead className="text-[10px] font-black uppercase">Cantidad</TableHead>
-              <TableHead className="text-right text-[10px] font-black uppercase">Impacto</TableHead>
-              <TableHead className="text-center text-[10px] font-black uppercase">Estado</TableHead>
-              <TableHead className="w-16"></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paginatedNovedades.map(n => (
-              <TableRow key={n.id} className="group hover:bg-muted/5 transition-colors">
-                <TableCell className="py-4">
+        {/* VISTA DESKTOP: TABLA */}
+        <div className="hidden md:block">
+          <Table>
+            <TableHeader className="bg-muted/30">
+              <TableRow>
+                <TableHead className="text-[10px] font-black uppercase py-4">Colaborador / Finca</TableHead>
+                <TableHead className="text-[10px] font-black uppercase">Novedad</TableHead>
+                <TableHead className="text-[10px] font-black uppercase">Cantidad</TableHead>
+                <TableHead className="text-right text-[10px] font-black uppercase">Impacto</TableHead>
+                <TableHead className="text-center text-[10px] font-black uppercase">Estado</TableHead>
+                <TableHead className="w-16"></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paginatedNovedades.map(n => (
+                <TableRow key={n.id} className="group hover:bg-muted/5 transition-colors">
+                  <TableCell className="py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="bg-muted p-2 rounded-lg"><User className="w-4 h-4 text-muted-foreground" /></div>
+                      <div className="flex flex-col">
+                        <span className="font-bold text-sm">{n.terceroNombre}</span>
+                        <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-tight">{n.fincaNombre}</span>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-col">
+                      <span className="text-xs font-bold text-primary">{n.tipo.replace('_', ' ')}</span>
+                      <span className="text-[10px] text-muted-foreground italic">{n.subtipo.replace(/_/g, ' ')}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="font-data font-bold text-[10px] h-5">
+                      {n.cantidad} {n.tipo === 'HORAS_EXTRAS' ? 'Horas' : 'Días'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className={cn(
+                      "flex items-center justify-end gap-1.5 font-data font-bold text-sm",
+                      n.impacto === 'SUMA' ? 'text-secondary' : 'text-destructive'
+                    )}>
+                      {n.impacto === 'SUMA' ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                      ${n.montoCalculado.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Badge className={cn(
+                      "text-[9px] font-black tracking-widest uppercase h-5",
+                      n.estado === 'PENDIENTE' ? 'bg-accent/10 text-accent border-accent/20' : 'bg-secondary/10 text-secondary border-secondary/20'
+                    )} variant="outline">
+                      {n.estado}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {n.estado === 'PENDIENTE' && (
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => n.id && handleDelete(n.id)}>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+
+        {/* VISTA MOBILE: CARDS */}
+        <div className="grid grid-cols-1 gap-4 md:hidden p-4 bg-muted/5">
+          {paginatedNovedades.map(n => (
+            <Card key={n.id} className="border shadow-none overflow-hidden bg-white">
+              <CardContent className="p-4 space-y-4">
+                <div className="flex justify-between items-start">
                   <div className="flex items-center gap-3">
                     <div className="bg-muted p-2 rounded-lg"><User className="w-4 h-4 text-muted-foreground" /></div>
                     <div className="flex flex-col">
-                      <span className="font-bold text-sm">{n.terceroNombre}</span>
-                      <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-tight">{n.fincaNombre}</span>
+                      <span className="font-bold text-sm text-primary">{n.terceroNombre}</span>
+                      <span className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">{n.fincaNombre}</span>
                     </div>
                   </div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold text-primary">{n.tipo.replace('_', ' ')}</span>
-                    <span className="text-[10px] text-muted-foreground italic">{n.subtipo.replace(/_/g, ' ')}</span>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="outline" className="font-data font-bold text-[10px] h-5">
-                    {n.cantidad} {n.tipo === 'HORAS_EXTRAS' ? 'Horas' : 'Días'}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className={cn(
-                    "flex items-center justify-end gap-1.5 font-data font-bold text-sm",
-                    n.impacto === 'SUMA' ? 'text-secondary' : 'text-destructive'
-                  )}>
-                    {n.impacto === 'SUMA' ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                    ${n.montoCalculado.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </div>
-                </TableCell>
-                <TableCell className="text-center">
                   <Badge className={cn(
-                    "text-[9px] font-black tracking-widest",
+                    "text-[9px] font-black tracking-widest uppercase h-5",
                     n.estado === 'PENDIENTE' ? 'bg-accent/10 text-accent border-accent/20' : 'bg-secondary/10 text-secondary border-secondary/20'
                   )} variant="outline">
                     {n.estado}
                   </Badge>
-                </TableCell>
-                <TableCell>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 py-3 border-y border-dashed">
+                  <div>
+                    <p className="text-[9px] uppercase font-bold text-muted-foreground mb-1">Novedad</p>
+                    <p className="text-xs font-bold text-primary">{n.tipo.replace('_', ' ')}</p>
+                    <p className="text-[10px] text-muted-foreground italic truncate">{n.subtipo.replace(/_/g, ' ')}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[9px] uppercase font-bold text-muted-foreground mb-1">Cantidad</p>
+                    <Badge variant="secondary" className="font-data font-bold text-[10px]">
+                      {n.cantidad} {n.tipo === 'HORAS_EXTRAS' ? 'Horas' : 'Días'}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="flex justify-between items-center pt-1">
+                  <div className="flex flex-col">
+                    <p className="text-[9px] uppercase font-bold text-muted-foreground mb-1">Impacto Estimado</p>
+                    <div className={cn(
+                      "flex items-center gap-1.5 font-data font-bold text-lg leading-none",
+                      n.impacto === 'SUMA' ? 'text-secondary' : 'text-destructive'
+                    )}>
+                      {n.impacto === 'SUMA' ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
+                      ${n.montoCalculado.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </div>
+                  </div>
                   {n.estado === 'PENDIENTE' && (
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => n.id && handleDelete(n.id)}>
-                      <Trash2 className="w-3.5 h-3.5" />
+                    <Button variant="ghost" size="icon" className="h-10 w-10 text-destructive bg-destructive/5" onClick={() => n.id && handleDelete(n.id)}>
+                      <Trash2 className="w-4 h-4" />
                     </Button>
                   )}
-                </TableCell>
-              </TableRow>
-            ))}
-            {paginatedNovedades.length === 0 && !loadingNovedades && (
-              <TableRow>
-                <TableCell colSpan={6} className="h-48 text-center text-muted-foreground italic">
-                  <History className="w-12 h-12 mx-auto mb-4 opacity-10" />
-                  No hay novedades registradas para este periodo.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {paginatedNovedades.length === 0 && !loadingNovedades && (
+          <div className="h-48 flex flex-col items-center justify-center text-center p-8 text-muted-foreground italic">
+            <History className="w-12 h-12 mb-4 opacity-10" />
+            No hay novedades registradas para este periodo.
+          </div>
+        )}
+
         <DataTablePagination totalItems={filteredNovedades.length} pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} onPageChange={setCurrentPage} label="novedades" />
       </Card>
 
       {/* DIALOGO DE REGISTRO */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="sm:max-w-[600px] max-h-[95vh] overflow-y-auto">
           <form onSubmit={handleCreate}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-2xl font-headline">
@@ -479,7 +542,7 @@ export default function NovedadesPage() {
 
             <DialogFooter className="gap-2">
               <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)}>Cancelar</Button>
-              <Button type="submit" className="bg-primary hover:bg-secondary font-bold px-8" disabled={saving}>
+              <Button type="submit" className="bg-primary hover:bg-secondary text-white font-bold px-8 h-11" disabled={saving}>
                 {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
                 Guardar Novedad
               </Button>
