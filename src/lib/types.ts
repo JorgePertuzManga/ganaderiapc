@@ -266,3 +266,30 @@ export interface Lote {
   fechaRegistro: string | Timestamp;
   ultimaActualizacion: string | Timestamp;
 }
+
+export type GrupoCategoria = 'PRODUCCIÓN' | 'REEMPLAZO' | 'CEBA' | 'CRÍA' | 'SELECCIÓN' | 'VENTA' | 'SANIDAD';
+
+export interface Grupo {
+  id?: string;
+  codigo: number;
+  nombre: string;
+  descripcion?: string;
+  fechaCreacion: string | Timestamp;
+  categoria?: GrupoCategoria;
+  subcategoria?: string;
+  caracteristicas?: Record<string, any>;
+  capacidadMaxima?: number;
+  animalesActuales: number;
+  loteId: string;
+  potrerosAsignados: AsignacionPotrero[];
+  empresaId: string;
+  fincaId: string;
+  activo: boolean;
+  fechaRegistro: string | Timestamp;
+  ultimaActualizacion: string | Timestamp;
+  meta?: {
+    produccionObjetivo?: number;
+    fechaEstimadaCumplimiento?: string | Timestamp;
+    pesoObjetivo?: number;
+  };
+}

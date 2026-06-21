@@ -20,7 +20,8 @@ import {
   ShieldAlert,
   Layers,
   AlertCircle,
-  Activity
+  Activity,
+  Users
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -37,6 +38,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { format } from "date-fns";
+import Link from "next/link";
 
 export default function LotesPage() {
   const { empresaId, fincaId } = useParams();
@@ -337,6 +339,11 @@ export default function LotesPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" asChild title="Gestionar Grupos">
+                        <Link href={`/dashboard/admin/empresas/${empresaId}/fincas/${fincaId}/lotes/${l.id}/grupos`}>
+                          <Users className="w-3.5 h-3.5" />
+                        </Link>
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingLote(l); setIsEditOpen(true); }} disabled={isReadOnly}><Edit className="w-3.5 h-3.5" /></Button>
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => handleDelete(l)} disabled={isReadOnly || (l.cargaActual || 0) > 0}><Trash2 className="w-3.5 h-3.5" /></Button>
                     </div>
@@ -386,6 +393,9 @@ export default function LotesPage() {
                   </div>
                 </div>
                 <div className="flex justify-end gap-2">
+                  <Button variant="outline" size="sm" className="h-9 px-4 font-bold" asChild>
+                    <Link href={`/dashboard/admin/empresas/${empresaId}/fincas/${fincaId}/lotes/${l.id}/grupos`}>Grupos</Link>
+                  </Button>
                   <Button variant="outline" size="sm" className="h-9 px-4 font-bold" onClick={() => { setEditingLote(l); setIsEditOpen(true); }} disabled={isReadOnly}>Editar</Button>
                   <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive bg-destructive/5" onClick={() => handleDelete(l)} disabled={isReadOnly || (l.cargaActual || 0) > 0}><Trash2 className="w-4 h-4" /></Button>
                 </div>

@@ -77,6 +77,11 @@ service cloud.firestore {
         match /lotes/{loteId} {
           allow read: if request.auth != null && (isGlobalAdmin() || isBusinessman() || isOperator());
           allow write: if isGlobalAdmin() || isBusinessman();
+          
+          match /grupos/{grupoId} {
+            allow read: if request.auth != null && (isGlobalAdmin() || isBusinessman() || isOperator());
+            allow write: if isGlobalAdmin() || isBusinessman();
+          }
         }
 
         match /configuracion/{configId} {

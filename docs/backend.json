@@ -45,8 +45,19 @@
         "nombre": { "type": "string" },
         "controlDe": { "enum": ["LECHE", "CARNE"] },
         "activo": { "type": "boolean" },
-        "cargaActual": { "type": "number", "description": "Carga animal total en U.G.G asignada a este lote." },
+        "cargaActual": { "type": "number" },
         "potrerosAsignados": { "type": "array" }
+      }
+    },
+    "Grupo": {
+      "title": "Grupo",
+      "description": "Subdivisión de lotes para manejo especializado de animales.",
+      "properties": {
+        "codigo": { "type": "number" },
+        "nombre": { "type": "string" },
+        "categoria": { "enum": ["PRODUCCIÓN", "REEMPLAZO", "CEBA", "CRÍA", "SELECCIÓN", "VENTA", "SANIDAD"] },
+        "animalesActuales": { "type": "number" },
+        "activo": { "type": "boolean" }
       }
     },
     "Tercero": {
@@ -58,16 +69,23 @@
         "nombreCompleto": { "type": "string" },
         "relacion": { "enum": ["PROPIETARIO", "SOCIO", "VETERINARIO", "ADMINISTRADOR", "MAYORDOMO", "PROVEEDOR", "CLIENTE", "EMPLEADO", "OTRO"] }
       }
+    }
+  },
+  "auth": {
+    "providers": ["password"]
+  },
+  "firestore": {
+    "/empresas/{empresaId}/fincas/{fincaId}/potreros": {
+      "schema": "#/backend/entities/Potrero",
+      "description": "Potreros de la finca."
     },
-    "NominaRegistro": {
-      "title": "Registro de Nómina",
-      "description": "Registro periódico de pago y provisiones de ley.",
-      "properties": {
-        "terceroId": { "type": "string" },
-        "periodo": { "type": "string" },
-        "salarioBasico": { "type": "number" },
-        "netoPagar": { "type": "number" }
-      }
+    "/empresas/{empresaId}/fincas/{fincaId}/lotes": {
+      "schema": "#/backend/entities/Lote",
+      "description": "Lotes de hato."
+    },
+    "/empresas/{empresaId}/fincas/{fincaId}/lotes/{loteId}/grupos": {
+      "schema": "#/backend/entities/Grupo",
+      "description": "Grupos especializados dentro de un lote."
     }
   }
 }
