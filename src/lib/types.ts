@@ -104,10 +104,7 @@ export interface NominaRegistro {
   
   netoPagar: number;
   costoTotalEmpresa: number;
-  
-  // Opción B: Snapshotting de la configuración legal vigente al momento del registro
   configSnapshot?: GlobalConfig;
-  
   fechaProceso: string | Timestamp;
   ultimaActualizacion?: string | Timestamp;
 }
@@ -146,4 +143,5 @@ export interface UsuarioEmpresa {
   activo: boolean;
   eliminado?: boolean;
   fechaCreacion: string | Timestamp;
+  empresaId: string; // ID de la empresa vinculada
 }

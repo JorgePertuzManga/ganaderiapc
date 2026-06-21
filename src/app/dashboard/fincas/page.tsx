@@ -3,7 +3,7 @@
 
 import { useUser, useFirestore } from "@/firebase";
 import { useState, useEffect } from "react";
-import { collectionGroup, query, where, getDocs, doc, getDoc } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, getDoc } from "firebase/firestore";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,24 +33,21 @@ export default function MisFincasPage() {
       
       setLoading(true);
       try {
-        // Se simplifica la consulta para buscar solo por email y evitar requerir un índice compuesto
-        const userAccessQuery = query(
-          collectionGroup(db, 'usuarios'), 
-          where('email', '==', user.email)
+        // Consultamos la colección raíz 'vinculaciones' que no requiere índices de grupo
+        const userEmail = user.email.toLowerCase().trim();
+        const accessQuery = query(
+          collection(db, 'vinculaciones'), 
+          where('email', '==', userEmail)
         );
         
-        const accessSnapshot = await getDocs(userAccessQuery);
+        const accessSnapshot = await getDocs(accessQuery);
         const fincasList: {finca: Finca, rol: string}[] = [];
 
-        // Por cada acceso concedido, obtener la información de las fincas
         for (const accessDoc of accessSnapshot.docs) {
           const accessData = accessDoc.data() as UsuarioEmpresa;
-          
-          // Filtrado manual del estado activo para evitar el error de índice de Firebase
           if (!accessData.activo) continue;
 
-          // El ID de la empresa es el padre del documento de acceso (empresas/{empresaId}/usuarios/{id})
-          const empresaId = accessDoc.ref.parent.parent?.id;
+          const empresaId = accessData.empresaId;
           
           if (empresaId && accessData.fincasAsignadas) {
             for (const fincaId of accessData.fincasAsignadas) {
@@ -67,7 +64,7 @@ export default function MisFincasPage() {
           }
         }
         
-        // Eliminar duplicados
+        // Eliminar duplicados si los hay
         const uniqueFincas = fincasList.filter((v, i, a) => a.findIndex(t => t.finca.id === v.finca.id) === i);
         setAssignedFincas(uniqueFincas);
       } catch (error) {
@@ -121,8 +118,11 @@ export default function MisFincasPage() {
             <div className="space-y-2">
               <p className="text-lg font-bold text-primary">No se encontraron fincas vinculadas</p>
               <p className="text-sm text-muted-foreground max-w-sm mx-auto">
-                Tu administrador aún no te ha asignado a una hacienda específica o tu acceso no ha sido habilitado.
+                Tu administrador aún no te ha asignado a una hacienda específica o tu acceso no ha sido procesado mediante el nuevo sistema de vinculaciones.
               </p>
+              <div className="mt-4 p-4 bg-muted/20 rounded-lg text-xs italic text-left max-w-md mx-auto">
+                <strong>Nota para el administrador:</strong> Si ya invitaste al usuario antes de este cambio, por favor edita su acceso y guárdalo de nuevo para sincronizarlo con el nuevo sistema.
+              </div>
             </div>
           </div>
         )}
@@ -134,7 +134,7 @@ export default function MisFincasPage() {
           <div className="space-y-2">
             <h4 className="font-bold text-primary text-sm uppercase tracking-wider">Información de Operación</h4>
             <p className="text-xs text-primary/70 leading-relaxed">
-              Estás visualizando las haciendas bajo tu responsabilidad. Puedes acceder al hato de cada una para registrar pesajes, eventos de salud o control reproductivo. Los cambios realizados se sincronizarán con la administración central de la empresa.
+              Estás visualizando las haciendas bajo tu responsabilidad. Puedes acceder al hato de cada una para registrar pesajes, eventos de salud o control reproductivo.
             </p>
           </div>
         </div>

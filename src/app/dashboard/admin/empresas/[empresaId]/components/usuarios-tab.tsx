@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { collection, addDoc, doc, updateDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { cn } from "@/lib/utils";
 
@@ -62,20 +62,33 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
     const formData = new FormData(event.currentTarget);
     const assignedFincas: string[] = [];
     fincas.forEach(f => { if (formData.get(`finca_${f.id}`) === "on") assignedFincas.push(f.id!); });
+    
+    const payload = {
+      email: userEmail.toLowerCase().trim(),
+      nombre: userName,
+      rol: formData.get("rol"),
+      terceroId: selectedTercero !== "NONE" ? selectedTercero : null,
+      fincasAsignadas: assignedFincas,
+      permisos: { lectura: true, escritura: formData.get("rol") !== "Third_Party_Read", eliminar: false },
+      activo: true,
+      eliminado: false,
+      fechaCreacion: serverTimestamp(),
+      empresaId: empresaId,
+    };
+
     try {
-      await addDoc(collection(db, `empresas/${empresaId}/usuarios`), {
-        email: userEmail,
-        nombre: userName,
-        rol: formData.get("rol"),
-        terceroId: selectedTercero !== "NONE" ? selectedTercero : null,
-        fincasAsignadas: assignedFincas,
-        permisos: { lectura: formData.get("perm_read") === "on", escritura: formData.get("perm_write") === "on", eliminar: formData.get("perm_delete") === "on" },
-        activo: true,
-        eliminado: false,
-        fechaCreacion: serverTimestamp(),
-      });
-      toast({ title: "Acceso Creado" });
+      // 1. Guardar en la subcolección de la empresa (para vista de admin)
+      await addDoc(collection(db, `empresas/${empresaId}/usuarios`), payload);
+      
+      // 2. Guardar en la colección global de vinculaciones (para vista "Mis Haciendas" sin errores de índices)
+      const vinculacionId = `${userEmail.toLowerCase().trim()}_${empresaId}`;
+      await setDoc(doc(db, "vinculaciones", vinculacionId), payload);
+
+      toast({ title: "Acceso Creado Correctamente" });
       setIsCreateOpen(false);
+    } catch (error) {
+      console.error(error);
+      toast({ variant: "destructive", title: "Error al crear acceso" });
     } finally { setSaving(false); }
   };
 
@@ -86,15 +99,25 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
     const formData = new FormData(event.currentTarget);
     const assignedFincas: string[] = [];
     fincas.forEach(f => { if (formData.get(`edit_finca_${f.id}`) === "on") assignedFincas.push(f.id!); });
+    
+    const updates = {
+      rol: formData.get("rol"),
+      fincasAsignadas: assignedFincas,
+      activo: formData.get("activo") === "on",
+    };
+
     try {
-      await updateDoc(doc(db, `empresas/${empresaId}/usuarios`, editingUsuario.id), {
-        rol: formData.get("rol"),
-        fincasAsignadas: assignedFincas,
-        permisos: { lectura: formData.get("perm_read") === "on", escritura: formData.get("perm_write") === "on", eliminar: formData.get("perm_delete") === "on" },
-        activo: formData.get("activo") === "on",
-      });
+      await updateDoc(doc(db, `empresas/${empresaId}/usuarios`, editingUsuario.id), updates);
+      
+      // Actualizar también en vinculaciones
+      const vinculacionId = `${editingUsuario.email.toLowerCase().trim()}_${empresaId}`;
+      await updateDoc(doc(db, "vinculaciones", vinculacionId), updates);
+
       toast({ title: "Acceso Actualizado" });
       setIsEditOpen(false);
+    } catch (error) {
+      console.error(error);
+      toast({ variant: "destructive", title: "Error al actualizar" });
     } finally { setSaving(false); }
   };
 
@@ -112,7 +135,7 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
                 <Badge className="text-[9px] uppercase font-black" variant="secondary">{u.rol}</Badge>
               </CardHeader>
               <CardContent className="pt-2">
-                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setEditingUsuario(u); setIsEditOpen(true); }} disabled={isReadOnly && !isGlobalAdmin}><Edit className="w-3 h-3" /></Button>
+                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setEditingUsuario(u); setIsEditOpen(true); }} disabled={isReadOnly && !isGlobalAdmin}><Edit className="w-3" /></Button>
               </CardContent>
             </Card>
           ))}
@@ -129,27 +152,27 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
                 <Select value={selectedTercero} onValueChange={setSelectedTercero}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="NONE">Manual</SelectItem>
+                    <SelectItem value="NONE">Manual (Sin tercero)</SelectItem>
                     {terceros.map(t => <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>)}
                   </SelectContent>
                 </Select>
                 <Label>Nombre</Label><Input value={userName} onChange={e => setUserName(e.target.value)} required readOnly={selectedTercero !== "NONE"} />
-                <Label>Email</Label><Input value={userEmail} onChange={e => setUserEmail(e.target.value)} required readOnly={selectedTercero !== "NONE"} />
+                <Label>Email</Label><Input value={userEmail} onChange={e => setUserEmail(e.target.value)} type="email" required readOnly={selectedTercero !== "NONE"} />
                 <Label>Rol</Label>
-                <Select name="rol" defaultValue="Finca_Manager"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Company_Admin">Company Admin</SelectItem><SelectItem value="Finca_Manager">Finca Manager</SelectItem><SelectItem value="Third_Party_Read">Third Party Read</SelectItem></SelectContent></Select>
+                <Select name="rol" defaultValue="Finca_Manager"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Company_Admin">Company Admin</SelectItem><SelectItem value="Finca_Manager">Finca Manager</SelectItem><SelectItem value="Third_Party_Read">Invitado (Lectura)</SelectItem></SelectContent></Select>
               </div>
               <div className="space-y-4">
-                <Label>Fincas Asignadas</Label>
-                <div className="border rounded-xl p-4 h-64 overflow-y-auto">
+                <Label>Haciendas Disponibles</Label>
+                <div className="border rounded-xl p-4 h-64 overflow-y-auto bg-muted/10">
                   {fincas.map(f => (
-                    <div key={f.id} className="flex items-center space-x-2 mb-2">
-                      <Checkbox id={`finca_${f.id}`} name={`finca_${f.id}`} /><label htmlFor={`finca_${f.id}`} className="text-sm">{f.nombre}</label>
+                    <div key={f.id} className="flex items-center space-x-2 mb-3">
+                      <Checkbox id={`finca_${f.id}`} name={`finca_${f.id}`} /><label htmlFor={`finca_${f.id}`} className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">{f.nombre}</label>
                     </div>
                   ))}
                 </div>
               </div>
             </div>
-            <DialogFooter><Button type="submit" disabled={saving}>Habilitar</Button></DialogFooter>
+            <DialogFooter><Button type="submit" disabled={saving}>{saving ? "Habilitando..." : "Habilitar Acceso"}</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
@@ -158,12 +181,12 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
         <DialogContent className="sm:max-w-[650px]">
           {editingUsuario && (
             <form onSubmit={handleUpdate}>
-              <DialogHeader><DialogTitle>Editar Acceso: {editingUsuario.nombre}</DialogTitle></DialogHeader>
+              <DialogHeader><DialogTitle>Ajustar Acceso: {editingUsuario.nombre}</DialogTitle></DialogHeader>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
                 <div className="space-y-4">
                   <Label>Rol</Label>
-                  <Select name="rol" defaultValue={editingUsuario.rol}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Company_Admin">Company Admin</SelectItem><SelectItem value="Finca_Manager">Finca Manager</SelectItem><SelectItem value="Third_Party_Read">Third Party Read</SelectItem></SelectContent></Select>
-                  <div className="flex items-center space-x-2 pt-4"><Checkbox id="activo_user" name="activo" defaultChecked={editingUsuario.activo} /><Label htmlFor="activo_user">Usuario Habilitado</Label></div>
+                  <Select name="rol" defaultValue={editingUsuario.rol}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Company_Admin">Company Admin</SelectItem><SelectItem value="Finca_Manager">Finca Manager</SelectItem><SelectItem value="Third_Party_Read">Invitado (Lectura)</SelectItem></SelectContent></Select>
+                  <div className="flex items-center space-x-2 pt-4"><Checkbox id="activo_user" name="activo" defaultChecked={editingUsuario.activo} /><Label htmlFor="activo_user">Usuario Activo</Label></div>
                 </div>
                 <div className="space-y-4">
                   <Label>Fincas Asignadas</Label>
@@ -176,7 +199,7 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
                   </div>
                 </div>
               </div>
-              <DialogFooter><Button type="submit" disabled={saving}>Actualizar</Button></DialogFooter>
+              <DialogFooter><Button type="submit" disabled={saving}>Guardar Cambios</Button></DialogFooter>
             </form>
           )}
         </DialogContent>

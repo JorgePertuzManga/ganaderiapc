@@ -32,8 +32,13 @@ service cloud.firestore {
       allow write: if isGlobalAdmin();
     }
 
-    // Regla para soportar collectionGroup en 'usuarios' (Necesario para Mis Fincas)
-    // Permite que un usuario busque en qué empresas está registrado comparando por su email
+    // Nueva colección de Vinculaciones para evitar errores de índices en collectionGroup
+    match /vinculaciones/{vinculacionId} {
+      allow read: if request.auth != null && (isGlobalAdmin() || resource.data.email == request.auth.token.email);
+      allow write: if isGlobalAdmin() || isBusinessman();
+    }
+
+    // Regla para soportar collectionGroup en 'usuarios' (Se mantiene por compatibilidad pero se recomienda vinculaciones)
     match /{path=**}/usuarios/{usuarioId} {
       allow read: if request.auth != null && (isGlobalAdmin() || resource.data.email == request.auth.token.email);
       allow write: if isGlobalAdmin();
@@ -46,7 +51,6 @@ service cloud.firestore {
       // Permitir lectura a gerentes y personal operativo invitado
       allow read: if request.auth != null && (isBusinessman() || isOperator());
 
-      // Módulo de Nómina - Restringido a Admin y Gerente
       match /nomina/{nominaId} {
         allow read, write: if isGlobalAdmin() || isBusinessman();
       }
