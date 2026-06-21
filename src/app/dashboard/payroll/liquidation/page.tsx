@@ -15,7 +15,7 @@ import { useToast } from "@/hooks/use-toast";
 import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
-import { Calculator, Briefcase, ShieldCheck, Edit, Trash2, Calendar, DollarSign, Filter, BadgeCheck } from "lucide-react";
+import { Calculator, Briefcase, ShieldCheck, Edit, Trash2, Calendar, DollarSign, Filter, BadgeCheck, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -25,8 +25,8 @@ export default function LiquidationPage() {
   const db = useFirestore();
   const { toast } = useToast();
   
-  // Empresa ID Dinámico (aquí fijo por el prototipo)
-  const empresaId = "6xLa1pEjoGcfDxiS9kIt";
+  // En un entorno real, el empresaId vendría del contexto del usuario/tenant
+  const empresaId = "6xLa1pEjoGcfDxiS9kIt"; 
   
   const { data: nominaRaw, loading: loadingNomina } = useCollection(`empresas/${empresaId}/nomina`);
   const { data: tercerosRaw } = useCollection(`empresas/${empresaId}/terceros`);
@@ -35,14 +35,18 @@ export default function LiquidationPage() {
 
   const globalConfig = globalConfigRaw as GlobalConfig;
   const nomina = (nominaRaw as NominaRegistro[]).sort((a, b) => b.año - a.año || b.mes - a.mes);
-  const terceros = tercerosRaw as Tercero[];
-  const fincas = fincasRaw as Finca[];
+  const terceros = (tercerosRaw as Tercero[]).filter(t => t.activo);
+  const fincas = (fincasRaw as Finca[]).filter(f => f.activo);
 
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState("ALL");
   const [monthFilter, setMonthFilter] = useState("ALL");
+  const [periodoTypeFilter, setPeriodoTypeFilter] = useState("ALL");
+  const [fincaFilter, setFincaFilter] = useState("ALL");
+  
+  // Paginación por defecto en 5 registros como se solicitó
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
   
   const [isNominaOpen, setIsNominaOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -54,18 +58,23 @@ export default function LiquidationPage() {
     terceroId: "",
     fincaId: "",
     salario: 0,
-    dias: 30,
+    dias: 15,
     otrosIngresos: 0,
     otrosDescuentos: 0,
     año: new Date().getFullYear(),
     mes: new Date().getMonth() + 1,
-    periodo: "MES" as const,
-    estado: "BORRADOR" as const
+    periodo: "Q1" as 'Q1' | 'Q2' | 'MES',
+    estado: "BORRADOR" as 'BORRADOR' | 'APROBADO' | 'PAGADO'
   });
 
   useEffect(() => {
     if (globalConfig && isNominaOpen && !isEditOpen) {
-      setFormData(prev => ({ ...prev, salario: globalConfig.smmlv || 1300000 }));
+      setFormData(prev => ({ 
+        ...prev, 
+        salario: globalConfig.smmlv || 1300000,
+        año: new Date().getFullYear(),
+        mes: new Date().getMonth() + 1
+      }));
     }
   }, [globalConfig, isNominaOpen, isEditOpen]);
 
@@ -119,7 +128,8 @@ export default function LiquidationPage() {
     const sena = basicoProporcional * (config.pctSena / 100);
     const icbf = basicoProporcional * (config.pctICBF / 100);
 
-    const costoTotal = devengado + prima + cesantias + intCesantias + vacaciones + saludPatron + pensionPatron + arl + ccf + sena + icbf;
+    const costoCarga = prima + cesantias + intCesantias + vacaciones + saludPatron + pensionPatron + arl + ccf + sena + icbf;
+    const costoTotal = devengado + costoCarga;
 
     return { 
       basicoProporcional, auxTransProporcional, saludEmp, pensionEmp, devengado, neto, 
@@ -135,14 +145,22 @@ export default function LiquidationPage() {
       const matchesSearch = n.terceroNombre?.toLowerCase().includes(search.toLowerCase());
       const matchesYear = yearFilter === "ALL" || n.año.toString() === yearFilter;
       const matchesMonth = monthFilter === "ALL" || n.mes.toString() === monthFilter;
-      return matchesSearch && matchesYear && matchesMonth;
+      const matchesPeriodo = periodoTypeFilter === "ALL" || n.periodo === periodoTypeFilter;
+      const matchesFinca = fincaFilter === "ALL" || n.fincaId === fincaFilter;
+      return matchesSearch && matchesYear && matchesMonth && matchesPeriodo && matchesFinca;
     });
-  }, [nomina, search, yearFilter, monthFilter]);
+  }, [nomina, search, yearFilter, monthFilter, periodoTypeFilter, fincaFilter]);
 
   const paginatedNomina = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredNomina.slice(start, start + pageSize);
   }, [filteredNomina, currentPage, pageSize]);
+
+  const availableYears = useMemo(() => {
+    const years = Array.from(new Set(nomina.map(n => n.año.toString())));
+    if (years.length === 0) years.push(new Date().getFullYear().toString());
+    return years.sort((a, b) => b.localeCompare(a));
+  }, [nomina]);
 
   const handleSave = async (isEdit: boolean) => {
     setSaving(true);
@@ -191,8 +209,7 @@ export default function LiquidationPage() {
         },
         netoPagar: calculated.neto,
         costoTotalEmpresa: calculated.costoTotal,
-        // Opción B: Congelación de parámetros legales
-        configSnapshot: globalConfig,
+        configSnapshot: globalConfig || null,
         fechaProceso: isEdit ? selectedRecord?.fechaProceso || serverTimestamp() : serverTimestamp(),
         ultimaActualizacion: serverTimestamp()
       };
@@ -203,7 +220,7 @@ export default function LiquidationPage() {
         setIsEditOpen(false);
       } else {
         await addDoc(collection(db, `empresas/${empresaId}/nomina`), payload);
-        toast({ title: "Nómina Registrada con Snapshot Legal" });
+        toast({ title: "Nómina Registrada Exitosamente" });
         setIsNominaOpen(false);
       }
     } finally { setSaving(false); }
@@ -222,33 +239,50 @@ export default function LiquidationPage() {
   const meses = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-in-up">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-headline font-bold text-primary">Liquidación Periódica</h1>
           <p className="text-muted-foreground">Emisión de colillas y registro de egresos por mano de obra.</p>
         </div>
-        <Button onClick={() => setIsNominaOpen(true)} className="bg-secondary hover:bg-secondary/90 text-white font-bold gap-2">
+        <Button onClick={() => setIsNominaOpen(true)} className="bg-primary hover:bg-secondary text-white font-bold gap-2 h-11 px-6 rounded-xl">
           <Calculator className="w-4 h-4" /> Nueva Liquidación
         </Button>
       </div>
 
-      <Card className="border-none shadow-sm overflow-hidden">
-        <DataTableFilterBar searchValue={search} onSearchChange={setSearch} onClear={() => { setSearch(""); setYearFilter("ALL"); setMonthFilter("ALL"); }}>
+      <Card className="border-none shadow-sm overflow-hidden bg-white">
+        <DataTableFilterBar 
+          searchValue={search} 
+          onSearchChange={setSearch} 
+          placeholder="Buscar por nombre del colaborador..."
+          onClear={() => { 
+            setSearch(""); 
+            setYearFilter("ALL"); 
+            setMonthFilter("ALL"); 
+            setPeriodoTypeFilter("ALL");
+            setFincaFilter("ALL");
+          }}
+        >
           <Select value={yearFilter} onValueChange={setYearFilter}>
-            <SelectTrigger className="w-[100px] h-9 text-xs font-bold"><SelectValue placeholder="Año" /></SelectTrigger>
-            <SelectContent><SelectItem value="ALL">Años</SelectItem><SelectItem value="2024">2024</SelectItem><SelectItem value="2023">2023</SelectItem></SelectContent>
+            <SelectTrigger className="w-[100px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Año" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Años</SelectItem>
+              {availableYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
+            </SelectContent>
           </Select>
           <Select value={monthFilter} onValueChange={setMonthFilter}>
-            <SelectTrigger className="w-[120px] h-9 text-xs font-bold"><SelectValue placeholder="Mes" /></SelectTrigger>
-            <SelectContent><SelectItem value="ALL">Meses</SelectItem>{meses.map((m, i) => <SelectItem key={i} value={(i+1).toString()}>{m}</SelectItem>)}</SelectContent>
+            <SelectTrigger className="w-[120px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Mes" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Meses</SelectItem>
+              {meses.map((m, i) => <SelectItem key={i} value={(i+1).toString()}>{m}</SelectItem>)}
+            </SelectContent>
           </Select>
         </DataTableFilterBar>
 
         <Table>
           <TableHeader className="bg-muted/30">
             <TableRow>
-              <TableHead className="text-[10px] uppercase font-black">Periodo / Estado</TableHead>
+              <TableHead className="text-[10px] uppercase font-black py-4">Periodo / Estado</TableHead>
               <TableHead className="text-[10px] uppercase font-black">Colaborador</TableHead>
               <TableHead className="text-right text-[10px] uppercase font-black">Neto a Pagar</TableHead>
               <TableHead className="text-right text-[10px] uppercase font-black">Costo Empresa</TableHead>
@@ -257,19 +291,32 @@ export default function LiquidationPage() {
           </TableHeader>
           <TableBody>
             {paginatedNomina.map(n => (
-              <TableRow key={n.id} className="text-xs">
-                <TableCell>
-                  <div className="flex flex-col gap-1">
-                    <span className="font-data font-bold">{meses[n.mes-1]} {n.año} - {n.periodo}</span>
-                    <Badge variant="outline" className={cn("text-[9px] w-fit", n.estado === 'PAGADO' ? 'text-secondary border-secondary/20 bg-secondary/5' : 'text-accent border-accent/20 bg-accent/5')}>
+              <TableRow key={n.id} className="group hover:bg-muted/10 transition-colors">
+                <TableCell className="py-5">
+                  <div className="flex flex-col gap-1.5">
+                    <span className="font-data font-bold text-primary text-sm flex items-center gap-1.5">
+                      <Calendar className="w-3 h-3 opacity-40" />
+                      {n.año}-{n.mes}-{n.periodo}
+                    </span>
+                    <Badge variant="outline" className={cn(
+                      "text-[9px] w-fit font-black tracking-widest px-2 h-5", 
+                      n.estado === 'PAGADO' ? 'text-secondary border-secondary/20 bg-secondary/5' : 
+                      n.estado === 'APROBADO' ? 'text-primary border-primary/20 bg-primary/5' :
+                      'text-accent border-accent/20 bg-accent/5'
+                    )}>
                       {n.estado}
                     </Badge>
                   </div>
                 </TableCell>
                 <TableCell>
-                  <div className="flex flex-col">
-                    <span className="font-bold text-sm text-primary">{n.terceroNombre}</span>
-                    <span className="text-[10px] text-muted-foreground uppercase">{n.fincaNombre}</span>
+                  <div className="flex items-center gap-3">
+                    <div className="bg-muted/50 p-2 rounded-lg">
+                      <User className="w-4 h-4 text-muted-foreground" />
+                    </div>
+                    <div className="flex flex-col">
+                      <span className="font-bold text-sm text-foreground">{n.terceroNombre}</span>
+                      <span className="text-[10px] text-muted-foreground uppercase font-medium tracking-tight">{n.fincaNombre}</span>
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell className="text-right font-data font-bold text-secondary text-sm">
@@ -279,44 +326,58 @@ export default function LiquidationPage() {
                   ${(n.costoTotalEmpresa || 0).toLocaleString()}
                 </TableCell>
                 <TableCell>
-                  <div className="flex justify-center gap-1">
-                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setSelectedRecord(n); setIsEditOpen(true); }}><Edit className="w-3.5 h-3.5" /></Button>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => { setSelectedRecord(n); setIsDeleteAlertOpen(true); }}><Trash2 className="w-3.5 h-3.5" /></Button>
+                  <div className="flex justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 hover:bg-white hover:shadow-sm" onClick={() => { setSelectedRecord(n); setIsEditOpen(true); }}><Edit className="w-3.5 h-3.5" /></Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => { setSelectedRecord(n); setIsDeleteAlertOpen(true); }}><Trash2 className="w-3.5 h-3.5" /></Button>
                   </div>
                 </TableCell>
               </TableRow>
             ))}
+            {paginatedNomina.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={5} className="h-40 text-center text-muted-foreground italic">
+                  No se encontraron registros de nómina con los criterios actuales.
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
-        <DataTablePagination totalItems={filteredNomina.length} pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} onPageChange={setCurrentPage} />
+        <DataTablePagination 
+          totalItems={filteredNomina.length} 
+          pageSize={pageSize} 
+          onPageSizeChange={setPageSize} 
+          currentPage={currentPage} 
+          onPageChange={setCurrentPage} 
+          label="registros"
+        />
       </Card>
 
-      {/* DIALOGO DE LIQUIDACION */}
+      {/* DIALOGO DE LIQUIDACIÓN */}
       <Dialog open={isNominaOpen || isEditOpen} onOpenChange={(v) => { if(!v) { setIsNominaOpen(false); setIsEditOpen(false); } }}>
         <DialogContent className="sm:max-w-[850px] max-h-[90vh] overflow-y-auto">
           <form onSubmit={(e) => { e.preventDefault(); handleSave(isEditOpen); }}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-2xl font-headline">
                 <Calculator className="w-6 h-6 text-secondary" />
-                {isEditOpen ? 'Editar Liquidación' : 'Nueva Liquidación de Nómina'}
+                {isEditOpen ? 'Ajustar Liquidación' : 'Nueva Liquidación de Nómina'}
               </DialogTitle>
-              <DialogDescription>Cálculos de precisión con snapshot de parámetros legales.</DialogDescription>
+              <DialogDescription>Cálculos financieros automáticos con snapshot legal preventivo.</DialogDescription>
             </DialogHeader>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 py-6">
               <div className="lg:col-span-7 space-y-6">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Tercero</Label>
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-tighter">Colaborador (Tercero)</Label>
                     <Select value={formData.terceroId} onValueChange={(v) => setFormData({...formData, terceroId: v})} required disabled={isEditOpen}>
-                      <SelectTrigger className="h-11 border-primary/20"><SelectValue placeholder="Seleccione persona..." /></SelectTrigger>
+                      <SelectTrigger className="h-11"><SelectValue placeholder="Seleccione persona..." /></SelectTrigger>
                       <SelectContent>{terceros.map(t => <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Finca Actual</Label>
+                    <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-tighter">Hacienda / Finca</Label>
                     <Select value={formData.fincaId} onValueChange={(v) => setFormData({...formData, fincaId: v})} required>
-                      <SelectTrigger className="h-11 border-primary/20"><SelectValue placeholder="Seleccione finca..." /></SelectTrigger>
+                      <SelectTrigger className="h-11"><SelectValue placeholder="Seleccione finca..." /></SelectTrigger>
                       <SelectContent>{fincas.map(f => <SelectItem key={f.id} value={f.id!}>{f.nombre}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
@@ -328,15 +389,15 @@ export default function LiquidationPage() {
                   <div className="space-y-1">
                     <Label className="text-[10px] font-bold">Periodo</Label>
                     <Select value={formData.periodo} onValueChange={(v: any) => setFormData({...formData, periodo: v})}>
-                      <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                      <SelectContent><SelectItem value="Q1">Q1</SelectItem><SelectItem value="Q2">Q2</SelectItem><SelectItem value="MES">Mes</SelectItem></SelectContent>
+                      <SelectTrigger className="h-9 font-bold"><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="Q1">Q1 (1-15)</SelectItem><SelectItem value="Q2">Q2 (16-30)</SelectItem><SelectItem value="MES">Mes</SelectItem></SelectContent>
                     </Select>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-black text-primary">Salario Base Pactado</Label>
+                    <Label className="text-[10px] uppercase font-black text-primary">Salario Base (Mes)</Label>
                     <div className="relative"><DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" /><Input type="number" className="pl-9 h-11 font-data font-bold text-lg" value={formData.salario} onChange={e => setFormData({...formData, salario: Number(e.target.value)})} /></div>
                   </div>
                   <div className="space-y-1.5">
@@ -346,7 +407,7 @@ export default function LiquidationPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Otros Ingresos (Extras/Bonos)</Label><Input type="number" className="h-10" value={formData.otrosIngresos} onChange={e => setFormData({...formData, otrosIngresos: Number(e.target.value)})} /></div>
+                  <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Otros Ingresos</Label><Input type="number" className="h-10" value={formData.otrosIngresos} onChange={e => setFormData({...formData, otrosIngresos: Number(e.target.value)})} /></div>
                   <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Otros Descuentos</Label><Input type="number" className="h-10" value={formData.otrosDescuentos} onChange={e => setFormData({...formData, otrosDescuentos: Number(e.target.value)})} /></div>
                 </div>
 
@@ -354,53 +415,52 @@ export default function LiquidationPage() {
                   <Label className="text-[10px] uppercase font-black text-accent">Estado de Liquidación</Label>
                   <Select value={formData.estado} onValueChange={(v: any) => setFormData({...formData, estado: v})}>
                     <SelectTrigger className="h-10 font-bold"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="BORRADOR">Borrador</SelectItem><SelectItem value="APROBADO">Aprobado</SelectItem><SelectItem value="PAGADO">Pagado (Cierre Financiero)</SelectItem></SelectContent>
+                    <SelectContent><SelectItem value="BORRADOR">Borrador</SelectItem><SelectItem value="APROBADO">Aprobado</SelectItem><SelectItem value="PAGADO">Pagado (Conciliado)</SelectItem></SelectContent>
                   </Select>
                 </div>
               </div>
 
-              <div className="lg:col-span-5 flex flex-col gap-4">
-                <div className="bg-secondary p-5 rounded-2xl text-white shadow-lg border-b-4 border-secondary/50">
+              <div className="lg:col-span-5 space-y-4">
+                <div className="bg-secondary p-5 rounded-2xl text-white shadow-lg relative overflow-hidden">
+                  <DollarSign className="absolute -bottom-4 -right-4 w-24 h-24 opacity-10" />
                   <p className="text-[10px] uppercase font-black text-white/70 mb-1 tracking-widest">Neto a Pagar</p>
                   <p className="text-4xl font-data font-bold">${calculated.neto.toLocaleString()}</p>
                 </div>
-                <div className="bg-primary p-5 rounded-2xl text-white shadow-lg border-b-4 border-primary/50">
+                <div className="bg-primary p-5 rounded-2xl text-white shadow-lg relative overflow-hidden">
+                  <TrendingUp className="absolute -bottom-4 -right-4 w-24 h-24 opacity-10" />
                   <p className="text-[10px] uppercase font-black text-white/70 mb-1 tracking-widest">Costo Total Empresa</p>
                   <p className="text-4xl font-data font-bold">${calculated.costoTotal.toLocaleString()}</p>
-                  <p className="text-[9px] mt-2 opacity-60 italic">Incluye sueldo + prestaciones + seg. social + parafiscales.</p>
                 </div>
 
                 <Accordion type="single" collapsible className="w-full space-y-2">
                   <AccordionItem value="prestaciones" className="border rounded-xl bg-white px-4">
                     <AccordionTrigger className="text-[11px] uppercase font-black text-primary hover:no-underline py-3">
-                      <div className="flex items-center gap-2"><Briefcase className="w-4 h-4 text-accent" /> Provisiones Prestacionales</div>
+                      <div className="flex items-center gap-2"><Briefcase className="w-4 h-4 text-accent" /> Prestaciones</div>
                     </AccordionTrigger>
-                    <AccordionContent className="space-y-2 pb-4 text-xs font-medium border-t border-dashed pt-3">
-                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Prima (8.33%):</span><span className="font-bold text-primary">${calculated.prestaciones.prima.toLocaleString()}</span></div>
-                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Cesantías (8.33%):</span><span className="font-bold text-primary">${calculated.prestaciones.cesantias.toLocaleString()}</span></div>
-                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Int. Cesantías (1%):</span><span className="font-bold text-primary">${calculated.prestaciones.intCesantias.toLocaleString()}</span></div>
-                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Vacaciones (4.17%):</span><span className="font-bold text-primary">${calculated.prestaciones.vacaciones.toLocaleString()}</span></div>
+                    <AccordionContent className="space-y-2 pb-4 text-xs font-medium pt-3">
+                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Prima:</span><span className="font-bold text-primary">${calculated.prestaciones.prima.toLocaleString()}</span></div>
+                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Cesantías:</span><span className="font-bold text-primary">${calculated.prestaciones.cesantias.toLocaleString()}</span></div>
+                      <div className="flex justify-between items-center"><span className="text-muted-foreground">Vacaciones:</span><span className="font-bold text-primary">${calculated.prestaciones.vacaciones.toLocaleString()}</span></div>
                     </AccordionContent>
                   </AccordionItem>
                   <AccordionItem value="seguridad" className="border rounded-xl bg-white px-4">
                     <AccordionTrigger className="text-[11px] uppercase font-black text-primary hover:no-underline py-3">
                       <div className="flex items-center gap-2"><ShieldCheck className="w-4 h-4 text-secondary" /> Seg. Social & Parafiscales</div>
                     </AccordionTrigger>
-                    <AccordionContent className="space-y-2 pb-4 text-xs font-medium border-t border-dashed pt-3">
+                    <AccordionContent className="space-y-2 pb-4 text-xs font-medium pt-3">
                       <div className="flex justify-between items-center"><span className="text-muted-foreground">Pensión Patrón:</span><span className="font-bold text-primary">${calculated.seguridadSocial.pensionPatron.toLocaleString()}</span></div>
                       <div className="flex justify-between items-center"><span className="text-muted-foreground">Salud Patrón:</span><span className="font-bold text-primary">${calculated.seguridadSocial.saludPatron.toLocaleString()}</span></div>
-                      <div className="flex justify-between items-center"><span className="text-muted-foreground">ARL:</span><span className="font-bold text-primary">${calculated.seguridadSocial.arl.toLocaleString()}</span></div>
-                      <div className="flex justify-between items-center pt-2 border-t mt-2 text-secondary"><span className="font-bold">Total Parafiscales:</span><span className="font-black">${(calculated.parafiscales.ccf + calculated.parafiscales.sena + calculated.parafiscales.icbf).toLocaleString()}</span></div>
+                      <div className="flex justify-between items-center border-t border-dashed pt-2 mt-2 text-secondary font-black"><span className="uppercase">Total Parafiscales:</span><span>${(calculated.parafiscales.ccf + calculated.parafiscales.sena + calculated.parafiscales.icbf).toLocaleString()}</span></div>
                     </AccordionContent>
                   </AccordionItem>
                 </Accordion>
                 
                 {globalConfig && (
-                  <div className="bg-muted/30 p-3 rounded-xl border border-primary/10 flex items-center gap-3">
+                  <div className="bg-muted/50 p-3 rounded-xl border border-primary/10 flex items-center gap-3">
                     <BadgeCheck className="w-5 h-5 text-secondary" />
                     <div>
-                      <p className="text-[10px] font-black uppercase text-primary">Snapshot Legal Activo</p>
-                      <p className="text-[9px] text-muted-foreground">SMMLV: ${globalConfig.smmlv.toLocaleString()} | Aux: ${globalConfig.auxTransporte.toLocaleString()}</p>
+                      <p className="text-[10px] font-black uppercase text-primary leading-none mb-1">Snapshot Legal Activo</p>
+                      <p className="text-[9px] text-muted-foreground leading-tight">Cálculos basados en SMMLV de ${globalConfig.smmlv.toLocaleString()}</p>
                     </div>
                   </div>
                 )}
@@ -408,9 +468,9 @@ export default function LiquidationPage() {
             </div>
 
             <DialogFooter className="gap-2 border-t pt-4">
-              <Button type="button" variant="outline" onClick={() => { setIsNominaOpen(false); setIsEditOpen(false); }}>Cancelar</Button>
-              <Button type="submit" className="bg-secondary hover:bg-secondary/90 font-bold px-10" disabled={saving}>
-                {saving ? "Procesando..." : (isEditOpen ? "Actualizar Liquidación" : "Confirmar y Registrar")}
+              <Button type="button" variant="ghost" onClick={() => { setIsNominaOpen(false); setIsEditOpen(false); }}>Cerrar</Button>
+              <Button type="submit" className="bg-primary hover:bg-secondary font-bold px-10 min-w-[200px]" disabled={saving}>
+                {saving ? "Procesando..." : (isEditOpen ? "Actualizar Registro" : "Confirmar y Liquidar")}
               </Button>
             </DialogFooter>
           </form>
@@ -421,7 +481,7 @@ export default function LiquidationPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar registro de nómina?</AlertDialogTitle>
-            <AlertDialogDescription>Esta acción eliminará el histórico financiero de <strong>{selectedRecord?.terceroNombre}</strong> para el periodo {selectedRecord?.año}-{selectedRecord?.mes}. Esta acción no se puede deshacer.</AlertDialogDescription>
+            <AlertDialogDescription>Esta acción borrará el histórico financiero de <strong>{selectedRecord?.terceroNombre}</strong>. No es posible deshacer esta operación.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Volver</AlertDialogCancel>
