@@ -62,6 +62,22 @@
         "potrerosAsignados": { "type": "array" }
       }
     },
+    "Categoria": {
+      "title": "Categoría Animal",
+      "description": "Catálogo global para la clasificación biométrica y productiva de los animales.",
+      "properties": {
+        "abreviatura": { "type": "string" },
+        "nombre": { "type": "string" },
+        "sexo": { "enum": ["MACHO", "HEMBRA", "AMBOS"] },
+        "edadMinimaMeses": { "type": "number" },
+        "edadMaximaMeses": { "type": "number" },
+        "pesoMinimoKg": { "type": "number" },
+        "pesoMaximoKg": { "type": "number" },
+        "proposito": { "enum": ["LECHE", "CARNE", "DOBLE PROPÓSITO"] },
+        "activo": { "type": "boolean" },
+        "orden": { "type": "number" }
+      }
+    },
     "Tercero": {
       "title": "Tercero",
       "description": "Personas o sociedades relacionadas con la empresa.",
@@ -77,6 +93,10 @@
     "providers": ["password"]
   },
   "firestore": {
+    "/categorias": {
+      "schema": "#/backend/entities/Categoria",
+      "description": "Catálogo global de categorías de hato."
+    },
     "/empresas/{empresaId}/fincas/{fincaId}/potreros": {
       "schema": "#/backend/entities/Potrero",
       "description": "Potreros de la finca."
