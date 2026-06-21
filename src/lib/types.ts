@@ -167,7 +167,7 @@ export interface UsuarioEmpresa {
   activo: boolean;
   eliminado?: boolean;
   fechaCreacion: string | Timestamp;
-  empresaId: string; // ID de la empresa vinculada
+  empresaId: string; 
 }
 
 export interface FincaConfiguracion {
@@ -185,7 +185,6 @@ export interface FincaConfiguracion {
   divisorIndiceVaca: number;
 }
 
-// NUEVOS TIPOS PARA POTREROS
 export type TipoPotrero = 
   | 'LECHE' 
   | 'ENGORDE' 
@@ -235,6 +234,32 @@ export interface Potrero {
   diasEntradaAnimal?: number;
   diasDescanso?: number;
   estadoCercas?: EstadoCercas;
+  empresaId: string;
+  fincaId: string;
+  activo: boolean;
+  fechaRegistro: string | Timestamp;
+  ultimaActualizacion: string | Timestamp;
+}
+
+// NUEVOS TIPOS PARA LOTES
+export type ControlDe = 'LECHE' | 'CARNE';
+
+export interface AsignacionPotrero {
+  potreroId: string;
+  nombre: string;
+  fechaAsignacion: string | Timestamp;
+  activo: boolean;
+  fechaFin?: string | Timestamp;
+}
+
+export interface Lote {
+  id?: string;
+  codigo: number;
+  nombre: string;
+  fechaCreacion: string | Timestamp;
+  controlDe: ControlDe;
+  detalle?: string;
+  potrerosAsignados: AsignacionPotrero[];
   empresaId: string;
   fincaId: string;
   activo: boolean;

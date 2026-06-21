@@ -37,6 +37,17 @@
         "estadoCercas": { "enum": ["BUENAS", "MALAS", "REGULARES", "VIEJAS", "NUEVAS", "NO HAY", "EN REPARACIÓN", "FRAUDADAS"] }
       }
     },
+    "Lote": {
+      "title": "Lote",
+      "description": "Agrupaciones de animales con propósitos productivos.",
+      "properties": {
+        "codigo": { "type": "number" },
+        "nombre": { "type": "string" },
+        "controlDe": { "enum": ["LECHE", "CARNE"] },
+        "activo": { "type": "boolean" },
+        "potrerosAsignados": { "type": "array" }
+      }
+    },
     "Tercero": {
       "title": "Tercero",
       "description": "Personas o sociedades relacionadas con la empresa.",
