@@ -46,7 +46,16 @@ export default function LiquidationPage() {
   const { data: globalConfigRaw } = useDoc('configuracion/global');
 
   const globalConfig = globalConfigRaw as GlobalConfig;
-  const nomina = (nominaRaw as NominaRegistro[]).sort((a, b) => b.año - a.año || b.mes - a.mes);
+  
+  // Ordenamiento seguro de nómina
+  const nomina = useMemo(() => {
+    return (nominaRaw as NominaRegistro[]).sort((a, b) => {
+      const yearDiff = (b.año || 0) - (a.año || 0);
+      if (yearDiff !== 0) return yearDiff;
+      return (b.mes || 0) - (a.mes || 0);
+    });
+  }, [nominaRaw]);
+
   const terceros = (tercerosRaw as Tercero[]).filter(t => t.activo);
   const fincas = (fincasRaw as Finca[]).filter(f => f.activo);
 
@@ -55,7 +64,6 @@ export default function LiquidationPage() {
   const [monthFilter, setMonthFilter] = useState("ALL");
   const [periodoTypeFilter, setPeriodoTypeFilter] = useState("ALL");
   
-  // Paginación por defecto en 5 registros
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   
@@ -96,10 +104,10 @@ export default function LiquidationPage() {
         fincaId: selectedRecord.fincaId,
         salario: selectedRecord.salarioBasico,
         dias: selectedRecord.diasTrabajados,
-        otrosIngresos: selectedRecord.ingresos.otrosIngresos,
-        otrosDescuentos: selectedRecord.deducciones.otrosDescuentos,
-        año: selectedRecord.año,
-        mes: selectedRecord.mes,
+        otrosIngresos: selectedRecord.ingresos?.otrosIngresos || 0,
+        otrosDescuentos: selectedRecord.deducciones?.otrosDescuentos || 0,
+        año: selectedRecord.año || new Date().getFullYear(),
+        mes: selectedRecord.mes || (new Date().getMonth() + 1),
         periodo: selectedRecord.periodo,
         estado: selectedRecord.estado
       });
@@ -154,8 +162,8 @@ export default function LiquidationPage() {
   const filteredNomina = useMemo(() => {
     return nomina.filter(n => {
       const matchesSearch = n.terceroNombre?.toLowerCase().includes(search.toLowerCase());
-      const matchesYear = yearFilter === "ALL" || n.año.toString() === yearFilter;
-      const matchesMonth = monthFilter === "ALL" || n.mes.toString() === monthFilter;
+      const matchesYear = yearFilter === "ALL" || n.año?.toString() === yearFilter;
+      const matchesMonth = monthFilter === "ALL" || n.mes?.toString() === monthFilter;
       const matchesPeriodo = periodoTypeFilter === "ALL" || n.periodo === periodoTypeFilter;
       return matchesSearch && matchesYear && matchesMonth && matchesPeriodo;
     });
@@ -167,7 +175,11 @@ export default function LiquidationPage() {
   }, [filteredNomina, currentPage, pageSize]);
 
   const availableYears = useMemo(() => {
-    const years = Array.from(new Set(nomina.map(n => n.año.toString())));
+    const yearsSet = new Set<string>();
+    nomina.forEach(n => {
+      if (n.año) yearsSet.add(n.año.toString());
+    });
+    const years = Array.from(yearsSet);
     if (years.length === 0) years.push(new Date().getFullYear().toString());
     return years.sort((a, b) => b.localeCompare(a));
   }, [nomina]);
@@ -314,7 +326,7 @@ export default function LiquidationPage() {
                   <div className="flex flex-col gap-1.5">
                     <span className="font-data font-bold text-primary text-sm flex items-center gap-1.5">
                       <Calendar className="w-3 h-3 opacity-40" />
-                      {n.año}-{n.mes}-{n.periodo}
+                      {(n.año || '')}-{(n.mes || '')}-{n.periodo}
                     </span>
                     <Badge variant="outline" className={cn(
                       "text-[9px] w-fit font-black tracking-widest px-2 h-5", 

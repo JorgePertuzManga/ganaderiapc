@@ -37,8 +37,7 @@ export default function PayrollDashboard() {
   const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   
   // En un sistema real, necesitaríamos saber a qué empresa pertenece el gerente.
-  // Por ahora, si es Global Admin, puede ver todo. Si no, asumimos una empresa fija o la detectamos.
-  const empresaId = "6xLa1pEjoGcfDxiS9kIt"; // ID de ejemplo, debería ser dinámico basado en el perfil
+  const empresaId = "6xLa1pEjoGcfDxiS9kIt"; 
   
   const { data: nominaRaw, loading: loadingNomina } = useCollection(`empresas/${empresaId}/nomina`);
   const { data: fincasRaw } = useCollection(`empresas/${empresaId}/fincas`);
@@ -51,7 +50,7 @@ export default function PayrollDashboard() {
 
   const filteredData = useMemo(() => {
     return nomina.filter(n => {
-      const matchesYear = yearFilter === "ALL" || n.año.toString() === yearFilter;
+      const matchesYear = yearFilter === "ALL" || n.año?.toString() === yearFilter;
       const matchesFinca = fincaFilter === "ALL" || n.fincaId === fincaFilter;
       return matchesYear && matchesFinca;
     });
@@ -116,6 +115,7 @@ export default function PayrollDashboard() {
               <SelectContent>
                 <SelectItem value="2024">2024</SelectItem>
                 <SelectItem value="2023">2023</SelectItem>
+                <SelectItem value="ALL">Todos</SelectItem>
               </SelectContent>
             </Select>
           </div>
