@@ -287,12 +287,12 @@ export default function LotesPage() {
                       {l.potrerosAsignados && l.potrerosAsignados.length > 0 ? (
                         <>
                           {l.potrerosAsignados.slice(0, 2).map(p => (
-                            <Badge key={p.potreroId} variant="secondary" className="text-[9px] font-bold h-5 bg-muted/50">
+                            <Badge key={p.potreroId} variant="secondary" className="text-[9px] font-bold h-5 bg-muted/50 text-primary border-primary/10">
                               {p.nombre}
                             </Badge>
                           ))}
                           {l.potrerosAsignados.length > 2 && (
-                            <Badge variant="outline" className="text-[9px] font-black h-5 border-dashed">
+                            <Badge variant="outline" className="text-[9px] font-black h-5 border-dashed border-primary/20 text-primary">
                               +{l.potrerosAsignados.length - 2} más
                             </Badge>
                           )}
@@ -308,7 +308,7 @@ export default function LotesPage() {
                   <TableCell>
                     <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingLote(l); setIsEditOpen(true); }} disabled={isReadOnly}><Edit className="w-3.5 h-3.5" /></Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => handleDelete(l)} disabled={isReadOnly}><Trash2 className="w-3.5 h-3.5" /></Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => handleDelete(l)} disabled={isReadOnly || (l.cargaActual || 0) > 0}><Trash2 className="w-3.5 h-3.5" /></Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -347,17 +347,17 @@ export default function LotesPage() {
                   <p className="text-[9px] uppercase font-bold text-muted-foreground flex items-center gap-1"><Layers className="w-2.5 h-2.5" /> Potreros Asignados</p>
                   <div className="flex flex-wrap gap-1">
                     {l.potrerosAsignados?.slice(0, 3).map(p => (
-                      <Badge key={p.potreroId} variant="outline" className="text-[8px] font-bold h-4">{p.nombre}</Badge>
+                      <Badge key={p.potreroId} variant="outline" className="text-[8px] font-bold h-4 border-primary/20 text-primary bg-primary/5">{p.nombre}</Badge>
                     ))}
                     {l.potrerosAsignados && l.potrerosAsignados.length > 3 && (
-                      <span className="text-[9px] font-bold text-muted-foreground">+{l.potrerosAsignados.length - 3} más</span>
+                      <span className="text-[9px] font-bold text-primary">+{l.potrerosAsignados.length - 3} más</span>
                     )}
                     {(!l.potrerosAsignados || l.potrerosAsignados.length === 0) && <span className="text-[10px] italic text-muted-foreground">Ninguno</span>}
                   </div>
                 </div>
                 <div className="flex justify-end gap-2">
                   <Button variant="outline" size="sm" className="h-9 px-4 font-bold" onClick={() => { setEditingLote(l); setIsEditOpen(true); }} disabled={isReadOnly}>Editar</Button>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive bg-destructive/5" onClick={() => handleDelete(l)} disabled={isReadOnly}><Trash2 className="w-4 h-4" /></Button>
+                  <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive bg-destructive/5" onClick={() => handleDelete(l)} disabled={isReadOnly || (l.cargaActual || 0) > 0}><Trash2 className="w-4 h-4" /></Button>
                 </div>
               </CardContent>
             </Card>
