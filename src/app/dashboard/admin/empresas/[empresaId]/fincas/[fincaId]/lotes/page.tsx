@@ -117,12 +117,16 @@ export default function LotesPage() {
     setSaving(true);
     const formData = new FormData(event.currentTarget);
     
+    // Firestore no permite FieldValue.serverTimestamp() dentro de arreglos.
+    // Usamos Timestamp.now() para la fecha de asignación en cada objeto del arreglo.
+    const now = Timestamp.now();
+    
     const potrerosAsignados: AsignacionPotrero[] = selectedPotreros.map(id => {
       const p = potreros.find(pot => pot.id === id);
       return {
         potreroId: id,
         nombre: p?.nombre || "N/A",
-        fechaAsignacion: serverTimestamp(),
+        fechaAsignacion: now,
         activo: true
       };
     });
@@ -154,7 +158,8 @@ export default function LotesPage() {
         setIsCreateOpen(false);
       }
     } catch (e) {
-      toast({ variant: "destructive", title: "Error al guardar" });
+      console.error("Error al guardar lote:", e);
+      toast({ variant: "destructive", title: "Error al guardar", description: "Ocurrió un error al intentar procesar la solicitud." });
     } finally {
       setSaving(false);
     }
@@ -162,7 +167,6 @@ export default function LotesPage() {
 
   const handleDelete = async (l: Lote) => {
     if (isReadOnly) return;
-    // En el futuro aquí validaremos si el lote tiene animales asignados
     if (!confirm(`¿Seguro que deseas eliminar el lote "${l.nombre}"? Esta acción no se puede deshacer.`)) return;
     try {
       await deleteDoc(doc(db, `empresas/${empresaId}/fincas/${fincaId}/lotes`, l.id!));
@@ -191,9 +195,9 @@ export default function LotesPage() {
     <div className="space-y-8 animate-fade-in-up">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <button onClick={() => router.back()} className="p-2 rounded-full bg-white shadow-sm hover:bg-muted transition-colors">
-            <ArrowLeft className="w-5 h-5 text-primary" />
-          </button>
+          <Button variant="ghost" size="icon" onClick={() => router.back()} className="rounded-full bg-white shadow-sm">
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
           <div>
             <h1 className="text-3xl font-headline font-bold text-primary">Lotes: {finca?.nombre}</h1>
             <p className="text-sm text-muted-foreground font-medium">Agrupación productiva de animales.</p>
