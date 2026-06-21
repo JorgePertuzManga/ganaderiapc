@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -21,7 +20,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState("manager");
+  const [role, setRole] = useState("Businessman");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const auth = useAuth();
@@ -141,14 +140,14 @@ export default function RegisterPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="role">Tipo de Perfil</Label>
-              <Select onValueChange={setRole} defaultValue="manager">
+              <Select onValueChange={setRole} defaultValue="Businessman">
                 <SelectTrigger>
                   <SelectValue placeholder="Seleccione su rol" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="manager">Manager (Propietario)</SelectItem>
-                  <SelectItem value="rancher">Ganadero (Acceso Manager)</SelectItem>
-                  <SelectItem value="employee">Empleado (Acceso Limitado)</SelectItem>
+                  <SelectItem value="Businessman">Businessman (Propietario)</SelectItem>
+                  <SelectItem value="Rancher">Rancher (Acceso Manager)</SelectItem>
+                  <SelectItem value="Employee">Employee (Acceso Limitado)</SelectItem>
                 </SelectContent>
               </Select>
             </div>

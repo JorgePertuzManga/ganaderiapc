@@ -1,9 +1,7 @@
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Función para verificar si el usuario es administrador global
-    // Se unifica al valor exacto 'Administrator' según requerimiento de producto.
     function isGlobalAdmin() {
       let userDoc = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
       return request.auth != null && userDoc.role == 'Administrator';
@@ -28,7 +26,7 @@ service cloud.firestore {
       match /fincas/{fincaId} {
         allow read, write: if isGlobalAdmin();
         allow read: if request.auth != null && (
-          get(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)).data.rol == 'ADMIN' ||
+          get(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)).data.rol == 'Company_Admin' ||
           fincaId in get(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)).data.fincasAsignadas
         );
 

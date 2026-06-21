@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -509,7 +508,7 @@ export default function EmpresaDetailPage() {
                           <div className="flex justify-between">
                             <CardTitle className="text-sm font-bold truncate max-w-[120px]">{u.nombre}</CardTitle>
                             <div className="flex flex-col items-end gap-1">
-                              <Badge className="text-[9px] uppercase font-black" variant="secondary">{u.rol}</Badge>
+                              <Badge className="text-[9px] uppercase font-black" variant="secondary">{u.rol.replace(/_/g, ' ')}</Badge>
                               {!u.activo && <Badge variant="destructive" className="text-[8px]">Inactivo</Badge>}
                               {u.eliminado && <Badge variant="outline" className="text-[8px] text-destructive border-destructive">Eliminado</Badge>}
                             </div>
@@ -561,12 +560,12 @@ export default function EmpresaDetailPage() {
                 <Label>Email</Label>
                 <Input value={userEmail} onChange={e => setUserEmail(e.target.value)} required readOnly={selectedTerceroForUser !== "NONE"} />
                 <Label>Rol</Label>
-                <Select name="rol" defaultValue="FINCA_MANAGER">
+                <Select name="rol" defaultValue="Finca_Manager">
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="ADMIN">ADMIN</SelectItem>
-                    <SelectItem value="FINCA_MANAGER">FINCA_MANAGER</SelectItem>
-                    <SelectItem value="TERCERO_READ">LECTURA</SelectItem>
+                    <SelectItem value="Company_Admin">Company Admin</SelectItem>
+                    <SelectItem value="Finca_Manager">Finca Manager</SelectItem>
+                    <SelectItem value="Third_Party_Read">Third Party Read</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -611,9 +610,9 @@ export default function EmpresaDetailPage() {
                   <Select name="rol" defaultValue={editingUsuario.rol}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="ADMIN">ADMIN</SelectItem>
-                      <SelectItem value="FINCA_MANAGER">FINCA_MANAGER</SelectItem>
-                      <SelectItem value="TERCERO_READ">LECTURA</SelectItem>
+                      <SelectItem value="Company_Admin">Company Admin</SelectItem>
+                      <SelectItem value="Finca_Manager">Finca Manager</SelectItem>
+                      <SelectItem value="Third_Party_Read">Third Party Read</SelectItem>
                     </SelectContent>
                   </Select>
                   <div className="flex items-center space-x-2 py-4">

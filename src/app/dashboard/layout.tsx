@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -131,13 +130,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   ];
 
   const roleLabels: Record<string, string> = {
-    Administrator: "Administrador Global",
-    manager: "Gerente de Empresa",
-    rancher: "Ganadero",
-    employee: "Empleado"
+    Administrator: "Administrator",
+    Businessman: "Businessman",
+    Rancher: "Rancher",
+    Employee: "Employee"
   };
   
-  const currentRoleLabel = roleLabels[profile.role] || profile.role || "Usuario";
+  const currentRoleLabel = roleLabels[profile.role] || profile.role || "User";
 
   return (
     <SidebarProvider defaultOpen={true}>

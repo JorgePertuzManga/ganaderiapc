@@ -39,16 +39,16 @@
   },
   "firestore": {
     "/users/{userId}": {
-      "description": "Perfiles globales de usuario. Los roles 'admin' o 'Administrator' permiten gestionar la colección /empresas."
+      "description": "Perfiles globales de usuario. El rol 'Administrator' permite gestionar la colección /empresas."
     },
     "/empresas/{empresaId}": {
-      "description": "REGLAS: Lectura/Escritura permitida si el usuario es administrador global (rol admin o Administrator)."
+      "description": "REGLAS: Lectura/Escritura permitida si el usuario es administrador global (rol Administrator)."
     },
     "/empresas/{empresaId}/fincas/{fincaId}": {
-      "description": "REGLAS: Acceso basado en fincasAsignadas del usuario dentro de la empresa o rol de administrador."
+      "description": "REGLAS: Acceso basado en fincasAsignadas del usuario dentro de la empresa o rol Company_Admin."
     },
     "/empresas/{empresaId}/terceros/{terceroId}": {
-      "description": "REGLAS: Gestión de socios y personal por parte del administrador de la empresa."
+      "description": "REGLAS: Gestión de socios y personal por parte del Company_Admin de la empresa."
     }
   }
 }

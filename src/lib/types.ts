@@ -83,7 +83,7 @@ export interface UsuarioEmpresa {
   usuarioId: string;
   email: string;
   nombre: string;
-  rol: 'ADMIN' | 'FINCA_MANAGER' | 'TERCERO_READ';
+  rol: 'Company_Admin' | 'Finca_Manager' | 'Third_Party_Read';
   terceroId?: string;
   fincasAsignadas: string[];
   permisos: {
