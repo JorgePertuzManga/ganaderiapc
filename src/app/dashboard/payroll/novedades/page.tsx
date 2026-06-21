@@ -51,7 +51,7 @@ export default function NovedadesPage() {
   const [typeFilter, setTypeFilter] = useState("ALL");
   
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
   
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -65,7 +65,6 @@ export default function NovedadesPage() {
       
       try {
         const email = user.email.toLowerCase().trim();
-        // 1. Buscar vinculación específica del usuario (prioritario para Finca_Manager)
         const q = query(collection(db, "vinculaciones"), where("email", "==", email), where("activo", "==", true));
         const snap = await getDocs(q);
         
@@ -74,11 +73,10 @@ export default function NovedadesPage() {
           setEmpresaId(vData.empresaId);
           setAssignedFincaIds(vData.fincasAsignadas || []);
         } else if (profile?.role === 'Administrator') {
-          // 2. Si es Admin Global y no tiene vinculación manual, tomar la primera empresa
           const companiesSnap = await getDocs(query(collection(db, "empresas"), limit(1)));
           if (!companiesSnap.empty) {
             setEmpresaId(companiesSnap.docs[0].id);
-            setAssignedFincaIds([]); // El Admin ve todo
+            setAssignedFincaIds([]); 
           }
         }
       } catch (e) {
@@ -130,7 +128,6 @@ export default function NovedadesPage() {
       const matchesYear = yearFilter === "ALL" || n.año?.toString() === yearFilter;
       const matchesMonth = monthFilter === "ALL" || n.mes?.toString() === monthFilter;
       
-      // Filtrar por fincas permitidas si no es admin global sin restricciones
       const isFincaAllowed = isGlobalAdmin && assignedFincaIds.length === 0 ? true : assignedFincaIds.includes(n.fincaId);
       if (!isFincaAllowed) return false;
 
