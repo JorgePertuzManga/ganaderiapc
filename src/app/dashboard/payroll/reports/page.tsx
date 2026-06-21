@@ -16,7 +16,7 @@ import {
   Building2
 } from "lucide-react";
 import { query, collection, where, getDocs, limit } from "firebase/firestore";
-import { UsuarioEmpresa, NominaRegistro, Finca, Tercero } from "@/lib/types";
+import { UsuarioEmpresa, NominaRegistro, Finca, Tercero, Empresa } from "@/lib/types";
 import { AccessDeniedState } from "@/components/AccessDeniedState";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
@@ -68,6 +68,7 @@ export default function PayrollReportsPage() {
     checkAccess();
   }, [user, db, profile]);
 
+  const { data: empresaData } = useDoc(empresaId ? `empresas/${empresaId}` : null);
   const { data: fincasRaw } = useCollection(empresaId ? `empresas/${empresaId}/fincas` : null);
   const isGlobalAdmin = profile?.role === 'Administrator';
 
@@ -80,8 +81,10 @@ export default function PayrollReportsPage() {
   }, [fincasRaw, isGlobalAdmin, assignedFincaIds]);
 
   const handlePrintColillas = async () => {
-    if (!empresaId) return;
+    if (!empresaId || !empresaData) return;
+    const empresa = empresaData as Empresa;
     setIsGenerating(true);
+    
     try {
       let q = query(
         collection(db, `empresas/${empresaId}/nomina`),
@@ -107,53 +110,126 @@ export default function PayrollReportsPage() {
       const html = `
         <html>
           <head>
-            <title>Colillas de Pago - ${month}/${year}</title>
+            <title>Colillas de Pago - ${empresa.razonSocial}</title>
             <style>
-              body { font-family: sans-serif; padding: 20px; color: #333; }
-              .stub { border: 2px solid #000; padding: 20px; margin-bottom: 40px; page-break-inside: avoid; }
-              .header { display: flex; justify-content: space-between; border-bottom: 1px solid #ccc; padding-bottom: 10px; margin-bottom: 15px; }
-              .title { font-size: 18px; font-weight: bold; text-transform: uppercase; }
-              .grid { display: grid; grid-template-cols: 1fr 1fr; gap: 10px; font-size: 12px; }
-              .table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-              .table th, .table td { border: 1px solid #eee; padding: 8px; text-align: left; font-size: 11px; }
-              .total-row { background: #f9f9f9; font-weight: bold; }
-              .footer { margin-top: 30px; display: flex; justify-content: space-between; }
-              .signature { border-top: 1px solid #000; width: 200px; text-align: center; font-size: 10px; padding-top: 5px; margin-top: 40px; }
+              body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; color: #1a1a1a; line-height: 1.4; }
+              @media print {
+                body { padding: 0; }
+                .stub { page-break-after: always; border: 1px solid #ccc; }
+              }
+              .stub { border: 1px solid #e2e8f0; padding: 30px; margin-bottom: 40px; background: #fff; }
+              .membrete { text-align: center; border-bottom: 2px solid #1b4d3e; padding-bottom: 15px; margin-bottom: 20px; }
+              .empresa-name { font-size: 20px; font-weight: 800; color: #1b4d3e; text-transform: uppercase; margin: 0; }
+              .empresa-nit { font-size: 12px; color: #64748b; margin-top: 4px; font-weight: bold; }
+              .doc-title { font-size: 14px; font-weight: bold; margin-top: 10px; background: #f1f5f9; display: inline-block; padding: 4px 12px; border-radius: 4px; }
+              
+              .info-grid { display: grid; grid-template-cols: 1fr 1fr; gap: 15px; font-size: 11px; margin-bottom: 20px; }
+              .info-item { border-bottom: 1px solid #f1f5f9; padding: 4px 0; }
+              .info-label { font-weight: bold; color: #64748b; text-transform: uppercase; font-size: 9px; }
+              
+              .table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+              .table th { background: #f8fafc; border: 1px solid #e2e8f0; padding: 8px; text-align: left; font-size: 10px; text-transform: uppercase; }
+              .table td { border: 1px solid #e2e8f0; padding: 8px; font-size: 11px; }
+              
+              .total-row { background: #f8fafc; font-weight: bold; }
+              .neto-box { margin-top: 20px; text-align: right; }
+              .neto-value { font-size: 18px; font-weight: 800; background: #1b4d3e; color: #fff; padding: 8px 20px; border-radius: 4px; display: inline-block; }
+              
+              .signatures { margin-top: 50px; display: grid; grid-template-cols: 1fr 1fr; gap: 60px; }
+              .sig-line { border-top: 1px solid #000; text-align: center; font-size: 10px; padding-top: 5px; font-weight: bold; }
+              
+              .footer-tag { margin-top: 30px; font-size: 8px; color: #94a3b8; text-align: left; border-top: 1px dashed #e2e8f0; padding-top: 10px; }
             </style>
           </head>
           <body>
             ${records.map(r => `
               <div class="stub">
-                <div class="header">
-                  <div class="title">Comprobante de Pago de Nómina</div>
-                  <div style="text-align: right; font-size: 10px;">Periodo: ${r.año}-${r.mes}-${r.periodo}</div>
+                <div class="membrete">
+                  <h1 class="empresa-name">${empresa.razonSocial}</h1>
+                  <div class="empresa-nit">NIT: ${empresa.nit}</div>
+                  <div class="doc-title">COMPROBANTE DE PAGO DE NÓMINA</div>
                 </div>
-                <div class="grid">
-                  <div><strong>Colaborador:</strong> ${r.terceroNombre}</div>
-                  <div><strong>Hacienda:</strong> ${r.fincaNombre}</div>
-                  <div><strong>Sueldo Básico:</strong> $${r.salarioBasico.toLocaleString()}</div>
-                  <div><strong>Días Trabajados:</strong> ${r.diasTrabajados}</div>
+
+                <div class="info-grid">
+                  <div class="info-item">
+                    <div class="info-label">Colaborador</div>
+                    <div style="font-size: 13px; font-weight: bold;">${r.terceroNombre}</div>
+                  </div>
+                  <div class="info-item">
+                    <div class="info-label">Hacienda / Finca</div>
+                    <div style="font-weight: 600;">${r.fincaNombre}</div>
+                  </div>
+                  <div class="info-item">
+                    <div class="info-label">Periodo Liquidado</div>
+                    <div>${r.año} - Mes ${r.mes} - ${r.periodo}</div>
+                  </div>
+                  <div class="info-item">
+                    <div class="info-label">Sueldo Base / Días</div>
+                    <div>$${r.salarioBasico.toLocaleString()} / ${r.diasTrabajados} días laborados</div>
+                  </div>
                 </div>
+
                 <table class="table">
                   <thead>
-                    <tr><th>Concepto</th><th style="text-align: right;">Ingresos</th><th style="text-align: right;">Deducciones</th></tr>
+                    <tr>
+                      <th>Descripción Concepto</th>
+                      <th style="text-align: right;">Ingresos (+)</th>
+                      <th style="text-align: right;">Deducciones (-)</th>
+                    </tr>
                   </thead>
                   <tbody>
-                    <tr><td>Sueldo Devengado</td><td style="text-align: right;">$${(r.ingresos?.sueldoDevengado || 0).toLocaleString()}</td><td></td></tr>
-                    <tr><td>Auxilio Transporte</td><td style="text-align: right;">$${(r.ingresos?.auxilioTransporte || 0).toLocaleString()}</td><td></td></tr>
-                    ${(r.ingresos?.otrosIngresos || 0) > 0 ? `<tr><td>Otros Ingresos / Extras</td><td style="text-align: right;">$${r.ingresos.otrosIngresos.toLocaleString()}</td><td></td></tr>` : ''}
-                    <tr><td>Salud Empleado</td><td></td><td style="text-align: right;">$${(r.deducciones?.saludEmpleado || 0).toLocaleString()}</td></tr>
-                    <tr><td>Pensión Empleado</td><td></td><td style="text-align: right;">$${(r.deducciones?.pensionEmpleado || 0).toLocaleString()}</td></tr>
-                    ${(r.deducciones?.otrosDescuentos || 0) > 0 ? `<tr><td>Otros Descuentos / Anticipos</td><td></td><td style="text-align: right;">$${r.deducciones.otrosDescuentos.toLocaleString()}</td></tr>` : ''}
-                    <tr class="total-row"><td>TOTALES</td><td style="text-align: right;">$${((r.ingresos?.sueldoDevengado || 0) + (r.ingresos?.auxilioTransporte || 0) + (r.ingresos?.otrosIngresos || 0)).toLocaleString()}</td><td style="text-align: right;">$${((r.deducciones?.saludEmpleado || 0) + (r.deducciones?.pensionEmpleado || 0) + (r.deducciones?.otrosDescuentos || 0)).toLocaleString()}</td></tr>
+                    <tr>
+                      <td>Sueldo Básico Devengado</td>
+                      <td style="text-align: right;">$${(r.ingresos?.sueldoDevengado || 0).toLocaleString()}</td>
+                      <td></td>
+                    </tr>
+                    <tr>
+                      <td>Auxilio de Transporte</td>
+                      <td style="text-align: right;">$${(r.ingresos?.auxilioTransporte || 0).toLocaleString()}</td>
+                      <td></td>
+                    </tr>
+                    ${(r.ingresos?.otrosIngresos || 0) > 0 ? `
+                    <tr>
+                      <td>Horas Extras / Bonificaciones</td>
+                      <td style="text-align: right;">$${r.ingresos.otrosIngresos.toLocaleString()}</td>
+                      <td></td>
+                    </tr>` : ''}
+                    <tr>
+                      <td>Aporte Salud Empleado (4%)</td>
+                      <td></td>
+                      <td style="text-align: right;">$${(r.deducciones?.saludEmpleado || 0).toLocaleString()}</td>
+                    </tr>
+                    <tr>
+                      <td>Aporte Pensión Empleado (4%)</td>
+                      <td></td>
+                      <td style="text-align: right;">$${(r.deducciones?.pensionEmpleado || 0).toLocaleString()}</td>
+                    </tr>
+                    ${(r.deducciones?.otrosDescuentos || 0) > 0 ? `
+                    <tr>
+                      <td>Anticipos / Otros Descuentos</td>
+                      <td></td>
+                      <td style="text-align: right;">$${r.deducciones.otrosDescuentos.toLocaleString()}</td>
+                    </tr>` : ''}
+                    <tr class="total-row">
+                      <td>TOTALES</td>
+                      <td style="text-align: right;">$${((r.ingresos?.sueldoDevengado || 0) + (r.ingresos?.auxilioTransporte || 0) + (r.ingresos?.otrosIngresos || 0)).toLocaleString()}</td>
+                      <td style="text-align: right;">$${((r.deducciones?.saludEmpleado || 0) + (r.deducciones?.pensionEmpleado || 0) + (r.deducciones?.otrosDescuentos || 0)).toLocaleString()}</td>
+                    </tr>
                   </tbody>
                 </table>
-                <div style="margin-top: 15px; text-align: right;">
-                  <span style="font-size: 16px; font-weight: bold; background: #eee; padding: 5px 15px;">NETO A PAGAR: $${(r.netoPagar || 0).toLocaleString()}</span>
+
+                <div class="neto-box">
+                  <div style="font-size: 9px; font-weight: bold; color: #1b4d3e; margin-bottom: 5px; text-transform: uppercase;">Total Neto Recibido</div>
+                  <div class="neto-value">$${(r.netoPagar || 0).toLocaleString()}</div>
                 </div>
-                <div class="footer">
-                  <div class="signature">Firma del Empleador</div>
-                  <div class="signature">Firma del Trabajador / C.C.</div>
+
+                <div class="signatures">
+                  <div class="sig-line">FIRMA EMPLEADOR</div>
+                  <div class="sig-line">RECIBÍ CONFORME (TRABAJADOR)</div>
+                </div>
+
+                <div class="footer-tag">
+                  Generado con GanaderíaPC - Sistema de Gestión Ganadera de Precisión
                 </div>
               </div>
             `).join('')}
@@ -163,7 +239,12 @@ export default function PayrollReportsPage() {
 
       printWindow.document.write(html);
       printWindow.document.close();
-      printWindow.print();
+      
+      // Esperar a que el contenido cargue antes de imprimir para evitar about:blank
+      setTimeout(() => {
+        printWindow.print();
+      }, 500);
+
     } catch (e) {
       console.error(e);
       toast({ variant: "destructive", title: "Error", description: "No se pudieron generar las colillas." });
@@ -190,7 +271,6 @@ export default function PayrollReportsPage() {
         return;
       }
 
-      // Traer terceros para la identificación
       const tSnap = await getDocs(collection(db, `empresas/${empresaId}/terceros`));
       const tercerosMap = new Map();
       tSnap.docs.forEach(d => {
