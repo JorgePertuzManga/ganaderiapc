@@ -15,7 +15,19 @@ import { useToast } from "@/hooks/use-toast";
 import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
-import { Calculator, Briefcase, ShieldCheck, Edit, Trash2, Calendar, DollarSign, Filter, BadgeCheck, User } from "lucide-react";
+import { 
+  Calculator, 
+  Briefcase, 
+  ShieldCheck, 
+  Edit, 
+  Trash2, 
+  Calendar, 
+  DollarSign, 
+  Filter, 
+  BadgeCheck, 
+  User,
+  TrendingUp 
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -42,9 +54,8 @@ export default function LiquidationPage() {
   const [yearFilter, setYearFilter] = useState("ALL");
   const [monthFilter, setMonthFilter] = useState("ALL");
   const [periodoTypeFilter, setPeriodoTypeFilter] = useState("ALL");
-  const [fincaFilter, setFincaFilter] = useState("ALL");
   
-  // Paginación por defecto en 5 registros como se solicitó
+  // Paginación por defecto en 5 registros
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   
@@ -146,10 +157,9 @@ export default function LiquidationPage() {
       const matchesYear = yearFilter === "ALL" || n.año.toString() === yearFilter;
       const matchesMonth = monthFilter === "ALL" || n.mes.toString() === monthFilter;
       const matchesPeriodo = periodoTypeFilter === "ALL" || n.periodo === periodoTypeFilter;
-      const matchesFinca = fincaFilter === "ALL" || n.fincaId === fincaFilter;
-      return matchesSearch && matchesYear && matchesMonth && matchesPeriodo && matchesFinca;
+      return matchesSearch && matchesYear && matchesMonth && matchesPeriodo;
     });
-  }, [nomina, search, yearFilter, monthFilter, periodoTypeFilter, fincaFilter]);
+  }, [nomina, search, yearFilter, monthFilter, periodoTypeFilter]);
 
   const paginatedNomina = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -243,9 +253,9 @@ export default function LiquidationPage() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-headline font-bold text-primary">Liquidación Periódica</h1>
-          <p className="text-muted-foreground">Emisión de colillas y registro de egresos por mano de obra.</p>
+          <p className="text-muted-foreground">Gestión financiera de colillas de pago y costos operativos.</p>
         </div>
-        <Button onClick={() => setIsNominaOpen(true)} className="bg-primary hover:bg-secondary text-white font-bold gap-2 h-11 px-6 rounded-xl">
+        <Button onClick={() => setIsNominaOpen(true)} className="bg-primary hover:bg-secondary text-white font-bold gap-2 h-11 px-6 rounded-xl shadow-md">
           <Calculator className="w-4 h-4" /> Nueva Liquidación
         </Button>
       </div>
@@ -260,7 +270,6 @@ export default function LiquidationPage() {
             setYearFilter("ALL"); 
             setMonthFilter("ALL"); 
             setPeriodoTypeFilter("ALL");
-            setFincaFilter("ALL");
           }}
         >
           <Select value={yearFilter} onValueChange={setYearFilter}>
@@ -275,6 +284,15 @@ export default function LiquidationPage() {
             <SelectContent>
               <SelectItem value="ALL">Meses</SelectItem>
               {meses.map((m, i) => <SelectItem key={i} value={(i+1).toString()}>{m}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={periodoTypeFilter} onValueChange={setPeriodoTypeFilter}>
+            <SelectTrigger className="w-[120px] h-9 text-[10px] font-black uppercase"><SelectValue placeholder="Periodo" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todo Periodo</SelectItem>
+              <SelectItem value="Q1">Quincena 1</SelectItem>
+              <SelectItem value="Q2">Quincena 2</SelectItem>
+              <SelectItem value="MES">Mes Completo</SelectItem>
             </SelectContent>
           </Select>
         </DataTableFilterBar>
@@ -371,14 +389,14 @@ export default function LiquidationPage() {
                     <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-tighter">Colaborador (Tercero)</Label>
                     <Select value={formData.terceroId} onValueChange={(v) => setFormData({...formData, terceroId: v})} required disabled={isEditOpen}>
                       <SelectTrigger className="h-11"><SelectValue placeholder="Seleccione persona..." /></SelectTrigger>
-                      <SelectContent>{terceros.map(t => <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>)}</SelectContent>
+                      <SelectContent>{terceros.map(t => <SelectItem value={t.id!} key={t.id}>{t.nombreCompleto}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-tighter">Hacienda / Finca</Label>
                     <Select value={formData.fincaId} onValueChange={(v) => setFormData({...formData, fincaId: v})} required>
                       <SelectTrigger className="h-11"><SelectValue placeholder="Seleccione finca..." /></SelectTrigger>
-                      <SelectContent>{fincas.map(f => <SelectItem key={f.id} value={f.id!}>{f.nombre}</SelectItem>)}</SelectContent>
+                      <SelectContent>{fincas.map(f => <SelectItem value={f.id!} key={f.id}>{f.nombre}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                 </div>
