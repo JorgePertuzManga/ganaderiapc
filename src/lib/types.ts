@@ -92,6 +92,7 @@ export interface UsuarioEmpresa {
     eliminar: boolean;
   };
   activo: boolean;
+  eliminado?: boolean; // Borrado lógico exclusivo del administrador
   fechaCreacion: string | Timestamp;
   ultimoAcceso: string | Timestamp;
 }

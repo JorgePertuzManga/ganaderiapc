@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { useDoc, useCollection, useFirestore } from "@/firebase";
+import { useDoc, useCollection, useFirestore, useUser } from "@/firebase";
 import { Empresa, Finca, Tercero, FincaConfiguracion, UsuarioEmpresa } from "@/lib/types";
 import { useParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -30,7 +30,8 @@ import {
   Search,
   UserPlus,
   AlertTriangle,
-  FilterX
+  FilterX,
+  Trash2
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -58,7 +59,11 @@ export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
   const db = useFirestore();
   const { toast } = useToast();
+  const { user: currentUser } = useUser();
+  const { data: userProfile } = useDoc(currentUser ? `users/${currentUser.uid}` : null);
   
+  const isGlobalAdmin = userProfile?.role?.toLowerCase() === 'administrator' || userProfile?.role?.toLowerCase() === 'admin';
+
   const { data: empresa, loading: loadingEmpresa } = useDoc(`empresas/${empresaId}`);
   const { data: fincasRaw, loading: loadingFincas } = useCollection(`empresas/${empresaId}/fincas`);
   const { data: tercerosRaw, loading: loadingTerceros } = useCollection(`empresas/${empresaId}/terceros`);
@@ -84,6 +89,9 @@ export default function EmpresaDetailPage() {
   const [isFincaOpen, setIsFincaOpen] = useState(false);
   const [isTerceroOpen, setIsTerceroOpen] = useState(false);
   const [isUsuarioOpen, setIsUsuarioOpen] = useState(false);
+  const [isEditUsuarioOpen, setIsEditUsuarioOpen] = useState(false);
+  const [editingUsuario, setEditingUsuario] = useState<UsuarioEmpresa | null>(null);
+
   const [selectedTerceroForUser, setSelectedTerceroForUser] = useState<string>("NONE");
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
@@ -131,8 +139,14 @@ export default function EmpresaDetailPage() {
   }, [filteredTerceros, currentPageTerceros, pageSizeTerceros]);
 
   const filteredUsuarios = useMemo(() => {
-    return (usuariosRaw as UsuarioEmpresa[] || []).filter(u => u.nombre?.toLowerCase().includes(searchUsuarios.toLowerCase()) || u.email?.toLowerCase().includes(searchUsuarios.toLowerCase()));
-  }, [usuariosRaw, searchUsuarios]);
+    return (usuariosRaw as UsuarioEmpresa[] || []).filter(u => {
+      // Si el usuario está eliminado, solo el admin global puede verlo
+      if (u.eliminado && !isGlobalAdmin) return false;
+      
+      const matchesSearch = u.nombre?.toLowerCase().includes(searchUsuarios.toLowerCase()) || u.email?.toLowerCase().includes(searchUsuarios.toLowerCase());
+      return matchesSearch;
+    });
+  }, [usuariosRaw, searchUsuarios, isGlobalAdmin]);
 
   const paginatedUsuarios = useMemo(() => {
     const start = (currentPageUsuarios - 1) * pageSizeUsuarios;
@@ -296,10 +310,50 @@ export default function EmpresaDetailPage() {
         fincasAsignadas: assignedFincas,
         permisos: { lectura: formData.get("perm_read") === "on", escritura: formData.get("perm_write") === "on", eliminar: formData.get("perm_delete") === "on" },
         activo: true,
+        eliminado: false,
         fechaCreacion: serverTimestamp(),
       });
       toast({ title: "Permisos Creados" });
       setIsUsuarioOpen(false);
+    } finally { setSaving(false); }
+  };
+
+  const handleUpdateUsuario = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingUsuario?.id) return;
+    setSaving(true);
+    const formData = new FormData(event.currentTarget);
+    const assignedFincas: string[] = [];
+    (fincasRaw || []).forEach(f => { if (formData.get(`edit_finca_${f.id}`) === "on") assignedFincas.push(f.id!); });
+    
+    try {
+      await updateDoc(doc(db, `empresas/${empresaId}/usuarios`, editingUsuario.id), {
+        rol: formData.get("rol"),
+        fincasAsignadas: assignedFincas,
+        permisos: { 
+          lectura: formData.get("perm_read") === "on", 
+          escritura: formData.get("perm_write") === "on", 
+          eliminar: formData.get("perm_delete") === "on" 
+        },
+        activo: formData.get("activo") === "on",
+      });
+      toast({ title: "Permisos Actualizados" });
+      setIsEditUsuarioOpen(false);
+    } finally { setSaving(false); }
+  };
+
+  const handleDeleteUsuario = async () => {
+    if (!isGlobalAdmin || !editingUsuario?.id) return;
+    if (!confirm("¿Está seguro de eliminar este acceso? El usuario no podrá ver la información de esta empresa.")) return;
+    
+    setSaving(true);
+    try {
+      await updateDoc(doc(db, `empresas/${empresaId}/usuarios`, editingUsuario.id), {
+        eliminado: true,
+        activo: false
+      });
+      toast({ title: "Usuario Eliminado" });
+      setIsEditUsuarioOpen(false);
     } finally { setSaving(false); }
   };
 
@@ -348,7 +402,7 @@ export default function EmpresaDetailPage() {
             <TabsList className="w-full justify-start bg-transparent border-b rounded-none h-12 p-0 gap-8">
               <TabsTrigger value="fincas" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-0"><Map className="w-4 h-4 mr-2" /> Fincas ({(fincasRaw || []).length})</TabsTrigger>
               <TabsTrigger value="terceros" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-0"><Users2 className="w-4 h-4 mr-2" /> Terceros ({(tercerosRaw || []).length})</TabsTrigger>
-              <TabsTrigger value="usuarios" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-0"><Shield className="w-4 h-4 mr-2" /> Usuarios Empresa ({(usuariosRaw || []).length})</TabsTrigger>
+              <TabsTrigger value="usuarios" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-0"><Shield className="w-4 h-4 mr-2" /> Usuarios Empresa ({filteredUsuarios.length})</TabsTrigger>
             </TabsList>
 
             <TabsContent value="fincas" className="pt-6 space-y-6">
@@ -448,11 +502,32 @@ export default function EmpresaDetailPage() {
                 <div className="p-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {paginatedUsuarios.map(u => (
-                      <Card key={u.id} className="border-none shadow-sm bg-muted/5"><CardHeader className="pb-2"><div className="flex justify-between">
-                        <CardTitle className="text-sm font-bold truncate max-w-[120px]">{u.nombre}</CardTitle>
-                        <Badge className="text-[9px] uppercase font-black" variant="secondary">{u.rol}</Badge>
-                      </div><CardDescription className="text-xs truncate">{u.email}</CardDescription></CardHeader>
-                      <CardContent className="space-y-4"><div className="flex gap-2">{u.permisos.lectura && <Badge variant="outline" className="text-[8px]">Leer</Badge>}{u.permisos.escritura && <Badge variant="outline" className="text-[8px]">Escribir</Badge>}</div><div className="pt-2 border-t flex justify-between items-center text-[10px] text-muted-foreground"><p><Map className="w-3 h-3 inline mr-1" />{u.fincasAsignadas?.length || 0} Fincas</p><Button variant="ghost" size="icon" className="h-6 w-6" disabled><Edit className="w-3 h-3" /></Button></div></CardContent></Card>
+                      <Card key={u.id} className={cn("border-none shadow-sm bg-muted/5", u.eliminado && "opacity-60 border-destructive border-2")}>
+                        <CardHeader className="pb-2">
+                          <div className="flex justify-between">
+                            <CardTitle className="text-sm font-bold truncate max-w-[120px]">{u.nombre}</CardTitle>
+                            <div className="flex flex-col items-end gap-1">
+                              <Badge className="text-[9px] uppercase font-black" variant="secondary">{u.rol}</Badge>
+                              {!u.activo && <Badge variant="destructive" className="text-[8px]">Inactivo</Badge>}
+                              {u.eliminado && <Badge variant="outline" className="text-[8px] text-destructive border-destructive">Eliminado</Badge>}
+                            </div>
+                          </div>
+                          <CardDescription className="text-xs truncate">{u.email}</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div className="flex gap-2">
+                            {u.permisos.lectura && <Badge variant="outline" className="text-[8px]">Leer</Badge>}
+                            {u.permisos.escritura && <Badge variant="outline" className="text-[8px]">Escribir</Badge>}
+                            {u.permisos.eliminar && <Badge variant="outline" className="text-[8px] border-destructive text-destructive">Eliminar</Badge>}
+                          </div>
+                          <div className="pt-2 border-t flex justify-between items-center text-[10px] text-muted-foreground">
+                            <p><Map className="w-3 h-3 inline mr-1" />{u.fincasAsignadas?.length || 0} Fincas</p>
+                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setEditingUsuario(u); setIsEditUsuarioOpen(true); }} disabled={isReadOnly && !isGlobalAdmin}>
+                              <Edit className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
                     ))}
                     {paginatedUsuarios.length === 0 && <div className="col-span-full py-12 text-center text-muted-foreground italic">No hay permisos de usuario registrados.</div>}
                   </div>
@@ -464,11 +539,162 @@ export default function EmpresaDetailPage() {
         </div>
       </div>
 
-      <Dialog open={isUsuarioOpen} onOpenChange={setIsUsuarioOpen}><DialogContent className="sm:max-w-[650px]"><form onSubmit={handleCreateUsuario}><DialogHeader><DialogTitle>Configurar Acceso</DialogTitle></DialogHeader><div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6"><div className="space-y-4"><Label>Vincular Tercero</Label><Select value={selectedTerceroForUser} onValueChange={setSelectedTerceroForUser}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="NONE">Manual</SelectItem>{(tercerosRaw as Tercero[] || []).map(t => <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>)}</SelectContent></Select><Label>Nombre</Label><Input value={userName} onChange={e => setUserName(e.target.value)} required readOnly={selectedTerceroForUser !== "NONE"} /><Label>Email</Label><Input value={userEmail} onChange={e => setUserEmail(e.target.value)} required readOnly={selectedTerceroForUser !== "NONE"} /><Label>Rol</Label><Select name="rol" defaultValue="FINCA_MANAGER"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ADMIN">ADMIN</SelectItem><SelectItem value="FINCA_MANAGER">FINCA_MANAGER</SelectItem></SelectContent></Select></div><div className="space-y-4"><Label>Fincas</Label><div className="border rounded-xl p-4 h-64 overflow-y-auto">{(fincasRaw || []).map(f => <div key={f.id} className="flex items-center space-x-2"><Checkbox id={`finca_${f.id}`} name={`finca_${f.id}`} /><label htmlFor={`finca_${f.id}`} className="text-sm">{f.nombre}</label></div>)}</div></div></div><DialogFooter><Button type="button" variant="ghost" onClick={() => setIsUsuarioOpen(false)}>Cancelar</Button><Button type="submit" disabled={saving}>Habilitar</Button></DialogFooter></form></DialogContent></Dialog>
-      <Dialog open={isTerceroOpen} onOpenChange={setIsTerceroOpen}><DialogContent className="sm:max-w-[500px]"><form onSubmit={handleCreateTercero}><DialogHeader><DialogTitle>Nuevo Tercero</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><div className="grid grid-cols-2 gap-4"><div><Label>ID</Label><Input disabled value={nextInternoTercero} /></div><div><Label>Identificación</Label><Input name="identificacion" required /></div></div><div className="grid grid-cols-2 gap-4"><div><Label>Nombres</Label><Input name="nombres" required /></div><div><Label>Apellidos</Label><Input name="apellidos" required /></div></div><Label>Email</Label><Input name="email" type="email" /><Label>Relación</Label><Select name="relacion" required><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PROPIETARIO">Propietario</SelectItem><SelectItem value="SOCIO">Socio</SelectItem><SelectItem value="VETERINARIO">Veterinario</SelectItem><SelectItem value="MAYORDOMO">Mayordomo</SelectItem></SelectContent></Select><Label>Tipo</Label><Select name="tipo" defaultValue="PERSONA"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PERSONA">Persona</SelectItem><SelectItem value="SOCIEDAD">Sociedad</SelectItem></SelectContent></Select></div><DialogFooter><Button type="submit">Registrar</Button></DialogFooter></form></DialogContent></Dialog>
-      <Dialog open={isEditTerceroOpen} onOpenChange={setIsEditTerceroOpen}><DialogContent>{editingTercero && <form onSubmit={handleUpdateTercero}><DialogHeader><DialogTitle>Editar {editingTercero.nombreCompleto}</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Identificación</Label><Input name="identificacion" defaultValue={editingTercero.identificacion} /><Label>Nombres</Label><Input name="nombres" defaultValue={editingTercero.nombres} /><Label>Apellidos</Label><Input name="apellidos" defaultValue={editingTercero.apellidos} /><div className="flex items-center space-x-2"><Checkbox id="activo_ter" name="activo" defaultChecked={editingTercero.activo} /><Label htmlFor="activo_ter">Activo</Label></div></div><DialogFooter><Button type="submit">Guardar</Button></DialogFooter></form>}</DialogContent></Dialog>
+      {/* DIALOG: CREAR USUARIO */}
+      <Dialog open={isUsuarioOpen} onOpenChange={setIsUsuarioOpen}>
+        <DialogContent className="sm:max-w-[650px]">
+          <form onSubmit={handleCreateUsuario}>
+            <DialogHeader><DialogTitle>Configurar Acceso</DialogTitle></DialogHeader>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
+              <div className="space-y-4">
+                <Label>Vincular Tercero</Label>
+                <Select value={selectedTerceroForUser} onValueChange={setSelectedTerceroForUser}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="NONE">Manual</SelectItem>
+                    {(tercerosRaw as Tercero[] || []).map(t => <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Label>Nombre</Label>
+                <Input value={userName} onChange={e => setUserName(e.target.value)} required readOnly={selectedTerceroForUser !== "NONE"} />
+                <Label>Email</Label>
+                <Input value={userEmail} onChange={e => setUserEmail(e.target.value)} required readOnly={selectedTerceroForUser !== "NONE"} />
+                <Label>Rol</Label>
+                <Select name="rol" defaultValue="FINCA_MANAGER">
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ADMIN">ADMIN</SelectItem>
+                    <SelectItem value="FINCA_MANAGER">FINCA_MANAGER</SelectItem>
+                    <SelectItem value="TERCERO_READ">LECTURA</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-4">
+                <Label>Fincas Asignadas</Label>
+                <div className="border rounded-xl p-4 h-64 overflow-y-auto">
+                  {(fincasRaw || []).map(f => (
+                    <div key={f.id} className="flex items-center space-x-2 mb-2">
+                      <Checkbox id={`finca_${f.id}`} name={`finca_${f.id}`} />
+                      <label htmlFor={`finca_${f.id}`} className="text-sm">{f.nombre}</label>
+                    </div>
+                  ))}
+                </div>
+                <Label>Permisos Especiales</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="flex items-center gap-1"><Checkbox id="perm_read" name="perm_read" defaultChecked /><label className="text-[10px]">Leer</label></div>
+                  <div className="flex items-center gap-1"><Checkbox id="perm_write" name="perm_write" /><label className="text-[10px]">Escribir</label></div>
+                  <div className="flex items-center gap-1"><Checkbox id="perm_delete" name="perm_delete" /><label className="text-[10px]">Eliminar</label></div>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setIsUsuarioOpen(false)}>Cancelar</Button>
+              <Button type="submit" disabled={saving}>Habilitar</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIALOG: EDITAR USUARIO */}
+      <Dialog open={isEditUsuarioOpen} onOpenChange={setIsEditUsuarioOpen}>
+        <DialogContent className="sm:max-w-[650px]">
+          {editingUsuario && (
+            <form onSubmit={handleUpdateUsuario}>
+              <DialogHeader>
+                <DialogTitle>Editar Acceso: {editingUsuario.nombre}</DialogTitle>
+                <DialogDescription>{editingUsuario.email}</DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
+                <div className="space-y-4">
+                  <Label>Rol</Label>
+                  <Select name="rol" defaultValue={editingUsuario.rol}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ADMIN">ADMIN</SelectItem>
+                      <SelectItem value="FINCA_MANAGER">FINCA_MANAGER</SelectItem>
+                      <SelectItem value="TERCERO_READ">LECTURA</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <div className="flex items-center space-x-2 py-4">
+                    <Checkbox id="activo_user" name="activo" defaultChecked={editingUsuario.activo} />
+                    <Label htmlFor="activo_user">Usuario Habilitado</Label>
+                  </div>
+                  <div className="pt-6">
+                    <Label className="text-xs uppercase font-bold text-muted-foreground">Permisos</Label>
+                    <div className="space-y-2 mt-2">
+                      <div className="flex items-center gap-2"><Checkbox id="edit_perm_read" name="perm_read" defaultChecked={editingUsuario.permisos.lectura} /><Label htmlFor="edit_perm_read">Lectura</Label></div>
+                      <div className="flex items-center gap-2"><Checkbox id="edit_perm_write" name="perm_write" defaultChecked={editingUsuario.permisos.escritura} /><Label htmlFor="edit_perm_write">Escritura</Label></div>
+                      <div className="flex items-center gap-2"><Checkbox id="edit_perm_delete" name="perm_delete" defaultChecked={editingUsuario.permisos.eliminar} /><Label htmlFor="edit_perm_delete">Eliminar</Label></div>
+                    </div>
+                  </div>
+                </div>
+                <div className="space-y-4">
+                  <Label>Fincas Asignadas</Label>
+                  <div className="border rounded-xl p-4 h-64 overflow-y-auto">
+                    {(fincasRaw || []).map(f => (
+                      <div key={f.id} className="flex items-center space-x-2 mb-2">
+                        <Checkbox id={`edit_finca_${f.id}`} name={`edit_finca_${f.id}`} defaultChecked={editingUsuario.fincasAsignadas?.includes(f.id!)} />
+                        <label htmlFor={`edit_finca_${f.id}`} className="text-sm">{f.nombre}</label>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <DialogFooter className="flex justify-between items-center sm:justify-between">
+                <div>
+                  {isGlobalAdmin && (
+                    <Button type="button" variant="destructive" onClick={handleDeleteUsuario} disabled={saving}>
+                      <Trash2 className="w-4 h-4 mr-2" /> Eliminar Acceso
+                    </Button>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Button type="button" variant="ghost" onClick={() => setIsEditUsuarioOpen(false)}>Cancelar</Button>
+                  <Button type="submit" disabled={saving}>Actualizar</Button>
+                </div>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isTerceroOpen} onOpenChange={setIsTerceroOpen}><DialogContent className="sm:max-w-[500px]"><form onSubmit={handleCreateTercero}><DialogHeader><DialogTitle>Nuevo Tercero</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><div className="grid grid-cols-2 gap-4"><div><Label>ID Interno</Label><Input disabled value={nextInternoTercero} /></div><div><Label>Identificación</Label><Input name="identificacion" required /></div></div><div className="grid grid-cols-2 gap-4"><div><Label>Nombres</Label><Input name="nombres" required /></div><div><Label>Apellidos</Label><Input name="apellidos" required /></div></div><Label>Email</Label><Input name="email" type="email" /><Label>Relación</Label><Select name="relacion" required><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PROPIETARIO">Propietario</SelectItem><SelectItem value="SOCIO">Socio</SelectItem><SelectItem value="VETERINARIO">Veterinario</SelectItem><SelectItem value="ADMINISTRADOR">Administrador</SelectItem><SelectItem value="MAYORDOMO">Mayordomo</SelectItem><SelectItem value="PROVEEDOR">Proveedor</SelectItem><SelectItem value="CLIENTE">Cliente</SelectItem><SelectItem value="OTRO">Otro</SelectItem></SelectContent></Select><Label>Tipo</Label><Select name="tipo" defaultValue="PERSONA"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PERSONA">Persona</SelectItem><SelectItem value="SOCIEDAD">Sociedad</SelectItem></SelectContent></Select></div><DialogFooter><Button type="submit">Registrar</Button></DialogFooter></form></DialogContent></Dialog>
+      <Dialog open={isEditTerceroOpen} onOpenChange={setIsEditTerceroOpen}><DialogContent>{editingTercero && <form onSubmit={handleUpdateTercero}><DialogHeader><DialogTitle>Editar {editingTercero.nombreCompleto}</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Identificación</Label><Input name="identificacion" defaultValue={editingTercero.identificacion} /><Label>Nombres</Label><Input name="nombres" defaultValue={editingTercero.nombres} /><Label>Apellidos</Label><Input name="apellidos" defaultValue={editingTercero.apellidos} /><Label>Email</Label><Input name="email" defaultValue={editingTercero.email} type="email" /><Label>Relación</Label><Select name="relacion" defaultValue={editingTercero.relacion}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PROPIETARIO">Propietario</SelectItem><SelectItem value="SOCIO">Socio</SelectItem><SelectItem value="VETERINARIO">Veterinario</SelectItem><SelectItem value="ADMINISTRADOR">Administrador</SelectItem><SelectItem value="MAYORDOMO">Mayordomo</SelectItem><SelectItem value="PROVEEDOR">Proveedor</SelectItem><SelectItem value="CLIENTE">Cliente</SelectItem><SelectItem value="OTRO">Otro</SelectItem></SelectContent></Select><div className="flex items-center space-x-2"><Checkbox id="activo_ter" name="activo" defaultChecked={editingTercero.activo} /><Label htmlFor="activo_ter">Activo</Label></div></div><DialogFooter><Button type="submit">Guardar</Button></DialogFooter></form>}</DialogContent></Dialog>
       <Dialog open={isFincaOpen} onOpenChange={setIsFincaOpen}><DialogContent><form onSubmit={handleCreateFinca}><DialogHeader><DialogTitle>Nueva Hacienda</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Código (Auto)</Label><Input disabled value={nextCodigoFinca} /><Label>Nombre</Label><Input name="nombre" required /><Label>Propietario</Label><Input name="propietario" required /><Label>NIT</Label><Input name="nit" required /><Label>Fecha Inicio</Label><Input name="fechaInicio" type="date" required /></div><DialogFooter><Button type="submit">Crear</Button></DialogFooter></form></DialogContent></Dialog>
-      <Dialog open={isConfigOpen} onOpenChange={setIsConfigOpen}><DialogContent className="sm:max-w-[600px]">{configValues && <form onSubmit={handleUpdateConfig}><DialogHeader><DialogTitle>Configuración {configFinca?.nombre}</DialogTitle></DialogHeader><div className="grid grid-cols-2 gap-4 py-4"><div><Label>Edad Novilla</Label><Input name="novillaEdadMeses" type="number" defaultValue={configValues.novillaEdadMeses} /></div><div><Label>Peso Novilla</Label><Input name="novillaPesoKg" type="number" defaultValue={configValues.novillaPesoKg} /></div></div><DialogFooter><Button type="submit">Guardar</Button></DialogFooter></form>}</DialogContent></Dialog>
+      <Dialog open={isConfigOpen} onOpenChange={setIsConfigOpen}><DialogContent className="sm:max-w-[600px]">{configValues && <form onSubmit={handleUpdateConfig}><DialogHeader><DialogTitle>Configuración {configFinca?.nombre}</DialogTitle></DialogHeader><div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
+        <div className="space-y-4">
+          <Label className="text-xs font-bold uppercase text-accent">Categorización de Hembras</Label>
+          <div className="space-y-2">
+            <Label>Categorizar por</Label>
+            <Select name="categorizarNovillaPor" defaultValue={configValues.categorizarNovillaPor}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="EDAD">Solo Edad</SelectItem><SelectItem value="PESO">Solo Peso</SelectItem><SelectItem value="AMBOS">Ambos (Primero que cumpla)</SelectItem></SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-2 gap-2"><div><Label>Edad (Meses)</Label><Input name="novillaEdadMeses" type="number" defaultValue={configValues.novillaEdadMeses} /></div><div><Label>Peso (Kg)</Label><Input name="novillaPesoKg" type="number" defaultValue={configValues.novillaPesoKg} /></div></div>
+        </div>
+        <div className="space-y-4">
+          <Label className="text-xs font-bold uppercase text-accent">Categorización de Machos</Label>
+          <div className="space-y-2">
+            <Label>Categorizar por</Label>
+            <Select name="categorizarMachoPor" defaultValue={configValues.categorizarMachoPor}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="EDAD">Solo Edad</SelectItem><SelectItem value="PESO">Solo Peso</SelectItem><SelectItem value="AMBOS">Ambos (Primero que cumpla)</SelectItem></SelectContent>
+            </Select>
+          </div>
+          <div className="grid grid-cols-2 gap-2"><div><Label>Edad (Meses)</Label><Input name="machoEdadMeses" type="number" defaultValue={configValues.machoEdadMeses} /></div><div><Label>Peso (Kg)</Label><Input name="machoPesoKg" type="number" defaultValue={configValues.machoPesoKg} /></div></div>
+        </div>
+        <div className="space-y-4 md:col-span-2 pt-4 border-t">
+          <Label className="text-xs font-bold uppercase text-accent">Parámetros Operativos</Label>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            <div><Label>Iniciar Ordeño {">"}</Label><Input name="iniciarOrdeño" type="number" defaultValue={configValues.iniciarOrdeño} /></div>
+            <div><Label>Primer Ordeño {"<="}</Label><Input name="primerOrdeño" type="number" defaultValue={configValues.primerOrdeño} /></div>
+            <div><Label>Días Gestación</Label><Input name="diasGestacion" type="number" defaultValue={configValues.diasGestacion} /></div>
+            <div><Label>Precio Leche</Label><Input name="precioLitroLeche" type="number" defaultValue={configValues.precioLitroLeche} /></div>
+            <div><Label>Precio Carne</Label><Input name="precioKgCarne" type="number" defaultValue={configValues.precioKgCarne} /></div>
+            <div><Label>Divisor Índice Vaca</Label><Input name="divisorIndiceVaca" type="number" defaultValue={configValues.divisorIndiceVaca} /></div>
+          </div>
+        </div>
+      </div><DialogFooter><Button type="submit">Guardar Configuración</Button></DialogFooter></form>}</DialogContent></Dialog>
       <Dialog open={isEditFincaOpen} onOpenChange={setIsEditFincaOpen}><DialogContent>{editingFinca && <form onSubmit={handleUpdateFinca}><DialogHeader><DialogTitle>Editar {editingFinca.nombre}</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Nombre</Label><Input name="nombre" defaultValue={editingFinca.nombre} /><Label>Propietario</Label><Input name="propietario" defaultValue={editingFinca.propietario} /><div className="flex items-center space-x-2"><Checkbox id="activo_finca" name="activo" defaultChecked={editingFinca.activo} /><Label htmlFor="activo_finca">Activo</Label></div></div><DialogFooter><Button type="submit">Actualizar</Button></DialogFooter></form>}</DialogContent></Dialog>
     </div>
   );
