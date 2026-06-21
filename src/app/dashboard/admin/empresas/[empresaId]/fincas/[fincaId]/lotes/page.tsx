@@ -22,7 +22,8 @@ import {
   Layers,
   CheckCircle2,
   AlertCircle,
-  Activity
+  Activity,
+  TrendingUp
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -39,6 +40,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { cn } from "@/lib/utils";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { format } from "date-fns";
+import { LineChart, Line, ResponsiveContainer } from 'recharts';
+
+// Mock data para los gráficos de tendencia (Sparklines)
+const MOCK_CHART_TOTAL = [{ v: 10 }, { v: 25 }, { v: 18 }, { v: 42 }, { v: 30 }, { v: 50 }];
+const MOCK_CHART_LECHE = [{ v: 40 }, { v: 30 }, { v: 45 }, { v: 35 }, { v: 55 }, { v: 48 }];
+const MOCK_CHART_CARNE = [{ v: 15 }, { v: 20 }, { v: 12 }, { v: 28 }, { v: 22 }, { v: 35 }];
 
 export default function LotesPage() {
   const { empresaId, fincaId } = useParams();
@@ -92,10 +99,24 @@ export default function LotesPage() {
   }, [isEditOpen, isCreateOpen, editingLote]);
 
   const stats = useMemo(() => {
+    const totalLotes = lotes.length;
+    const totalCarga = lotes.reduce((acc, l) => acc + (l.cargaActual || 0), 0);
+    
+    const lecheLotes = lotes.filter(l => l.controlDe === 'LECHE');
+    const lecheCount = lecheLotes.length;
+    const lecheCarga = lecheLotes.reduce((acc, l) => acc + (l.cargaActual || 0), 0);
+    
+    const carneLotes = lotes.filter(l => l.controlDe === 'CARNE');
+    const carneCount = carneLotes.length;
+    const carneCarga = carneLotes.reduce((acc, l) => acc + (l.cargaActual || 0), 0);
+
     return {
-      total: lotes.length,
-      leche: lotes.filter(l => l.controlDe === 'LECHE').length,
-      carne: lotes.filter(l => l.controlDe === 'CARNE').length,
+      total: totalLotes,
+      totalCarga,
+      leche: lecheCount,
+      lecheCarga,
+      carne: carneCount,
+      carneCarga
     };
   }, [lotes]);
 
@@ -227,9 +248,33 @@ export default function LotesPage() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <KPICard title="Total Lotes" value={stats.total.toString()} icon={<LoteIcon className="text-primary" />} color="bg-primary/10" />
-        <KPICard title="Producción Leche" value={stats.leche.toString()} icon={<LayoutDashboard className="text-secondary" />} color="bg-secondary/10" />
-        <KPICard title="Engorde / Carne" value={stats.carne.toString()} icon={<Filter className="text-accent" />} color="bg-accent/10" />
+        <KPICard 
+          title="Total Lotes" 
+          value={stats.total.toString()} 
+          subValue={stats.totalCarga.toFixed(1)}
+          icon={<LoteIcon className="text-primary" />} 
+          color="bg-primary/10" 
+          chartData={MOCK_CHART_TOTAL}
+          chartColor="hsl(var(--primary))"
+        />
+        <KPICard 
+          title="Producción Leche" 
+          value={stats.leche.toString()} 
+          subValue={stats.lecheCarga.toFixed(1)}
+          icon={<LayoutDashboard className="text-secondary" />} 
+          color="bg-secondary/10" 
+          chartData={MOCK_CHART_LECHE}
+          chartColor="hsl(var(--secondary))"
+        />
+        <KPICard 
+          title="Engorde / Carne" 
+          value={stats.carne.toString()} 
+          subValue={stats.carneCarga.toFixed(1)}
+          icon={<Filter className="text-accent" />} 
+          color="bg-accent/10" 
+          chartData={MOCK_CHART_CARNE}
+          chartColor="hsl(var(--accent))"
+        />
       </div>
 
       <Card className="border-none shadow-sm overflow-hidden bg-white">
@@ -287,7 +332,7 @@ export default function LotesPage() {
                       {l.potrerosAsignados && l.potrerosAsignados.length > 0 ? (
                         <>
                           {l.potrerosAsignados.slice(0, 2).map(p => (
-                            <Badge key={p.potreroId} variant="secondary" className="text-[9px] font-bold h-5 bg-muted/50 text-primary border-primary/10">
+                            <Badge key={p.potreroId} variant="outline" className="text-[9px] font-bold h-5 border-primary/20 text-primary bg-primary/5">
                               {p.nombre}
                             </Badge>
                           ))}
@@ -489,15 +534,58 @@ export default function LotesPage() {
   );
 }
 
-function KPICard({ title, value, icon, color }: { title: string, value: string, icon: React.ReactNode, color: string }) {
+function KPICard({ 
+  title, 
+  value, 
+  subValue, 
+  icon, 
+  color, 
+  chartData, 
+  chartColor 
+}: { 
+  title: string, 
+  value: string, 
+  subValue: string, 
+  icon: React.ReactNode, 
+  color: string,
+  chartData: any[],
+  chartColor: string
+}) {
   return (
-    <Card className="border-none shadow-sm bg-white">
-      <CardContent className="pt-6 flex items-center justify-between">
-        <div className="space-y-1">
-          <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest leading-none mb-1">{title}</p>
-          <p className="text-2xl font-data font-bold text-primary">{value}</p>
+    <Card className="border-none shadow-sm bg-white overflow-hidden">
+      <CardContent className="pt-6 pb-2">
+        <div className="flex items-start justify-between mb-2">
+          <div className="space-y-1">
+            <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest leading-none mb-1">{title}</p>
+            <div className="flex items-baseline gap-2">
+              <p className="text-3xl font-data font-bold text-primary">{value}</p>
+              <p className="text-[10px] font-bold text-muted-foreground uppercase">Grupos</p>
+            </div>
+          </div>
+          <div className={cn("p-2.5 rounded-xl", color)}>{icon}</div>
         </div>
-        <div className={cn("p-3 rounded-2xl", color)}>{icon}</div>
+        
+        <div className="flex items-end justify-between gap-4 mt-2">
+          <div className="space-y-0.5">
+            <p className="text-[9px] font-black uppercase text-muted-foreground opacity-60">Carga Total</p>
+            <p className="text-sm font-data font-bold text-primary flex items-center gap-1">
+              <Activity className="w-3 h-3 text-accent" /> {subValue} <span className="text-[9px] opacity-70">U.G.G</span>
+            </p>
+          </div>
+          <div className="h-10 w-24 -mb-2">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chartData}>
+                <Line 
+                  type="monotone" 
+                  dataKey="v" 
+                  stroke={chartColor} 
+                  strokeWidth={2} 
+                  dot={false} 
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );
