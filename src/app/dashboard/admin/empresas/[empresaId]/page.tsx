@@ -28,12 +28,8 @@ import {
   Plus, 
   Edit,
   Settings,
-  Search,
   UserPlus,
   AlertTriangle,
-  FilterX,
-  Trash2,
-  FileText,
   DollarSign,
   Calendar
 } from "lucide-react";
@@ -406,6 +402,7 @@ export default function EmpresaDetailPage() {
         deduccionPension: calculatedNomina.pension,
         otrosIngresos: Number(nominaOtrosIngresos),
         otrosDescuentos: Number(nominaOtrosDescuentos),
+        devengado: calculatedNomina.devengado, // Añadido campo devengado
         netoPagar: calculatedNomina.neto,
         fechaProceso: serverTimestamp(),
         estado: 'PAGADO',
@@ -565,9 +562,9 @@ export default function EmpresaDetailPage() {
                             <TableCell className="font-data text-xs font-bold">{n.periodo}</TableCell>
                             <TableCell className="font-medium text-xs">{n.terceroNombre}</TableCell>
                             <TableCell className="text-xs">{n.fincaNombre}</TableCell>
-                            <TableCell className="text-right font-data text-xs">${n.devengado.toLocaleString()}</TableCell>
-                            <TableCell className="text-right font-data text-xs text-destructive">-${(n.deduccionSalud + n.deduccionPension + n.otrosDescuentos).toLocaleString()}</TableCell>
-                            <TableCell className="text-right font-data text-sm font-bold text-secondary">${n.netoPagar.toLocaleString()}</TableCell>
+                            <TableCell className="text-right font-data text-xs">${(n.devengado || 0).toLocaleString()}</TableCell>
+                            <TableCell className="text-right font-data text-xs text-destructive">-${( (n.deduccionSalud || 0) + (n.deduccionPension || 0) + (n.otrosDescuentos || 0) ).toLocaleString()}</TableCell>
+                            <TableCell className="text-right font-data text-sm font-bold text-secondary">${(n.netoPagar || 0).toLocaleString()}</TableCell>
                           </TableRow>
                         ))
                       )}
