@@ -21,7 +21,8 @@ import {
   Activity,
   Tags,
   CheckCircle2,
-  Box
+  Box,
+  Filter
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -69,6 +70,10 @@ export default function GruposFincaPage() {
   }, [empresa, finca]);
 
   const [search, setSearch] = useState("");
+  const [purposeFilter, setPurposeFilter] = useState("ALL");
+  const [loteFilter, setLoteFilter] = useState("ALL");
+  const [potreroFilter, setPotreroFilter] = useState("ALL");
+  
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
@@ -104,6 +109,15 @@ export default function GruposFincaPage() {
     }
   }, [isEditOpen, isCreateOpen, editingGrupo]);
 
+  // Obtener propósitos únicos de los registros existentes (incluyendo personalizados)
+  const availablePurposes = useMemo(() => {
+    const set = new Set<string>(PROPOSITOS_DEFAULT);
+    grupos.forEach(g => {
+      if (g.proposito) set.add(g.proposito);
+    });
+    return Array.from(set).sort();
+  }, [grupos]);
+
   const stats = useMemo(() => {
     const total = grupos.length;
     const totalCarga = grupos.reduce((acc, g) => acc + (g.cargaActual || 0), 0);
@@ -112,10 +126,21 @@ export default function GruposFincaPage() {
 
   const filteredGrupos = useMemo(() => {
     return grupos.filter(g => {
-      const matchesSearch = g.nombre?.toLowerCase().includes(search.toLowerCase()) || g.codigo?.toString().includes(search) || g.proposito?.toLowerCase().includes(search.toLowerCase());
-      return matchesSearch;
+      const matchesSearch = g.nombre?.toLowerCase().includes(search.toLowerCase()) || 
+                           g.codigo?.toString().includes(search) || 
+                           g.proposito?.toLowerCase().includes(search.toLowerCase());
+      
+      const matchesPurpose = purposeFilter === "ALL" || g.proposito === purposeFilter;
+      
+      const matchesLote = loteFilter === "ALL" || 
+                         g.lotesAsignados?.some(l => l.loteId === loteFilter);
+      
+      const matchesPotrero = potreroFilter === "ALL" || 
+                            g.potrerosAsignados?.some(p => p.potreroId === potreroFilter);
+
+      return matchesSearch && matchesPurpose && matchesLote && matchesPotrero;
     }).sort((a, b) => a.codigo - b.codigo);
-  }, [grupos, search]);
+  }, [grupos, search, purposeFilter, loteFilter, potreroFilter]);
 
   const paginatedGrupos = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -252,7 +277,55 @@ export default function GruposFincaPage() {
       </div>
 
       <Card className="border-none shadow-sm overflow-hidden bg-white">
-        <DataTableFilterBar searchValue={search} onSearchChange={setSearch} onClear={() => setSearch("")} />
+        <DataTableFilterBar 
+          searchValue={search} 
+          onSearchChange={setSearch} 
+          onClear={() => { 
+            setSearch(""); 
+            setPurposeFilter("ALL");
+            setLoteFilter("ALL");
+            setPotreroFilter("ALL");
+          }}
+          placeholder="Buscar por código, nombre o propósito..."
+        >
+          <div className="flex flex-wrap gap-2 w-full lg:w-auto">
+            <Select value={purposeFilter} onValueChange={setPurposeFilter}>
+              <SelectTrigger className="w-full sm:w-[160px] h-9 text-[10px] font-black uppercase bg-white">
+                <SelectValue placeholder="Propósito" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos Propósitos</SelectItem>
+                {availablePurposes.map(p => (
+                  <SelectItem key={p} value={p}>{p}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={loteFilter} onValueChange={setLoteFilter}>
+              <SelectTrigger className="w-full sm:w-[150px] h-9 text-[10px] font-black uppercase bg-white">
+                <SelectValue placeholder="Lote" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos Lotes</SelectItem>
+                {lotes.map(l => (
+                  <SelectItem key={l.id} value={l.id!}>{l.nombre}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={potreroFilter} onValueChange={setPotreroFilter}>
+              <SelectTrigger className="w-full sm:w-[150px] h-9 text-[10px] font-black uppercase bg-white">
+                <SelectValue placeholder="Potrero" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Todos Potreros</SelectItem>
+                {potreros.map(p => (
+                  <SelectItem key={p.id} value={p.id!}>{p.nombre}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </DataTableFilterBar>
 
         <div className="hidden md:block">
           <Table>
@@ -307,6 +380,11 @@ export default function GruposFincaPage() {
                   </TableCell>
                 </TableRow>
               ))}
+              {paginatedGrupos.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={5} className="h-32 text-center text-muted-foreground italic">No se encontraron grupos para los filtros seleccionados.</TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </div>
@@ -370,6 +448,11 @@ export default function GruposFincaPage() {
               </CardContent>
             </Card>
           ))}
+          {paginatedGrupos.length === 0 && (
+            <div className="py-10 text-center text-muted-foreground italic bg-white rounded-xl border border-dashed">
+              No hay grupos registrados bajo estos criterios.
+            </div>
+          )}
         </div>
 
         <DataTablePagination totalItems={filteredGrupos.length} pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} onPageChange={setCurrentPage} label="grupos" />
