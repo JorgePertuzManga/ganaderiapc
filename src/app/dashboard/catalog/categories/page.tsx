@@ -106,6 +106,7 @@ export default function CategoriasGlobalPage() {
         await updateDoc(doc(db, "categorias", editingCat.id), payload);
         toast({ title: "Categoría Actualizada" });
         setIsEditOpen(false);
+        setEditingCat(null);
       } else {
         await addDoc(collection(db, "categorias"), {
           ...payload,
@@ -164,7 +165,7 @@ export default function CategoriasGlobalPage() {
             <p className="text-sm text-muted-foreground font-medium">Parámetros maestros para la clasificación del inventario.</p>
           </div>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)} className="gap-2 bg-primary font-bold h-12 shadow-lg px-8">
+        <Button onClick={() => { setEditingCat(null); setIsCreateOpen(true); }} className="gap-2 bg-primary font-bold h-12 shadow-lg px-8">
           <Plus className="w-5 h-5" /> Nueva Categoría
         </Button>
       </div>
@@ -280,9 +281,12 @@ export default function CategoriasGlobalPage() {
         <DataTablePagination totalItems={filteredCategorias.length} pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} onPageChange={setCurrentPage} label="categorías" />
       </Card>
 
-      <Dialog open={isCreateOpen || isEditOpen} onOpenChange={(v) => { if(!v) { setIsCreateOpen(false); setIsEditOpen(false); } }}>
+      <Dialog open={isCreateOpen || isEditOpen} onOpenChange={(v) => { if(!v) { setIsCreateOpen(false); setIsEditOpen(false); setEditingCat(null); } }}>
         <DialogContent className="sm:max-w-[700px] max-h-[95vh] overflow-y-auto">
-          <form onSubmit={(e) => handleSave(e, isEditOpen)}>
+          <form 
+            key={isEditOpen ? `edit-${editingCat?.id}` : 'create-new'} 
+            onSubmit={(e) => handleSave(e, isEditOpen)}
+          >
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-2xl font-headline">
                 <Tags className="w-6 h-6 text-primary" />
@@ -294,8 +298,8 @@ export default function CategoriasGlobalPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 py-6">
               <div className="space-y-6">
                 <div className="grid grid-cols-3 gap-4">
-                  <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Abreviatura</Label><Input name="abreviatura" defaultValue={editingCat?.abreviatura} required maxLength={10} /></div>
-                  <div className="col-span-2 space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Nombre Completo</Label><Input name="nombre" defaultValue={editingCat?.nombre} required /></div>
+                  <div className="space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Abreviatura</Label><Input name="abreviatura" defaultValue={editingCat?.abreviatura || ''} required maxLength={10} /></div>
+                  <div className="col-span-2 space-y-1.5"><Label className="text-[10px] uppercase font-black text-muted-foreground">Nombre Completo</Label><Input name="nombre" defaultValue={editingCat?.nombre || ''} required /></div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
@@ -317,7 +321,7 @@ export default function CategoriasGlobalPage() {
 
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black text-muted-foreground">Descripción Técnica</Label>
-                  <Textarea name="descripcion" defaultValue={editingCat?.descripcion} placeholder="Ej: Vacas en periodo de producción activa con ternero al pie..." className="h-24 resize-none" />
+                  <Textarea name="descripcion" defaultValue={editingCat?.descripcion || ''} placeholder="Ej: Vacas en periodo de producción activa con ternero al pie..." className="h-24 resize-none" />
                 </div>
               </div>
 
@@ -325,12 +329,12 @@ export default function CategoriasGlobalPage() {
                 <div className="p-4 bg-primary/5 rounded-2xl border border-primary/10 space-y-4">
                   <p className="text-[10px] font-black uppercase text-primary">Límites Biométricos (Referenciales)</p>
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Edad Mín (Meses)</Label><Input type="number" name="edadMinimaMeses" defaultValue={editingCat?.edadMinimaMeses} /></div>
-                    <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Edad Máx (Meses)</Label><Input type="number" name="edadMaximaMeses" defaultValue={editingCat?.edadMaximaMeses} /></div>
+                    <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Edad Mín (Meses)</Label><Input type="number" name="edadMinimaMeses" defaultValue={editingCat?.edadMinimaMeses || 0} /></div>
+                    <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Edad Máx (Meses)</Label><Input type="number" name="edadMaximaMeses" defaultValue={editingCat?.edadMaximaMeses || 0} /></div>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Peso Mín (Kg)</Label><Input type="number" name="pesoMinimoKg" defaultValue={editingCat?.pesoMinimoKg} /></div>
-                    <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Peso Máx (Kg)</Label><Input type="number" name="pesoMaximoKg" defaultValue={editingCat?.pesoMaximoKg} /></div>
+                    <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Peso Mín (Kg)</Label><Input type="number" name="pesoMinimoKg" defaultValue={editingCat?.pesoMinimoKg || 0} /></div>
+                    <div className="space-y-1.5"><Label className="text-[9px] uppercase font-bold">Peso Máx (Kg)</Label><Input type="number" name="pesoMaximoKg" defaultValue={editingCat?.pesoMaximoKg || 0} /></div>
                   </div>
                 </div>
 
@@ -349,7 +353,7 @@ export default function CategoriasGlobalPage() {
             </div>
 
             <DialogFooter className="gap-2 border-t pt-4">
-              <Button type="button" variant="ghost" onClick={() => { setIsCreateOpen(false); setIsEditOpen(false); }}>Cerrar</Button>
+              <Button type="button" variant="ghost" onClick={() => { setIsCreateOpen(false); setIsEditOpen(false); setEditingCat(null); }}>Cerrar</Button>
               <Button type="submit" className="bg-primary font-bold px-10" disabled={saving}>
                 {saving ? "Procesando..." : isEditOpen ? "Actualizar Categoría" : "Publicar Categoría"}
               </Button>
