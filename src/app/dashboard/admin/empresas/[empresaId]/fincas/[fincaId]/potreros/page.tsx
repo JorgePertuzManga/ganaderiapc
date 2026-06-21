@@ -18,7 +18,10 @@ import {
   Map as MapIcon, 
   TrendingUp, 
   Activity,
-  AlertCircle
+  AlertCircle,
+  Fence,
+  Clock,
+  Thermometer
 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -26,7 +29,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, doc, updateDoc, deleteDoc, serverTimestamp, Timestamp } from "firebase/firestore";
+import { collection, addDoc, doc, updateDoc, deleteDoc, serverTimestamp } from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -48,7 +51,7 @@ export default function PotrerosPage() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
@@ -83,6 +86,20 @@ export default function PotrerosPage() {
     setSaving(true);
     const formData = new FormData(event.currentTarget);
     
+    const forraje = Number(formData.get("porcentajeForraje") || 0);
+    const maleza = Number(formData.get("porcentajeMaleza") || 0);
+
+    // Validación de porcentajes
+    if (forraje + maleza !== 100) {
+      toast({ 
+        variant: "destructive", 
+        title: "Error de Cobertura", 
+        description: "La suma de Forraje (%) y Maleza (%) debe ser exactamente 100%." 
+      });
+      setSaving(false);
+      return;
+    }
+
     const payload = {
       codigo: Number(formData.get("codigo")),
       nombre: formData.get("nombre"),
@@ -90,8 +107,8 @@ export default function PotrerosPage() {
       hectareas: Number(formData.get("hectareas")),
       tipografia: formData.get("tipografia"),
       observacion: formData.get("observacion") || "",
-      porcentajeForraje: Number(formData.get("porcentajeForraje") || 0),
-      porcentajeMaleza: Number(formData.get("porcentajeMaleza") || 0),
+      porcentajeForraje: forraje,
+      porcentajeMaleza: maleza,
       capacidadCarga: Number(formData.get("capacidadCarga") || 0),
       cargaActual: Number(formData.get("cargaActual") || 0),
       arbolesLeguminosas: formData.get("arbolesLeguminosas") || "",
@@ -184,85 +201,131 @@ export default function PotrerosPage() {
               <TableRow>
                 <TableHead className="w-16 text-center text-[10px] font-black uppercase">Cód</TableHead>
                 <TableHead className="text-[10px] font-black uppercase">Nombre / Tipo</TableHead>
-                <TableHead className="text-[10px] font-black uppercase">Área (Has)</TableHead>
-                <TableHead className="text-[10px] font-black uppercase">Topografía</TableHead>
+                <TableHead className="text-[10px] font-black uppercase">Área / Topog.</TableHead>
+                <TableHead className="text-[10px] font-black uppercase">Cercas / Días</TableHead>
+                <TableHead className="text-[10px] font-black uppercase">Cobertura</TableHead>
                 <TableHead className="text-right text-[10px] font-black uppercase">Carga U.G.G</TableHead>
                 <TableHead className="w-24"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginatedPotreros.map(p => (
-                <TableRow key={p.id} className="hover:bg-muted/5 transition-colors group">
-                  <TableCell className="text-center font-data font-bold text-primary">{p.codigo}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-col">
-                      <span className="font-bold text-sm text-foreground">{p.nombre}</span>
-                      <span className="text-[10px] text-muted-foreground font-black tracking-widest">{p.tipo}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-data font-bold">{p.hectareas} Has</TableCell>
-                  <TableCell><Badge variant="outline" className="text-[9px] font-bold border-muted-foreground/10">{p.tipografia}</Badge></TableCell>
-                  <TableCell className="text-right font-data font-bold text-secondary">
-                    <div className="flex flex-col items-end">
-                      <span>{p.cargaActual || 0} / {p.capacidadCarga || 0}</span>
-                      <div className="w-16 h-1 bg-muted rounded-full mt-1 overflow-hidden">
-                        <div 
-                          className="h-full bg-secondary" 
-                          style={{ width: `${Math.min(100, ((p.cargaActual || 0) / (p.capacidadCarga || 1)) * 100)}%` }} 
-                        />
+              {paginatedPotreros.map(p => {
+                const isOverloaded = (p.cargaActual || 0) > (p.capacidadCarga || 0);
+                return (
+                  <TableRow key={p.id} className="hover:bg-muted/5 transition-colors group">
+                    <TableCell className="text-center font-data font-bold text-primary">{p.codigo}</TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-bold text-sm text-foreground">{p.nombre}</span>
+                        <span className="text-[10px] text-muted-foreground font-black tracking-widest">{p.tipo}</span>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingPotrero(p); setIsEditOpen(true); }}>
-                        <Edit className="w-3.5 h-3.5" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => p.id && handleDelete(p.id)}>
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col">
+                        <span className="font-data font-bold">{p.hectareas} Has</span>
+                        <span className="text-[9px] uppercase font-bold text-muted-foreground">{p.tipografia}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        <Badge variant="outline" className="text-[8px] h-4 w-fit px-1.5 font-bold uppercase">{p.estadoCercas}</Badge>
+                        <span className="text-[9px] text-muted-foreground font-medium">E: {p.diasEntradaAnimal}d / D: {p.diasDescanso}d</span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1 w-24">
+                        <div className="flex justify-between text-[8px] font-black">
+                          <span className="text-secondary">F: {p.porcentajeForraje}%</span>
+                          <span className="text-destructive">M: {p.porcentajeMaleza}%</span>
+                        </div>
+                        <div className="h-1.5 w-full bg-destructive/20 rounded-full overflow-hidden flex">
+                          <div className="h-full bg-secondary" style={{ width: `${p.porcentajeForraje}%` }} />
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right font-data font-bold">
+                      <div className="flex flex-col items-end">
+                        <span className={cn(isOverloaded ? "text-destructive" : "text-secondary")}>
+                          {p.cargaActual || 0} / {p.capacidadCarga || 0}
+                        </span>
+                        <div className="w-16 h-1 bg-muted rounded-full mt-1 overflow-hidden">
+                          <div 
+                            className={cn("h-full", isOverloaded ? "bg-destructive" : "bg-secondary")} 
+                            style={{ width: `${Math.min(100, ((p.cargaActual || 0) / (p.capacidadCarga || 1)) * 100)}%` }} 
+                          />
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingPotrero(p); setIsEditOpen(true); }}>
+                          <Edit className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => p.id && handleDelete(p.id)}>
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
 
         {/* VISTA MOBILE */}
         <div className="grid grid-cols-1 gap-4 md:hidden p-4 bg-muted/5">
-          {paginatedPotreros.map(p => (
-            <Card key={p.id} className="border shadow-none bg-white">
-              <CardContent className="p-4 space-y-4">
-                <div className="flex justify-between items-start">
-                  <div className="flex items-center gap-3">
-                    <div className="bg-primary/10 w-10 h-10 rounded-lg flex items-center justify-center font-data font-bold text-primary">
-                      {p.codigo}
+          {paginatedPotreros.map(p => {
+            const isOverloaded = (p.cargaActual || 0) > (p.capacidadCarga || 0);
+            return (
+              <Card key={p.id} className="border shadow-none bg-white">
+                <CardContent className="p-4 space-y-4">
+                  <div className="flex justify-between items-start">
+                    <div className="flex items-center gap-3">
+                      <div className="bg-primary/10 w-10 h-10 rounded-lg flex items-center justify-center font-data font-bold text-primary">
+                        {p.codigo}
+                      </div>
+                      <div>
+                        <p className="font-bold text-primary">{p.nombre}</p>
+                        <p className="text-[10px] uppercase font-black text-muted-foreground tracking-tighter">{p.tipo}</p>
+                      </div>
                     </div>
-                    <div>
-                      <p className="font-bold text-primary">{p.nombre}</p>
-                      <p className="text-[10px] uppercase font-black text-muted-foreground tracking-tighter">{p.tipo}</p>
+                    <Badge variant="secondary" className="font-data font-bold">{p.hectareas} Has</Badge>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4 py-3 border-y border-dashed">
+                    <div className="space-y-1">
+                      <p className="text-[9px] uppercase font-bold text-muted-foreground flex items-center gap-1"><Fence className="w-2.5 h-2.5" /> Cercas</p>
+                      <p className="text-[10px] font-bold uppercase">{p.estadoCercas}</p>
+                    </div>
+                    <div className="text-right space-y-1">
+                      <p className="text-[9px] uppercase font-bold text-muted-foreground flex items-center gap-1 justify-end"><Clock className="w-2.5 h-2.5" /> Periodos</p>
+                      <p className="text-[10px] font-bold">E: {p.diasEntradaAnimal}d / D: {p.diasDescanso}d</p>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-[9px] uppercase font-bold text-muted-foreground flex items-center gap-1"><Thermometer className="w-2.5 h-2.5" /> Cobertura</p>
+                      <p className="text-[10px] font-bold">F: {p.porcentajeForraje}% / M: {p.porcentajeMaleza}%</p>
+                    </div>
+                    <div className="text-right space-y-1">
+                      <p className="text-[9px] uppercase font-bold text-muted-foreground">Carga U.G.G</p>
+                      <p className={cn("text-xs font-data font-bold", isOverloaded ? "text-destructive" : "text-secondary")}>
+                        {p.cargaActual || 0} / {p.capacidadCarga || 0}
+                      </p>
                     </div>
                   </div>
-                  <Badge variant="secondary" className="font-data font-bold">{p.hectareas} Has</Badge>
-                </div>
-                <div className="grid grid-cols-2 gap-4 py-3 border-y border-dashed">
-                  <div>
-                    <p className="text-[9px] uppercase font-bold text-muted-foreground">Topografía</p>
-                    <p className="text-xs font-bold">{p.tipografia}</p>
+
+                  {p.observacion && (
+                    <p className="text-[10px] text-muted-foreground italic border-b pb-2">"{p.observacion}"</p>
+                  )}
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <Button variant="outline" size="sm" className="h-9 px-4 font-bold" onClick={() => { setEditingPotrero(p); setIsEditOpen(true); }}>Editar</Button>
+                    <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive bg-destructive/5" onClick={() => p.id && handleDelete(p.id)}><Trash2 className="w-4 h-4" /></Button>
                   </div>
-                  <div className="text-right">
-                    <p className="text-[9px] uppercase font-bold text-muted-foreground">Carga U.G.G</p>
-                    <p className="text-xs font-data font-bold text-secondary">{p.cargaActual || 0} / {p.capacidadCarga || 0}</p>
-                  </div>
-                </div>
-                <div className="flex justify-end gap-2 pt-1">
-                  <Button variant="outline" size="sm" className="h-9 px-4 font-bold" onClick={() => { setEditingPotrero(p); setIsEditOpen(true); }}>Editar</Button>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive bg-destructive/5" onClick={() => p.id && handleDelete(p.id)}><Trash2 className="w-4 h-4" /></Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
 
         {paginatedPotreros.length === 0 && (
@@ -329,15 +392,25 @@ export default function PotrerosPage() {
                     <SelectContent>{ESTADOS_CERCAS.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
                   </Select>
                 </div>
+
+                <div className="p-4 bg-muted/20 rounded-xl border border-dashed border-primary/20 space-y-4">
+                  <p className="text-[10px] font-black uppercase text-primary">Cobertura Vegetal (Suma 100%)</p>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <Label className="text-[10px] font-bold">Forraje (%)</Label>
+                      <Input name="porcentajeForraje" type="number" defaultValue={editingPotrero?.porcentajeForraje || 100} min={0} max={100} required />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[10px] font-bold">Maleza (%)</Label>
+                      <Input name="porcentajeMaleza" type="number" defaultValue={editingPotrero?.porcentajeMaleza || 0} min={0} max={100} required />
+                    </div>
+                  </div>
+                </div>
               </div>
 
               <div className="space-y-4">
                 <div className="p-4 bg-muted/20 rounded-xl border border-dashed space-y-4">
                   <p className="text-[10px] font-black uppercase text-secondary">Métricas de Manejo</p>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-1"><Label className="text-[10px]">Forraje (%)</Label><Input name="porcentajeForraje" type="number" defaultValue={editingPotrero?.porcentajeForraje} /></div>
-                    <div className="space-y-1"><Label className="text-[10px]">Maleza (%)</Label><Input name="porcentajeMaleza" type="number" defaultValue={editingPotrero?.porcentajeMaleza} /></div>
-                  </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1"><Label className="text-[10px]">Cap. Carga (UGG)</Label><Input name="capacidadCarga" type="number" step="0.1" defaultValue={editingPotrero?.capacidadCarga} /></div>
                     <div className="space-y-1"><Label className="text-[10px]">Carga Actual (UGG)</Label><Input name="cargaActual" type="number" step="0.1" defaultValue={editingPotrero?.cargaActual} /></div>
