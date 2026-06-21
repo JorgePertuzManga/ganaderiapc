@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { useDoc, useCollection, useFirestore } from "@/firebase";
-import { Empresa, Finca, Tercero } from "@/lib/types";
+import { Empresa, Finca, Tercero, FincaConfiguracion } from "@/lib/types";
 import { useParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -28,7 +28,11 @@ import {
   Plus, 
   Edit,
   Settings,
-  CheckCircle2
+  CheckCircle2,
+  Save,
+  Activity,
+  DollarSign,
+  Clock
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +49,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, doc, Timestamp, setDoc } from "firebase/firestore";
+import { collection, addDoc, doc, Timestamp, setDoc, updateDoc, getDoc } from "firebase/firestore";
+import { Separator } from "@/components/ui/separator";
 
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
@@ -59,6 +64,17 @@ export default function EmpresaDetailPage() {
   // Estados para diálogos
   const [isFincaOpen, setIsFincaOpen] = useState(false);
   const [isTerceroOpen, setIsTerceroOpen] = useState(false);
+  
+  // Edición de Finca
+  const [editingFinca, setEditingFinca] = useState<Finca | null>(null);
+  const [isEditFincaOpen, setIsEditFincaOpen] = useState(false);
+
+  // Configuración de Finca
+  const [configFinca, setConfigFinca] = useState<Finca | null>(null);
+  const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const [loadingConfig, setLoadingConfig] = useState(false);
+  const [configValues, setConfigValues] = useState<FincaConfiguracion | null>(null);
+
   const [saving, setSaving] = useState(false);
 
   // Calcular el siguiente código disponible para Fincas
@@ -68,7 +84,7 @@ export default function EmpresaDetailPage() {
 
   // Calcular el siguiente ID Interno para Terceros
   const nextInternoTercero = terceros && terceros.length > 0
-    ? Math.max(...terceros.map(t => Number((t as any).interno) || 0)) + 1
+    ? Math.max(0, ...terceros.map(t => Number((t as any).interno) || 0)) + 1
     : 1;
 
   if (loadingEmpresa) {
@@ -126,6 +142,99 @@ export default function EmpresaDetailPage() {
       setIsFincaOpen(false);
     } catch (error) {
       toast({ variant: "destructive", title: "Error", description: "No se pudo crear la finca." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleUpdateFinca = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editingFinca?.id) return;
+    setSaving(true);
+    const formData = new FormData(event.currentTarget);
+
+    try {
+      const fincaRef = doc(db, `empresas/${empresaId}/fincas`, editingFinca.id);
+      await updateDoc(fincaRef, {
+        nombre: formData.get("nombre"),
+        propietario: formData.get("propietario"),
+        direccion: formData.get("direccion"),
+        nit: formData.get("nit"),
+        telefono: formData.get("telefono"),
+        localizacion: formData.get("localizacion"),
+        activo: formData.get("activo") === "true",
+        interno: formData.get("interno") === "true",
+      });
+
+      toast({ title: "Hacienda Actualizada", description: "Los cambios se guardaron correctamente." });
+      setIsEditFincaOpen(false);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "No se pudo actualizar la hacienda." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleOpenConfig = async (finca: Finca) => {
+    setConfigFinca(finca);
+    setIsConfigOpen(true);
+    setLoadingConfig(true);
+    try {
+      const configRef = doc(db, `empresas/${empresaId}/fincas/${finca.id}/configuracion`, "default");
+      const snap = await getDoc(configRef);
+      if (snap.exists()) {
+        setConfigValues(snap.data() as FincaConfiguracion);
+      } else {
+        // Valores por defecto si no existe
+        setConfigValues({
+          novillaEdadMeses: 14,
+          novillaPesoKg: 200,
+          machoEdadMeses: 14,
+          machoPesoKg: 210,
+          categorizarNovillaPor: "EDAD",
+          categorizarMachoPor: "EDAD",
+          precioLitroLeche: 1000,
+          precioKgCarne: 0,
+          diasGestacion: 280,
+          iniciarOrdeño: 8,
+          primerOrdeño: 9,
+          divisorIndiceVaca: 0
+        } as any);
+      }
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "No se pudo cargar la configuración técnica." });
+    } finally {
+      setLoadingConfig(false);
+    }
+  };
+
+  const handleUpdateConfig = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!configFinca?.id) return;
+    setSaving(true);
+    const formData = new FormData(event.currentTarget);
+
+    try {
+      const configRef = doc(db, `empresas/${empresaId}/fincas/${configFinca.id}/configuracion`, "default");
+      await setDoc(configRef, {
+        novillaEdadMeses: Number(formData.get("novillaEdadMeses")),
+        novillaPesoKg: Number(formData.get("novillaPesoKg")),
+        machoEdadMeses: Number(formData.get("machoEdadMeses")),
+        machoPesoKg: Number(formData.get("machoPesoKg")),
+        categorizarNovillaPor: formData.get("categorizarNovillaPor"),
+        categorizarMachoPor: formData.get("categorizarMachoPor"),
+        precioLitroLeche: Number(formData.get("precioLitroLeche")),
+        precioKgCarne: Number(formData.get("precioKgCarne")),
+        diasGestacion: Number(formData.get("diasGestacion")),
+        iniciarOrdeño: Number(formData.get("iniciarOrdeño")),
+        primerOrdeño: Number(formData.get("primerOrdeño")),
+        divisorIndiceVaca: Number(formData.get("divisorIndiceVaca")),
+      }, { merge: true });
+
+      toast({ title: "Configuración Guardada", description: "Parámetros técnicos actualizados con éxito." });
+      setIsConfigOpen(false);
+    } catch (error) {
+      toast({ variant: "destructive", title: "Error", description: "No se pudo guardar la configuración." });
     } finally {
       setSaving(false);
     }
@@ -337,10 +446,20 @@ export default function EmpresaDetailPage() {
                           </div>
                           
                           <div className="flex gap-2">
-                            <Button variant="outline" size="sm" className="flex-1 border-primary text-primary font-bold hover:bg-primary hover:text-white">
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              className="flex-1 border-primary text-primary font-bold hover:bg-primary hover:text-white"
+                              onClick={() => handleOpenConfig(finca)}
+                            >
                               <Settings className="w-3 h-3 mr-2" /> Config
                             </Button>
-                            <Button variant="outline" size="sm" className="flex-1 border-primary text-primary font-bold hover:bg-primary hover:text-white">
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              className="flex-1 border-primary text-primary font-bold hover:bg-primary hover:text-white"
+                              onClick={() => { setEditingFinca(finca); setIsEditFincaOpen(true); }}
+                            >
                               <Edit className="w-3 h-3 mr-2" /> Editar
                             </Button>
                           </div>
@@ -482,6 +601,211 @@ export default function EmpresaDetailPage() {
           </Tabs>
         </div>
       </div>
+
+      {/* DIÁLOGO EDICIÓN FINCA */}
+      <Dialog open={isEditFincaOpen} onOpenChange={setIsEditFincaOpen}>
+        <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+          {editingFinca && (
+            <form onSubmit={handleUpdateFinca}>
+              <DialogHeader>
+                <DialogTitle>Editar Hacienda</DialogTitle>
+                <DialogDescription>Modifica los datos de la finca {editingFinca.nombre}.</DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 py-6">
+                <div className="space-y-2">
+                  <Label>Nombre Hacienda</Label>
+                  <Input name="nombre" defaultValue={editingFinca.nombre} required />
+                </div>
+                <div className="space-y-2">
+                  <Label>Propietario</Label>
+                  <Input name="propietario" defaultValue={editingFinca.propietario} required />
+                </div>
+                <div className="space-y-2">
+                  <Label>NIT Finca</Label>
+                  <Input name="nit" defaultValue={editingFinca.nit} required />
+                </div>
+                <div className="space-y-2">
+                  <Label>Teléfono</Label>
+                  <Input name="telefono" defaultValue={editingFinca.telefono} required />
+                </div>
+                <div className="md:col-span-2 space-y-2">
+                  <Label>Localización / Ciudad</Label>
+                  <Input name="localizacion" defaultValue={editingFinca.localizacion} />
+                </div>
+                <div className="md:col-span-2 space-y-2">
+                  <Label>Dirección Física</Label>
+                  <Input name="direccion" defaultValue={editingFinca.direccion} required />
+                </div>
+                <div className="space-y-2">
+                  <Label>Estado Hacienda</Label>
+                  <Select name="activo" defaultValue={editingFinca.activo ? "true" : "false"}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="true">Activa</SelectItem>
+                      <SelectItem value="false">Inactiva</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Tipo Registro</Label>
+                  <Select name="interno" defaultValue={editingFinca.interno ? "true" : "false"}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="true">Interno</SelectItem>
+                      <SelectItem value="false">Público</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={() => setIsEditFincaOpen(false)}>Cancelar</Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                  Guardar Cambios
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* DIÁLOGO CONFIGURACIÓN TÉCNICA */}
+      <Dialog open={isConfigOpen} onOpenChange={setIsConfigOpen}>
+        <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
+          {configFinca && (
+            <form onSubmit={handleUpdateConfig}>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Settings className="w-5 h-5" /> Configuración Técnica: {configFinca.nombre}
+                </DialogTitle>
+                <DialogDescription>
+                  Parámetros para categorización de animales, precios y horarios de operación.
+                </DialogDescription>
+              </DialogHeader>
+
+              {loadingConfig ? (
+                <div className="py-12 flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                  <p className="text-xs text-muted-foreground italic">Consultando parámetros...</p>
+                </div>
+              ) : (
+                <div className="space-y-8 py-6">
+                  {/* Categorización */}
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 text-primary font-bold text-sm">
+                      <Activity className="w-4 h-4" /> Parámetros de Crecimiento y Categorización
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 bg-muted/20 rounded-xl border">
+                      <div className="space-y-4">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Hembras (Novillas)</Label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Edad (meses)</Label>
+                            <Input name="novillaEdadMeses" type="number" defaultValue={configValues?.novillaEdadMeses} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Peso (Kg)</Label>
+                            <Input name="novillaPesoKg" type="number" step="0.01" defaultValue={configValues?.novillaPesoKg} />
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Categorizar Hembra Por</Label>
+                          <Select name="categorizarNovillaPor" defaultValue={configValues?.categorizarNovillaPor || "EDAD"}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="EDAD">Edad</SelectItem>
+                              <SelectItem value="PESO">Peso</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                      <div className="space-y-4">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Machos</Label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Edad (meses)</Label>
+                            <Input name="machoEdadMeses" type="number" defaultValue={configValues?.machoEdadMeses} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Peso (Kg)</Label>
+                            <Input name="machoPesoKg" type="number" step="0.01" defaultValue={configValues?.machoPesoKg} />
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Categorizar Macho Por</Label>
+                          <Select name="categorizarMachoPor" defaultValue={configValues?.categorizarMachoPor || "EDAD"}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="EDAD">Edad</SelectItem>
+                              <SelectItem value="PESO">Peso</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  {/* Precios y Biología */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 text-primary font-bold text-sm">
+                        <DollarSign className="w-4 h-4" /> Mercado y Precios
+                      </div>
+                      <div className="space-y-4 p-4 bg-muted/20 rounded-xl border">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Precio Litro Leche ($)</Label>
+                          <Input name="precioLitroLeche" type="number" step="0.01" defaultValue={configValues?.precioLitroLeche} />
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Precio Kg Carne ($)</Label>
+                          <Input name="precioKgCarne" type="number" step="0.01" defaultValue={configValues?.precioKgCarne} />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2 text-primary font-bold text-sm">
+                        <Clock className="w-4 h-4" /> Parámetros Operativos
+                      </div>
+                      <div className="space-y-4 p-4 bg-muted/20 rounded-xl border">
+                        <div className="space-y-1">
+                          <Label className="text-xs">Días de Gestación</Label>
+                          <Input name="diasGestacion" type="number" defaultValue={configValues?.diasGestacion || 280} />
+                          <p className="text-[10px] text-muted-foreground">Standard: 280 días</p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Inicio Ordeño (H)</Label>
+                            <Input name="iniciarOrdeño" type="number" defaultValue={configValues?.iniciarOrdeño} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Primer Ordeño (H)</Label>
+                            <Input name="primerOrdeño" type="number" defaultValue={configValues?.primerOrdeño} />
+                          </div>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-xs">Divisor Índice Vaca</Label>
+                          <Input name="divisorIndiceVaca" type="number" defaultValue={configValues?.divisorIndiceVaca || 0} />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <DialogFooter className="bg-muted/10 p-4 rounded-b-lg border-t">
+                <Button type="button" variant="ghost" onClick={() => setIsConfigOpen(false)}>Cerrar</Button>
+                <Button type="submit" disabled={saving || loadingConfig} className="bg-primary text-white">
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />}
+                  Aplicar Configuración
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
