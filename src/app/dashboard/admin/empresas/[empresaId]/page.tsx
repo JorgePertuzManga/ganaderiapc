@@ -27,10 +27,10 @@ import {
   Plus, 
   Edit,
   Settings,
-  ShieldCheck,
   Search,
   UserPlus,
-  AlertTriangle
+  AlertTriangle,
+  FilterX
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +51,8 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DataTablePagination } from "@/components/DataTablePagination";
+import { DataTableFilterBar } from "@/components/DataTableFilterBar";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
@@ -62,14 +64,19 @@ export default function EmpresaDetailPage() {
   const { data: tercerosRaw, loading: loadingTerceros } = useCollection(`empresas/${empresaId}/terceros`);
   const { data: usuariosRaw, loading: loadingUsuarios } = useCollection(`empresas/${empresaId}/usuarios`);
 
+  // Filtros Fincas
   const [searchFincas, setSearchFincas] = useState("");
+  const [fincaStatusFilter, setFincaStatusFilter] = useState("ALL");
   const [currentPageFincas, setCurrentPageFincas] = useState(1);
   const [pageSizeFincas, setPageSizeFincas] = useState(5);
 
+  // Filtros Terceros
   const [searchTerceros, setSearchTerceros] = useState("");
+  const [terceroRelFilter, setTerceroRelFilter] = useState("ALL");
   const [currentPageTerceros, setCurrentPageTerceros] = useState(1);
   const [pageSizeTerceros, setPageSizeTerceros] = useState(5);
 
+  // Filtros Usuarios
   const [searchUsuarios, setSearchUsuarios] = useState("");
   const [currentPageUsuarios, setCurrentPageUsuarios] = useState(1);
   const [pageSizeUsuarios, setPageSizeUsuarios] = useState(5);
@@ -98,8 +105,12 @@ export default function EmpresaDetailPage() {
   }, [selectedTerceroForUser, tercerosRaw]);
 
   const filteredFincas = useMemo(() => {
-    return (fincasRaw as Finca[] || []).filter(f => f.nombre?.toLowerCase().includes(searchFincas.toLowerCase()) || f.codigo?.toString().includes(searchFincas));
-  }, [fincasRaw, searchFincas]);
+    return (fincasRaw as Finca[] || []).filter(f => {
+      const matchesSearch = f.nombre?.toLowerCase().includes(searchFincas.toLowerCase()) || f.codigo?.toString().includes(searchFincas);
+      const matchesStatus = fincaStatusFilter === "ALL" || (fincaStatusFilter === "ACTIVA" ? f.activo : !f.activo);
+      return matchesSearch && matchesStatus;
+    });
+  }, [fincasRaw, searchFincas, fincaStatusFilter]);
 
   const paginatedFincas = useMemo(() => {
     const start = (currentPageFincas - 1) * pageSizeFincas;
@@ -107,8 +118,12 @@ export default function EmpresaDetailPage() {
   }, [filteredFincas, currentPageFincas, pageSizeFincas]);
 
   const filteredTerceros = useMemo(() => {
-    return (tercerosRaw as Tercero[] || []).filter(t => t.nombreCompleto?.toLowerCase().includes(searchTerceros.toLowerCase()) || t.identificacion?.includes(searchTerceros) || t.email?.toLowerCase().includes(searchTerceros.toLowerCase()));
-  }, [tercerosRaw, searchTerceros]);
+    return (tercerosRaw as Tercero[] || []).filter(t => {
+      const matchesSearch = t.nombreCompleto?.toLowerCase().includes(searchTerceros.toLowerCase()) || t.identificacion?.includes(searchTerceros) || t.email?.toLowerCase().includes(searchTerceros.toLowerCase());
+      const matchesRel = terceroRelFilter === "ALL" || t.relacion === terceroRelFilter;
+      return matchesSearch && matchesRel;
+    });
+  }, [tercerosRaw, searchTerceros, terceroRelFilter]);
 
   const paginatedTerceros = useMemo(() => {
     const start = (currentPageTerceros - 1) * pageSizeTerceros;
@@ -319,7 +334,13 @@ export default function EmpresaDetailPage() {
               <Progress value={Math.min(100, ((fincasRaw || []).length / (e.maxFincas || 1)) * 100)} className="h-1.5 bg-white/20" />
             </CardContent>
           </Card>
-          {isReadOnly && <Alert className="bg-destructive/10 border-destructive text-destructive"><AlertTriangle className="h-4 w-4" /><AlertTitle>Modo Lectura</AlertTitle><AlertDescription>La empresa está suspendida o cancelada.</AlertDescription></Alert>}
+          {isReadOnly && (
+            <Alert className="bg-destructive/10 border-destructive text-destructive">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertTitle className="font-bold">Modo Lectura</AlertTitle>
+              <AlertDescription>La empresa está suspendida o cancelada.</AlertDescription>
+            </Alert>
+          )}
         </div>
 
         <div className="lg:col-span-3">
@@ -331,62 +352,113 @@ export default function EmpresaDetailPage() {
             </TabsList>
 
             <TabsContent value="fincas" className="pt-6 space-y-6">
-              <div className="flex justify-between gap-4">
-                <div className="relative flex-1 max-w-sm"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" /><Input placeholder="Buscar finca..." className="pl-10 bg-white" value={searchFincas} onChange={v => { setSearchFincas(v.target.value); setCurrentPageFincas(1); }} /></div>
-                <Button size="sm" onClick={() => setIsFincaOpen(true)} disabled={isReadOnly || farmLimitReached}><Plus className="w-4 h-4 mr-2" /> Nueva Finca</Button>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {paginatedFincas.map(finca => (
-                  <Card key={finca.id} className="border-none shadow-sm">
-                    <CardHeader className="pb-2 flex flex-row items-center justify-between"><div><CardTitle className="text-lg font-headline font-bold text-primary">{finca.nombre}</CardTitle><CardDescription className="text-xs uppercase font-bold">Cod: {finca.codigo}</CardDescription></div><Badge variant="outline" className={cn("text-[10px] uppercase font-black", finca.activo ? "text-secondary border-secondary/20" : "text-destructive border-destructive/20")}>{finca.activo ? "ACTIVA" : "INACTIVA"}</Badge></CardHeader>
-                    <CardContent className="space-y-4"><div className="text-sm text-muted-foreground space-y-1"><p className="flex items-center gap-2"><MapPin className="w-3 h-3" /> {finca.localizacion || 'N/A'}</p><p className="font-medium text-primary">Dueño: {finca.propietario}</p></div><div className="flex gap-2"><Button variant="outline" size="sm" className="flex-1" onClick={() => handleOpenConfig(finca)}><Settings className="w-3 h-3 mr-2" /> Config</Button><Button variant="outline" size="sm" className="flex-1" onClick={() => { setEditingFinca(finca); setIsEditFincaOpen(true); }} disabled={isReadOnly}><Edit className="w-3 h-3 mr-2" /> Editar</Button></div></CardContent>
-                  </Card>
-                ))}
-              </div>
-              <DataTablePagination totalItems={filteredFincas.length} pageSize={pageSizeFincas} onPageSizeChange={setPageSizeFincas} currentPage={currentPageFincas} onPageChange={setCurrentPageFincas} label="fincas" />
+              <Card className="border-none shadow-sm overflow-hidden">
+                <DataTableFilterBar 
+                  searchValue={searchFincas}
+                  onSearchChange={(v) => { setSearchFincas(v); setCurrentPageFincas(1); }}
+                  placeholder="Buscar por nombre o código..."
+                  onClear={() => { setSearchFincas(""); setFincaStatusFilter("ALL"); setCurrentPageFincas(1); }}
+                >
+                  <Select value={fincaStatusFilter} onValueChange={(val) => { setFincaStatusFilter(val); setCurrentPageFincas(1); }}>
+                    <SelectTrigger className="w-[140px] bg-white text-xs font-bold"><SelectValue placeholder="Estado" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Todos</SelectItem>
+                      <SelectItem value="ACTIVA">Activa</SelectItem>
+                      <SelectItem value="INACTIVA">Inactiva</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button size="sm" onClick={() => setIsFincaOpen(true)} disabled={isReadOnly || farmLimitReached} className="gap-2 shrink-0">
+                    <Plus className="w-4 h-4" /> Nueva Finca
+                  </Button>
+                </DataTableFilterBar>
+                
+                <div className="p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {paginatedFincas.map(finca => (
+                      <Card key={finca.id} className="border-none shadow-sm bg-muted/5">
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between"><div><CardTitle className="text-lg font-headline font-bold text-primary">{finca.nombre}</CardTitle><CardDescription className="text-xs uppercase font-bold">Cod: {finca.codigo}</CardDescription></div><Badge variant="outline" className={cn("text-[10px] uppercase font-black", finca.activo ? "text-secondary border-secondary/20" : "text-destructive border-destructive/20")}>{finca.activo ? "ACTIVA" : "INACTIVA"}</Badge></CardHeader>
+                        <CardContent className="space-y-4"><div className="text-sm text-muted-foreground space-y-1"><p className="flex items-center gap-2"><MapPin className="w-3 h-3" /> {finca.localizacion || 'N/A'}</p><p className="font-medium text-primary">Dueño: {finca.propietario}</p></div><div className="flex gap-2"><Button variant="outline" size="sm" className="flex-1" onClick={() => handleOpenConfig(finca)}><Settings className="w-3 h-3 mr-2" /> Config</Button><Button variant="outline" size="sm" className="flex-1" onClick={() => { setEditingFinca(finca); setIsEditFincaOpen(true); }} disabled={isReadOnly}><Edit className="w-3 h-3 mr-2" /> Editar</Button></div></CardContent>
+                      </Card>
+                    ))}
+                    {paginatedFincas.length === 0 && <div className="col-span-full py-12 text-center text-muted-foreground italic">No se encontraron haciendas.</div>}
+                  </div>
+                </div>
+                <DataTablePagination totalItems={filteredFincas.length} pageSize={pageSizeFincas} onPageSizeChange={setPageSizeFincas} currentPage={currentPageFincas} onPageChange={setCurrentPageFincas} label="fincas" />
+              </Card>
             </TabsContent>
 
             <TabsContent value="terceros" className="pt-6 space-y-6">
-              <div className="flex justify-between gap-4">
-                <div className="relative flex-1 max-w-sm"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" /><Input placeholder="Buscar tercero..." className="pl-10 bg-white" value={searchTerceros} onChange={v => { setSearchTerceros(v.target.value); setCurrentPageTerceros(1); }} /></div>
-                <Button size="sm" onClick={() => setIsTerceroOpen(true)} disabled={isReadOnly}><Plus className="w-4 h-4 mr-2" /> Nuevo Tercero</Button>
-              </div>
-              <div className="bg-white rounded-xl shadow-sm border overflow-hidden">
-                <Table>
-                  <TableHeader className="bg-muted/30"><TableRow><TableHead className="font-bold">ID</TableHead><TableHead className="font-bold">Identificación</TableHead><TableHead className="font-bold">Nombre</TableHead><TableHead className="font-bold">Email</TableHead><TableHead className="font-bold">Relación</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="w-20 font-bold text-right">Acciones</TableHead></TableRow></TableHeader>
-                  <TableBody>
-                    {paginatedTerceros.length === 0 ? <TableRow><TableCell colSpan={7} className="text-center py-8">No hay terceros.</TableCell></TableRow> : paginatedTerceros.map(ter => (
-                      <TableRow key={ter.id}>
-                        <TableCell className="font-data text-xs">#{ter.interno}</TableCell>
-                        <TableCell className="font-data font-bold">{ter.identificacion}</TableCell>
-                        <TableCell className="font-medium">{ter.nombreCompleto}</TableCell>
-                        <TableCell className="text-xs">{ter.email || 'N/A'}</TableCell>
-                        <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{ter.relacion}</Badge></TableCell>
-                        <TableCell className="text-center"><div className={cn("h-2 w-2 rounded-full mx-auto", ter.activo ? "bg-secondary" : "bg-destructive")}></div></TableCell>
-                        <TableCell className="text-right"><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingTercero(ter); setIsEditTerceroOpen(true); }} disabled={isReadOnly}><Edit className="w-4 h-4" /></Button></TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              <DataTablePagination totalItems={filteredTerceros.length} pageSize={pageSizeTerceros} onPageSizeChange={setPageSizeTerceros} currentPage={currentPageTerceros} onPageChange={setCurrentPageTerceros} label="terceros" />
+              <Card className="border-none shadow-sm overflow-hidden">
+                <DataTableFilterBar 
+                  searchValue={searchTerceros}
+                  onSearchChange={(v) => { setSearchTerceros(v); setCurrentPageTerceros(1); }}
+                  placeholder="Buscar por identificación o nombre..."
+                  onClear={() => { setSearchTerceros(""); setTerceroRelFilter("ALL"); setCurrentPageTerceros(1); }}
+                >
+                  <Select value={terceroRelFilter} onValueChange={(val) => { setTerceroRelFilter(val); setCurrentPageTerceros(1); }}>
+                    <SelectTrigger className="w-[160px] bg-white text-xs font-bold"><SelectValue placeholder="Relación" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">Todas</SelectItem>
+                      <SelectItem value="PROPIETARIO">Propietario</SelectItem>
+                      <SelectItem value="SOCIO">Socio</SelectItem>
+                      <SelectItem value="VETERINARIO">Veterinario</SelectItem>
+                      <SelectItem value="MAYORDOMO">Mayordomo</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button size="sm" onClick={() => setIsTerceroOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0">
+                    <Plus className="w-4 h-4" /> Nuevo Tercero
+                  </Button>
+                </DataTableFilterBar>
+
+                <div className="bg-white overflow-hidden">
+                  <Table>
+                    <TableHeader className="bg-muted/30"><TableRow><TableHead className="font-bold">ID</TableHead><TableHead className="font-bold">Identificación</TableHead><TableHead className="font-bold">Nombre</TableHead><TableHead className="font-bold">Email</TableHead><TableHead className="font-bold">Relación</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="w-20 font-bold text-right">Acciones</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {paginatedTerceros.length === 0 ? <TableRow><TableCell colSpan={7} className="text-center py-8">No hay terceros.</TableCell></TableRow> : paginatedTerceros.map(ter => (
+                        <TableRow key={ter.id}>
+                          <TableCell className="font-data text-xs">#{ter.interno}</TableCell>
+                          <TableCell className="font-data font-bold">{ter.identificacion}</TableCell>
+                          <TableCell className="font-medium">{ter.nombreCompleto}</TableCell>
+                          <TableCell className="text-xs">{ter.email || 'N/A'}</TableCell>
+                          <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{ter.relacion}</Badge></TableCell>
+                          <TableCell className="text-center"><div className={cn("h-2 w-2 rounded-full mx-auto", ter.activo ? "bg-secondary" : "bg-destructive")}></div></TableCell>
+                          <TableCell className="text-right"><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingTercero(ter); setIsEditTerceroOpen(true); }} disabled={isReadOnly}><Edit className="w-4 h-4" /></Button></TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+                <DataTablePagination totalItems={filteredTerceros.length} pageSize={pageSizeTerceros} onPageSizeChange={setPageSizeTerceros} currentPage={currentPageTerceros} onPageChange={setCurrentPageTerceros} label="terceros" />
+              </Card>
             </TabsContent>
 
             <TabsContent value="usuarios" className="pt-6 space-y-6">
-              <div className="flex justify-between gap-4">
-                <div className="relative flex-1 max-w-sm"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" /><Input placeholder="Buscar usuario..." className="pl-10 bg-white" value={searchUsuarios} onChange={v => { setSearchUsuarios(v.target.value); setCurrentPageUsuarios(1); }} /></div>
-                <Button size="sm" onClick={() => setIsUsuarioOpen(true)} disabled={isReadOnly}><UserPlus className="w-4 h-4 mr-2" /> Nuevo Usuario</Button>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {paginatedUsuarios.map(u => (
-                  <Card key={u.id} className="border-none shadow-sm"><CardHeader className="pb-2"><div className="flex justify-between">
-                    <CardTitle className="text-sm font-bold truncate max-w-[120px]">{u.nombre}</CardTitle>
-                    <Badge className="text-[9px] uppercase font-black" variant="secondary">{u.rol}</Badge>
-                  </div><CardDescription className="text-xs truncate">{u.email}</CardDescription></CardHeader>
-                  <CardContent className="space-y-4"><div className="flex gap-2">{u.permisos.lectura && <Badge variant="outline" className="text-[8px]">Leer</Badge>}{u.permisos.escritura && <Badge variant="outline" className="text-[8px]">Escribir</Badge>}</div><div className="pt-2 border-t flex justify-between items-center text-[10px] text-muted-foreground"><p><Map className="w-3 h-3 inline mr-1" />{u.fincasAsignadas?.length || 0} Fincas</p><Button variant="ghost" size="icon" className="h-6 w-6" disabled><Edit className="w-3 h-3" /></Button></div></CardContent></Card>
-                ))}
-              </div>
-              <DataTablePagination totalItems={filteredUsuarios.length} pageSize={pageSizeUsuarios} onPageSizeChange={setPageSizeUsuarios} currentPage={currentPageUsuarios} onPageChange={setCurrentPageUsuarios} label="usuarios" />
+              <Card className="border-none shadow-sm overflow-hidden">
+                <DataTableFilterBar 
+                  searchValue={searchUsuarios}
+                  onSearchChange={(v) => { setSearchUsuarios(v); setCurrentPageUsuarios(1); }}
+                  placeholder="Buscar por nombre o email..."
+                  onClear={() => { setSearchUsuarios(""); setCurrentPageUsuarios(1); }}
+                >
+                  <Button size="sm" onClick={() => setIsUsuarioOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0">
+                    <UserPlus className="w-4 h-4" /> Nuevo Acceso
+                  </Button>
+                </DataTableFilterBar>
+
+                <div className="p-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {paginatedUsuarios.map(u => (
+                      <Card key={u.id} className="border-none shadow-sm bg-muted/5"><CardHeader className="pb-2"><div className="flex justify-between">
+                        <CardTitle className="text-sm font-bold truncate max-w-[120px]">{u.nombre}</CardTitle>
+                        <Badge className="text-[9px] uppercase font-black" variant="secondary">{u.rol}</Badge>
+                      </div><CardDescription className="text-xs truncate">{u.email}</CardDescription></CardHeader>
+                      <CardContent className="space-y-4"><div className="flex gap-2">{u.permisos.lectura && <Badge variant="outline" className="text-[8px]">Leer</Badge>}{u.permisos.escritura && <Badge variant="outline" className="text-[8px]">Escribir</Badge>}</div><div className="pt-2 border-t flex justify-between items-center text-[10px] text-muted-foreground"><p><Map className="w-3 h-3 inline mr-1" />{u.fincasAsignadas?.length || 0} Fincas</p><Button variant="ghost" size="icon" className="h-6 w-6" disabled><Edit className="w-3 h-3" /></Button></div></CardContent></Card>
+                    ))}
+                    {paginatedUsuarios.length === 0 && <div className="col-span-full py-12 text-center text-muted-foreground italic">No hay permisos de usuario registrados.</div>}
+                  </div>
+                </div>
+                <DataTablePagination totalItems={filteredUsuarios.length} pageSize={pageSizeUsuarios} onPageSizeChange={setPageSizeUsuarios} currentPage={currentPageUsuarios} onPageChange={setCurrentPageUsuarios} label="usuarios" />
+              </Card>
             </TabsContent>
           </Tabs>
         </div>

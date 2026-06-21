@@ -17,11 +17,9 @@ import { Badge } from "@/components/ui/badge";
 import { 
   Building2, 
   Plus, 
-  Search, 
   ChevronRight, 
   Loader2, 
   Edit, 
-  FilterX,
   AlertTriangle,
   Clock,
   Mail,
@@ -53,6 +51,7 @@ import Link from "next/link";
 import { format, addDays, isBefore, isAfter, differenceInDays } from "date-fns";
 import { cn } from "@/lib/utils";
 import { DataTablePagination } from "@/components/DataTablePagination";
+import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 
 export default function EmpresasAdminPage() {
   const { data: empresasRaw, loading } = useCollection("empresas");
@@ -220,29 +219,22 @@ export default function EmpresasAdminPage() {
       </div>
 
       <Card className="border-none shadow-sm overflow-hidden">
-        <div className="p-4 border-b bg-muted/20 flex flex-col lg:flex-row gap-4">
-          <div className="relative flex-grow">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input 
-              placeholder="Buscar por Razón Social, NIT o Email..." 
-              className="pl-10 bg-white"
-              value={searchTerm}
-              onChange={(e) => { setSearchTerm(e.target.value); setCurrentPage(1); }}
-            />
-          </div>
-          <div className="flex gap-2">
-            <Select value={statusFilter} onValueChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}>
-              <SelectTrigger className="w-[180px] bg-white"><SelectValue placeholder="Estado" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todos</SelectItem>
-                <SelectItem value="ACTIVO">Activo</SelectItem>
-                <SelectItem value="SUSPENDIDO">Suspendido</SelectItem>
-                <SelectItem value="CANCELADO">Cancelado</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant="outline" size="icon" onClick={() => { setSearchTerm(""); setStatusFilter("ALL"); setCurrentPage(1); }}><FilterX className="w-4 h-4" /></Button>
-          </div>
-        </div>
+        <DataTableFilterBar 
+          searchValue={searchTerm}
+          onSearchChange={(val) => { setSearchTerm(val); setCurrentPage(1); }}
+          placeholder="Buscar por Razón Social, NIT o Email..."
+          onClear={() => { setSearchTerm(""); setStatusFilter("ALL"); setCurrentPage(1); }}
+        >
+          <Select value={statusFilter} onValueChange={(val) => { setStatusFilter(val); setCurrentPage(1); }}>
+            <SelectTrigger className="w-[180px] bg-white text-xs font-bold"><SelectValue placeholder="Estado" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todos</SelectItem>
+              <SelectItem value="ACTIVO">Activo</SelectItem>
+              <SelectItem value="SUSPENDIDO">Suspendido</SelectItem>
+              <SelectItem value="CANCELADO">Cancelado</SelectItem>
+            </SelectContent>
+          </Select>
+        </DataTableFilterBar>
 
         <div className="hidden md:block">
           <Table>
