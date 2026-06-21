@@ -37,30 +37,36 @@
     },
     "NominaRegistro": {
       "title": "Registro de Nómina",
-      "description": "Registro periódico de pago a un tercero (quincenal/mensual).",
+      "description": "Registro periódico de pago y provisiones de ley.",
       "properties": {
         "terceroId": { "type": "string" },
         "fincaId": { "type": "string" },
-        "periodo": { "type": "string", "description": "Ej: 2024-10-Q1" },
+        "periodo": { "type": "string" },
         "salarioBasico": { "type": "number" },
         "diasTrabajados": { "type": "number" },
-        "auxilioTransporte": { "type": "number" },
-        "deduccionSalud": { "type": "number" },
-        "deduccionPension": { "type": "number" },
-        "otrosIngresos": { "type": "number" },
-        "otrosDescuentos": { "type": "number" },
         "netoPagar": { "type": "number" },
-        "fechaProceso": { "type": "string", "format": "date-time" }
+        "costoTotalEmpresa": { "type": "number" },
+        "detalles": { "type": "object" }
       }
     },
     "GlobalConfig": {
       "title": "Configuración Global",
-      "description": "Parámetros legales de nómina para todo el sistema.",
+      "description": "Parámetros legales de nómina actualizables.",
       "properties": {
         "smmlv": { "type": "number" },
         "auxTransporte": { "type": "number" },
-        "pctSalud": { "type": "number" },
-        "pctPension": { "type": "number" },
+        "pctSaludEmpleado": { "type": "number" },
+        "pctPensionEmpleado": { "type": "number" },
+        "pctSaludPatron": { "type": "number" },
+        "pctPensionPatron": { "type": "number" },
+        "pctARL": { "type": "number" },
+        "pctSena": { "type": "number" },
+        "pctICBF": { "type": "number" },
+        "pctCajaCompensacion": { "type": "number" },
+        "pctPrima": { "type": "number" },
+        "pctCesantias": { "type": "number" },
+        "pctInteresesCesantias": { "type": "number" },
+        "pctVacaciones": { "type": "number" },
         "limiteAuxilio": { "type": "number" }
       }
     }
@@ -71,22 +77,13 @@
   },
   "firestore": {
     "/users/{userId}": {
-      "description": "Perfiles globales. Rol 'Administrator' es la única llave maestra global."
+      "description": "Perfiles globales."
     },
     "/configuracion/global": {
-      "description": "Configuración única del sistema leída por todos pero solo editable por Global Admins."
+      "description": "Parámetros de ley."
     },
     "/empresas/{empresaId}": {
-      "description": "Multitenant. Acceso restringido a global admins o usuarios con membresía."
-    },
-    "/empresas/{empresaId}/usuarios/{usuarioId}": {
-      "description": "Membresía: [Company_Admin, Finca_Manager, Third_Party_Read]."
-    },
-    "/empresas/{empresaId}/fincas/{fincaId}/configuracion": {
-      "description": "Parámetros operativos de la finca."
-    },
-    "/empresas/{empresaId}/nomina/{nominaId}": {
-      "description": "Registros históricos de pagos y costos laborales de la empresa."
+      "description": "Multitenant."
     }
   }
 }

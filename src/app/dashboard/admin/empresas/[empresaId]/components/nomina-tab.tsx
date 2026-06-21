@@ -15,10 +15,11 @@ import { useToast } from "@/hooks/use-toast";
 import { collection, addDoc, serverTimestamp, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
-import { DollarSign, Calendar, Edit, Trash2, Eye, Calculator, AlertTriangle } from "lucide-react";
+import { DollarSign, Calendar, Edit, Trash2, Calculator, AlertTriangle, Briefcase, ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 interface NominaTabProps {
   empresaId: string;
@@ -33,7 +34,6 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
   const db = useFirestore();
   const { toast } = useToast();
   
-  // Estados de UI
   const [search, setSearch] = useState("");
   const [yearFilter, setYearFilter] = useState("ALL");
   const [monthFilter, setMonthFilter] = useState("ALL");
@@ -44,12 +44,12 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
   const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<NominaRegistro | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showFullCost, setShowFullCost] = useState(false);
 
-  // Estados de formulario (Creación/Edición)
   const [formData, setFormData] = useState({
     terceroId: "",
     fincaId: "",
-    salario: 0,
+    salario: 1300000,
     dias: 15,
     otrosIngresos: 0,
     otrosDescuentos: 0,
@@ -58,32 +58,75 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
     tipoPeriodo: "Q1"
   });
 
-  // Extraer años únicos de los registros reales para el filtro
   const availableYears = useMemo(() => {
     const years = new Set<string>();
     nomina.forEach(n => {
       const year = n.periodo?.split('-')[0];
       if (year) years.add(year);
     });
-    // Aseguramos que el año actual esté si no hay datos
     years.add(new Date().getFullYear().toString());
     return Array.from(years).sort((a, b) => b.localeCompare(a));
   }, [nomina]);
 
-  // Cálculos de ley dinámicos
   const calculated = useMemo(() => {
-    const config = globalConfig || { smmlv: 1300000, auxTransporte: 162000, pctSalud: 4, pctPension: 4, limiteAuxilio: 2 };
+    const config = globalConfig || { 
+      smmlv: 1300000, 
+      auxTransporte: 162000, 
+      pctSaludEmpleado: 4, 
+      pctPensionEmpleado: 4, 
+      pctSaludPatron: 8.5,
+      pctPensionPatron: 12,
+      pctARL: 0.522,
+      pctSena: 2,
+      pctICBF: 3,
+      pctCajaCompensacion: 4,
+      pctPrima: 8.33,
+      pctCesantias: 8.33,
+      pctInteresesCesantias: 1,
+      pctVacaciones: 4.17,
+      limiteAuxilio: 2 
+    };
+
+    // Bases
     const basico = (formData.salario / 30) * formData.dias;
     const tieneAuxilio = formData.salario <= (config.smmlv * config.limiteAuxilio);
     const auxTrans = tieneAuxilio ? (config.auxTransporte / 30) * formData.dias : 0;
-    const salud = basico * (config.pctSalud / 100);
-    const pension = basico * (config.pctPension / 100);
+    
+    // Deducciones Empleado
+    const saludEmp = basico * (config.pctSaludEmpleado / 100);
+    const pensionEmp = basico * (config.pctPensionEmpleado / 100);
     const devengado = basico + auxTrans + Number(formData.otrosIngresos);
-    const neto = devengado - salud - pension - Number(formData.otrosDescuentos);
-    return { basico, auxTrans, salud, pension, devengado, neto };
+    const neto = devengado - saludEmp - pensionEmp - Number(formData.otrosDescuentos);
+
+    // Carga Prestacional (Provisiones sobre Basico + AuxTrans)
+    const basePrestaciones = basico + auxTrans;
+    const prima = basePrestaciones * (config.pctPrima / 100);
+    const cesantias = basePrestaciones * (config.pctCesantias / 100);
+    const intCesantias = cesantias * (config.pctInteresesCesantias / 100);
+    const vacaciones = basico * (config.pctVacaciones / 100);
+
+    // Seguridad Social Empresa (Sobre Basico)
+    const saludPatron = basico * (config.pctSaludPatron / 100);
+    const pensionPatron = basico * (config.pctPensionPatron / 100);
+    const arl = basico * (config.pctARL / 100);
+
+    // Parafiscales (Sobre Basico)
+    const ccf = basico * (config.pctCajaCompensacion / 100);
+    const sena = basico * (config.pctSena / 100);
+    const icbf = basico * (config.pctICBF / 100);
+
+    const cargaTotal = prima + cesantias + intCesantias + vacaciones + saludPatron + pensionPatron + arl + ccf + sena + icbf;
+    const costoTotal = basico + auxTrans + Number(formData.otrosIngresos) + cargaTotal;
+
+    return { 
+      basico, auxTrans, saludEmp, pensionEmp, devengado, neto, 
+      prestaciones: { prima, cesantias, intCesantias, vacaciones },
+      seguridadSocial: { saludPatron, pensionPatron, arl },
+      parafiscales: { ccf, sena, icbf },
+      costoTotal
+    };
   }, [formData, globalConfig]);
 
-  // Filtrado avanzado
   const filteredNomina = useMemo(() => {
     return nomina.filter(n => {
       const matchesSearch = n.terceroNombre?.toLowerCase().includes(search.toLowerCase()) || n.periodo?.includes(search);
@@ -98,47 +141,6 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
     const start = (currentPage - 1) * pageSize;
     return filteredNomina.slice(start, start + pageSize);
   }, [filteredNomina, currentPage, pageSize]);
-
-  // Handlers
-  const resetForm = () => {
-    setFormData({
-      terceroId: "",
-      fincaId: "",
-      salario: globalConfig?.smmlv || 1300000,
-      dias: 15,
-      otrosIngresos: 0,
-      otrosDescuentos: 0,
-      año: new Date().getFullYear(),
-      mes: new Date().getMonth() + 1,
-      tipoPeriodo: "Q1"
-    });
-  };
-
-  const handleOpenCreate = () => {
-    resetForm();
-    setIsNominaOpen(true);
-  };
-
-  const handleOpenEdit = (record: NominaRegistro) => {
-    const parts = record.periodo.split("-");
-    const year = parts[0];
-    const month = parts[1];
-    const q = parts[2] || "MES";
-    
-    setSelectedRecord(record);
-    setFormData({
-      terceroId: record.terceroId,
-      fincaId: record.fincaId,
-      salario: record.salarioBasico || 0,
-      dias: record.diasTrabajados || 0,
-      otrosIngresos: record.otrosIngresos || 0,
-      otrosDescuentos: record.otrosDescuentos || 0,
-      año: Number(year),
-      mes: Number(month),
-      tipoPeriodo: q
-    });
-    setIsEditOpen(true);
-  };
 
   const handleSave = async (isEdit: boolean) => {
     setSaving(true);
@@ -155,12 +157,29 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
         salarioBasico: Number(formData.salario),
         diasTrabajados: Number(formData.dias),
         auxilioTransporte: calculated.auxTrans,
-        deduccionSalud: calculated.salud,
-        deduccionPension: calculated.pension,
+        deduccionSalud: calculated.saludEmp,
+        deduccionPension: calculated.pensionEmp,
         otrosIngresos: Number(formData.otrosIngresos),
         otrosDescuentos: Number(formData.otrosDescuentos),
         devengado: calculated.devengado,
         netoPagar: calculated.neto,
+        costoTotalEmpresa: calculated.costoTotal,
+        prestaciones: {
+          prima: calculated.prestaciones.prima,
+          cesantias: calculated.prestaciones.cesantias,
+          interesesCesantias: calculated.prestaciones.intCesantias,
+          vacaciones: calculated.prestaciones.vacaciones
+        },
+        seguridadSocialEmpresa: {
+          salud: calculated.seguridadSocial.saludPatron,
+          pension: calculated.seguridadSocial.pensionPatron,
+          arl: calculated.seguridadSocial.arl
+        },
+        parafiscales: {
+          sena: calculated.parafiscales.sena,
+          icbf: calculated.parafiscales.icbf,
+          cajaCompensacion: calculated.parafiscales.ccf
+        },
         fechaProceso: isEdit ? selectedRecord?.fechaProceso : serverTimestamp(),
         ultimaActualizacion: serverTimestamp(),
         estado: 'PAGADO',
@@ -172,7 +191,7 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
         setIsEditOpen(false);
       } else {
         await addDoc(collection(db, `empresas/${empresaId}/nomina`), payload);
-        toast({ title: "Nómina Registrada con éxito" });
+        toast({ title: "Nómina Registrada" });
         setIsNominaOpen(false);
       }
     } finally { setSaving(false); }
@@ -190,159 +209,83 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
 
   return (
     <Card className="border-none shadow-sm overflow-hidden bg-white">
-      <DataTableFilterBar 
-        searchValue={search} 
-        onSearchChange={setSearch} 
-        onClear={() => { setSearch(""); setYearFilter("ALL"); setMonthFilter("ALL"); }}
-        placeholder="Buscar por empleado o periodo..."
-      >
-        <Select value={yearFilter} onValueChange={setYearFilter}>
-          <SelectTrigger className="w-[100px] h-9 text-xs font-bold"><SelectValue placeholder="Año" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">Todo</SelectItem>
-            {availableYears.map(year => (
-              <SelectItem key={year} value={year}>{year}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={monthFilter} onValueChange={setMonthFilter}>
-          <SelectTrigger className="w-[120px] h-9 text-xs font-bold"><SelectValue placeholder="Mes" /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="ALL">Todos los Meses</SelectItem>
-            {Array.from({length: 12}).map((_, i) => (
-              <SelectItem key={i+1} value={(i+1).toString()}>
-                {new Intl.DateTimeFormat('es', { month: 'long' }).format(new Date(2024, i))}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button size="sm" onClick={handleOpenCreate} disabled={isReadOnly} className="gap-2 shrink-0 bg-primary hover:bg-secondary font-bold">
-          <Calendar className="w-4 h-4" /> Generar Nómina
-        </Button>
+      <DataTableFilterBar searchValue={search} onSearchChange={setSearch} onClear={() => { setSearch(""); setYearFilter("ALL"); setMonthFilter("ALL"); }}>
+        <Select value={yearFilter} onValueChange={setYearFilter}><SelectTrigger className="w-[100px] h-9 text-xs font-bold"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="ALL">Todo</SelectItem>{availableYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent></Select>
+        <Button size="sm" onClick={() => setIsNominaOpen(true)} disabled={isReadOnly} className="gap-2 bg-primary font-bold"><Calendar className="w-4 h-4" /> Registrar Nómina</Button>
       </DataTableFilterBar>
 
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader className="bg-muted/30">
-            <TableRow>
-              <TableHead className="font-bold text-[10px] uppercase">Periodo</TableHead>
-              <TableHead className="font-bold text-[10px] uppercase">Empleado</TableHead>
-              <TableHead className="font-bold text-[10px] uppercase">Finca</TableHead>
-              <TableHead className="text-right font-bold text-[10px] uppercase">Devengado</TableHead>
-              <TableHead className="text-right font-bold text-[10px] uppercase">Deducciones</TableHead>
-              <TableHead className="text-right font-bold text-[10px] uppercase">Neto a Pagar</TableHead>
-              <TableHead className="w-24 text-center font-bold text-[10px] uppercase">Acciones</TableHead>
+      <Table>
+        <TableHeader className="bg-muted/30">
+          <TableRow>
+            <TableHead className="font-bold text-[10px] uppercase">Periodo</TableHead>
+            <TableHead className="font-bold text-[10px] uppercase">Empleado</TableHead>
+            <TableHead className="text-right font-bold text-[10px] uppercase">Neto Pagar</TableHead>
+            <TableHead className="text-right font-bold text-[10px] uppercase">Costo Total</TableHead>
+            <TableHead className="w-24 text-center font-bold text-[10px] uppercase">Acciones</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {paginatedNomina.map(n => (
+            <TableRow key={n.id} className="text-xs">
+              <TableCell className="font-data font-bold text-primary">{n.periodo}</TableCell>
+              <TableCell><div className="font-bold">{n.terceroNombre}</div><div className="text-[10px] opacity-60">{n.fincaNombre}</div></TableCell>
+              <TableCell className="text-right font-data font-bold text-secondary">${(n.netoPagar || 0).toLocaleString()}</TableCell>
+              <TableCell className="text-right font-data font-bold text-primary">${(n.costoTotalEmpresa || 0).toLocaleString()}</TableCell>
+              <TableCell>
+                <div className="flex justify-center gap-1">
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setSelectedRecord(n); setIsEditOpen(true); }} disabled={isReadOnly}><Edit className="w-3.5 h-3.5" /></Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setSelectedRecord(n); setIsDeleteAlertOpen(true); }} disabled={isReadOnly}><Trash2 className="w-3.5 h-3.5 text-destructive" /></Button>
+                </div>
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {paginatedNomina.length === 0 ? (
-              <TableRow><TableCell colSpan={7} className="h-32 text-center text-muted-foreground italic">No hay registros de nómina que coincidan.</TableCell></TableRow>
-            ) : (
-              paginatedNomina.map(n => (
-                <TableRow key={n.id} className="hover:bg-muted/10 group transition-colors">
-                  <TableCell className="font-data text-xs font-bold text-primary">{n.periodo}</TableCell>
-                  <TableCell className="text-xs">
-                    <div className="font-bold text-primary">{n.terceroNombre}</div>
-                    <div className="text-[10px] text-muted-foreground opacity-70">Salario: ${n.salarioBasico?.toLocaleString()}</div>
-                  </TableCell>
-                  <TableCell className="text-xs font-medium text-muted-foreground">{n.fincaNombre}</TableCell>
-                  <TableCell className="text-right font-data text-xs text-primary/80">${(n.devengado || 0).toLocaleString()}</TableCell>
-                  <TableCell className="text-right font-data text-xs text-destructive">-${((n.deduccionSalud || 0) + (n.deduccionPension || 0) + (n.otrosDescuentos || 0)).toLocaleString()}</TableCell>
-                  <TableCell className="text-right font-data text-sm font-bold text-secondary">
-                    ${(n.netoPagar || 0).toLocaleString()}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center justify-center gap-1">
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleOpenEdit(n)} disabled={isReadOnly}>
-                        <Edit className="w-3.5 h-3.5 text-primary" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setSelectedRecord(n); setIsDeleteAlertOpen(true); }} disabled={isReadOnly}>
-                        <Trash2 className="w-3.5 h-3.5 text-destructive" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      <DataTablePagination 
-        totalItems={filteredNomina.length} 
-        pageSize={pageSize} 
-        onPageSizeChange={setPageSize} 
-        currentPage={currentPage} 
-        onPageChange={setCurrentPage} 
-        label="registros" 
-      />
+          ))}
+        </TableBody>
+      </Table>
+      <DataTablePagination totalItems={filteredNomina.length} pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} onPageChange={setCurrentPage} label="registros" />
 
-      {/* DIALOG DE CREACIÓN / EDICIÓN */}
+      {/* DIALOGO ROBUSTO */}
       <Dialog open={isNominaOpen || isEditOpen} onOpenChange={(v) => { if(!v) { setIsNominaOpen(false); setIsEditOpen(false); } }}>
-        <DialogContent className="sm:max-w-[750px] overflow-hidden">
+        <DialogContent className="sm:max-w-[850px] max-h-[90vh] overflow-y-auto">
           <form onSubmit={(e) => { e.preventDefault(); handleSave(isEditOpen); }}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-2xl font-headline">
                 <Calculator className="w-6 h-6 text-accent" />
-                {isEditOpen ? 'Editar Nómina' : 'Procesar Nueva Nómina'}
+                Nómina de Precisión
               </DialogTitle>
-              <DialogDescription>
-                Cálculos de ley automáticos basados en el SMMLV global actual.
-              </DialogDescription>
+              <DialogDescription>Cálculos automáticos de prestaciones, seguridad social y parafiscales.</DialogDescription>
             </DialogHeader>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 py-6 border-y my-4 bg-muted/5 -mx-6 px-6">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Colaborador</Label>
-                  <Select value={formData.terceroId} onValueChange={(v) => setFormData({...formData, terceroId: v})} required disabled={isEditOpen}>
-                    <SelectTrigger className="h-11"><SelectValue placeholder="Seleccione un tercero..." /></SelectTrigger>
-                    <SelectContent>
-                      {terceros.map(t => <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
 
-                <div className="space-y-2">
-                  <Label className="text-[10px] uppercase font-black text-muted-foreground">Hacienda / Destino del Costo</Label>
-                  <Select value={formData.fincaId} onValueChange={(v) => setFormData({...formData, fincaId: v})} required>
-                    <SelectTrigger className="h-11"><SelectValue placeholder="Seleccione una finca..." /></SelectTrigger>
-                    <SelectContent>
-                      {fincas.map(f => <SelectItem key={f.id} value={f.id!}>{f.nombre}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 py-6">
+              {/* IZQUIERDA: Entradas */}
+              <div className="lg:col-span-7 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <Label className="text-[10px] uppercase font-bold">Año</Label>
-                    <Input type="number" value={formData.año} onChange={e => setFormData({...formData, año: Number(e.target.value)})} />
+                    <Label className="text-[10px] uppercase font-bold">Colaborador</Label>
+                    <Select value={formData.terceroId} onValueChange={(v) => setFormData({...formData, terceroId: v})} required disabled={isEditOpen}>
+                      <SelectTrigger><SelectValue placeholder="Seleccione..." /></SelectTrigger>
+                      <SelectContent>{terceros.map(t => <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>)}</SelectContent>
+                    </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[10px] uppercase font-bold">Mes</Label>
-                    <Input type="number" min="1" max="12" value={formData.mes} onChange={e => setFormData({...formData, mes: Number(e.target.value)})} />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-[10px] uppercase font-bold">Periodo</Label>
-                    <Select value={formData.tipoPeriodo} onValueChange={(v) => setFormData({...formData, tipoPeriodo: v})}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Q1">Q1</SelectItem>
-                        <SelectItem value="Q2">Q2</SelectItem>
-                        <SelectItem value="MES">Mes</SelectItem>
-                      </SelectContent>
+                    <Label className="text-[10px] uppercase font-bold">Finca</Label>
+                    <Select value={formData.fincaId} onValueChange={(v) => setFormData({...formData, fincaId: v})} required>
+                      <SelectTrigger><SelectValue placeholder="Seleccione..." /></SelectTrigger>
+                      <SelectContent>{fincas.map(f => <SelectItem key={f.id} value={f.id!}>{f.nombre}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                 </div>
-              </div>
 
-              <div className="space-y-4 bg-white p-5 rounded-2xl border shadow-sm">
+                <div className="grid grid-cols-3 gap-3 bg-muted/20 p-3 rounded-lg">
+                  <div className="space-y-1"><Label className="text-[10px] uppercase">Año</Label><Input type="number" value={formData.año} onChange={e => setFormData({...formData, año: Number(e.target.value)})} /></div>
+                  <div className="space-y-1"><Label className="text-[10px] uppercase">Mes</Label><Input type="number" min="1" max="12" value={formData.mes} onChange={e => setFormData({...formData, mes: Number(e.target.value)})} /></div>
+                  <div className="space-y-1"><Label className="text-[10px] uppercase">Periodo</Label><Select value={formData.tipoPeriodo} onValueChange={(v) => setFormData({...formData, tipoPeriodo: v})}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Q1">Q1</SelectItem><SelectItem value="Q2">Q2</SelectItem><SelectItem value="MES">Mes</SelectItem></SelectContent></Select></div>
+                </div>
+
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <Label className="text-[10px] uppercase font-bold text-accent">Salario Base (Mes)</Label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">$</span>
-                      <Input type="number" className="pl-6 font-data" value={formData.salario} onChange={e => setFormData({...formData, salario: Number(e.target.value)})} />
-                    </div>
+                    <Input type="number" className="font-data" value={formData.salario} onChange={e => setFormData({...formData, salario: Number(e.target.value)})} />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-[10px] uppercase font-bold text-accent">Días Laborados</Label>
@@ -350,64 +293,50 @@ export function NominaTab({ empresaId, nomina, terceros, fincas, globalConfig, i
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 pt-2">
-                  <div className="space-y-1">
-                    <Label className="text-[10px] uppercase font-bold">Otros Ingresos</Label>
-                    <Input type="number" value={formData.otrosIngresos} onChange={e => setFormData({...formData, otrosIngresos: Number(e.target.value)})} />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-[10px] uppercase font-bold">Otros Descuentos</Label>
-                    <Input type="number" value={formData.otrosDescuentos} onChange={e => setFormData({...formData, otrosDescuentos: Number(e.target.value)})} />
-                  </div>
-                </div>
-
-                <div className="pt-4 mt-4 border-t-2 border-dashed space-y-2.5">
-                  <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Básico Proporcional ({formData.dias}d):</span>
-                    <span className="font-data font-bold">${calculated.basico.toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Auxilio Transporte:</span>
-                    <span className="font-data font-bold text-secondary">+${calculated.auxTrans.toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <span className="text-muted-foreground">Deducciones (Salud+Pens):</span>
-                    <span className="font-data font-bold text-destructive">-${(calculated.salud + calculated.pension).toLocaleString()}</span>
-                  </div>
-                  <div className="flex justify-between items-center font-bold text-primary pt-3 border-t">
-                    <span className="text-sm uppercase tracking-tighter">Neto a Pagar:</span>
-                    <span className="text-2xl font-data text-secondary">${calculated.neto.toLocaleString()}</span>
-                  </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1"><Label className="text-[10px] uppercase">Otros Ingresos</Label><Input type="number" value={formData.otrosIngresos} onChange={e => setFormData({...formData, otrosIngresos: Number(e.target.value)})} /></div>
+                  <div className="space-y-1"><Label className="text-[10px] uppercase">Otros Descuentos</Label><Input type="number" value={formData.otrosDescuentos} onChange={e => setFormData({...formData, otrosDescuentos: Number(e.target.value)})} /></div>
                 </div>
               </div>
+
+              {/* DERECHA: Resumen Financiero */}
+              <div className="lg:col-span-5 bg-primary/5 p-4 rounded-xl border space-y-4">
+                <div className="space-y-2">
+                  <div className="flex justify-between items-center"><span className="text-xs text-muted-foreground">Pago Neto Empleado:</span><span className="text-xl font-data font-bold text-secondary">${calculated.neto.toLocaleString()}</span></div>
+                  <div className="flex justify-between items-center pt-2 border-t border-dashed"><span className="text-xs font-bold text-primary">Costo Total Empresa:</span><span className="text-xl font-data font-bold text-primary">${calculated.costoTotal.toLocaleString()}</span></div>
+                </div>
+
+                <Accordion type="single" collapsible className="w-full">
+                  <AccordionItem value="prestaciones">
+                    <AccordionTrigger className="text-[10px] uppercase font-black text-primary"><Briefcase className="w-3 h-3 mr-2" /> Prestaciones</AccordionTrigger>
+                    <AccordionContent className="space-y-1 text-[11px]">
+                      <div className="flex justify-between"><span>Prima:</span><span>${calculated.prestaciones.prima.toLocaleString()}</span></div>
+                      <div className="flex justify-between"><span>Cesantías:</span><span>${calculated.prestaciones.cesantias.toLocaleString()}</span></div>
+                      <div className="flex justify-between"><span>Vacaciones:</span><span>${calculated.prestaciones.vacaciones.toLocaleString()}</span></div>
+                    </AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem value="seguridad">
+                    <AccordionTrigger className="text-[10px] uppercase font-black text-primary"><ShieldCheck className="w-3 h-3 mr-2" /> Seg. Social & Paraf.</AccordionTrigger>
+                    <AccordionContent className="space-y-1 text-[11px]">
+                      <div className="flex justify-between"><span>Pensión Patrón:</span><span>${calculated.seguridadSocial.pensionPatron.toLocaleString()}</span></div>
+                      <div className="flex justify-between"><span>Salud Patrón:</span><span>${calculated.seguridadSocial.saludPatron.toLocaleString()}</span></div>
+                      <div className="flex justify-between"><span>ARL (Riesgo I):</span><span>${calculated.seguridadSocial.arl.toLocaleString()}</span></div>
+                      <div className="flex justify-between border-t pt-1"><span>CCF (4%):</span><span>${calculated.parafiscales.ccf.toLocaleString()}</span></div>
+                    </AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </div>
             </div>
-            
-            <DialogFooter className="gap-2">
-              <Button type="button" variant="outline" onClick={() => { setIsNominaOpen(false); setIsEditOpen(false); }}>Cancelar</Button>
-              <Button type="submit" disabled={saving || !formData.terceroId || !formData.fincaId} className="bg-primary hover:bg-secondary font-bold px-10">
-                {saving ? "Procesando..." : (isEditOpen ? "Guardar Cambios" : "Confirmar y Registrar")}
-              </Button>
-            </DialogFooter>
+
+            <DialogFooter><Button type="submit" className="bg-primary hover:bg-secondary font-bold px-10">{saving ? "Guardando..." : (isEditOpen ? "Actualizar Registro" : "Confirmar y Pagar")}</Button></DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* ALERT DIALOG ELIMINAR */}
       <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-destructive" />
-              ¿Eliminar registro de nómina?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta acción no se puede deshacer. El registro de <strong>{selectedRecord?.terceroNombre}</strong> por valor de <strong>${selectedRecord?.netoPagar?.toLocaleString()}</strong> será borrado permanentemente de los costos de la empresa.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">Eliminar Definitivamente</AlertDialogAction>
-          </AlertDialogFooter>
+          <AlertDialogHeader><AlertDialogTitle>¿Eliminar registro?</AlertDialogTitle><AlertDialogDescription>Se borrará el histórico de pago de <strong>{selectedRecord?.terceroNombre}</strong>.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>Volver</AlertDialogCancel><AlertDialogAction onClick={handleDelete} className="bg-destructive">Eliminar</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </Card>

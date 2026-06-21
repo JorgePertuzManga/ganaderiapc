@@ -1,13 +1,9 @@
 
 import { Timestamp } from 'firebase/firestore';
 
-// Roles Globales
 export type GlobalRole = 'Administrator' | 'Businessman' | 'Rancher' | 'Employee';
-
-// Roles de Empresa (Membresía)
 export type CompanyRole = 'Company_Admin' | 'Finca_Manager' | 'Third_Party_Read';
 
-// Relaciones de Tercero
 export type TerceroRelacion = 
   | 'PROPIETARIO' 
   | 'SOCIO' 
@@ -19,7 +15,6 @@ export type TerceroRelacion =
   | 'EMPLEADO' 
   | 'OTRO';
 
-// Empresa (Cliente)
 export interface Empresa {
   id?: string;
   razonSocial: string;
@@ -34,7 +29,6 @@ export interface Empresa {
   fechaVencimiento: string | Timestamp;
 }
 
-// Finca
 export interface Finca {
   id?: string;
   codigo: number;
@@ -49,7 +43,6 @@ export interface Finca {
   activo: boolean;
 }
 
-// Configuración de Finca
 export interface FincaConfiguracion {
   novillaEdadMeses: number;
   novillaPesoKg: number;
@@ -65,7 +58,6 @@ export interface FincaConfiguracion {
   divisorIndiceVaca: number;
 }
 
-// Tercero
 export interface Tercero {
   id?: string;
   interno: number;
@@ -81,14 +73,13 @@ export interface Tercero {
   activo: boolean;
 }
 
-// Registro de Nómina (Robusto)
 export interface NominaRegistro {
   id?: string;
   terceroId: string;
   terceroNombre: string;
   fincaId: string;
   fincaNombre: string;
-  periodo: string; // Ej: 2024-10-Q1
+  periodo: string;
   salarioBasico: number;
   diasTrabajados: number;
   auxilioTransporte: number;
@@ -98,21 +89,50 @@ export interface NominaRegistro {
   otrosDescuentos: number;
   devengado: number;
   netoPagar: number;
+  costoTotalEmpresa: number;
   fechaProceso: string | Timestamp;
   estado: 'BORRADOR' | 'PAGADO';
+  // Desglose de carga prestacional
+  prestaciones: {
+    prima: number;
+    cesantias: number;
+    interesesCesantias: number;
+    vacaciones: number;
+  };
+  seguridadSocialEmpresa: {
+    salud: number;
+    pension: number;
+    arl: number;
+  };
+  parafiscales: {
+    sena: number;
+    icbf: number;
+    cajaCompensacion: number;
+  };
 }
 
-// Configuración Global del Sistema
 export interface GlobalConfig {
   smmlv: number;
   auxTransporte: number;
-  pctSalud: number;
-  pctPension: number;
-  limiteAuxilio: number; // Multiplo de SMMLV para calificar al auxilio
+  // Deducciones Empleado
+  pctSaludEmpleado: number;
+  pctPensionEmpleado: number;
+  // Carga Patrón
+  pctSaludPatron: number;
+  pctPensionPatron: number;
+  pctARL: number;
+  pctSena: number;
+  pctICBF: number;
+  pctCajaCompensacion: number;
+  // Prestaciones
+  pctPrima: number;
+  pctCesantias: number;
+  pctInteresesCesantias: number;
+  pctVacaciones: number;
+  limiteAuxilio: number;
   ultimaActualizacion: string | Timestamp;
 }
 
-// Usuario de Empresa (Membresía)
 export interface UsuarioEmpresa {
   id?: string;
   email: string;
