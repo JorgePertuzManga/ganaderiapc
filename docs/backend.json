@@ -35,17 +35,22 @@
         "tipo": { "enum": ["PERSONA", "SOCIEDAD"] }
       }
     },
-    "Empleado": {
-      "title": "Empleado",
-      "description": "Ficha de costos laborales vinculada a una finca.",
+    "NominaRegistro": {
+      "title": "Registro de Nómina",
+      "description": "Registro periódico de pago a un tercero (quincenal/mensual).",
       "properties": {
-        "interno": { "type": "number" },
-        "identificacion": { "type": "string" },
-        "tipoContrato": { "enum": ["INDEFINIDO", "TEMPORAL", "PRESTACION_SERVICIOS"] },
+        "terceroId": { "type": "string" },
+        "fincaId": { "type": "string" },
+        "periodo": { "type": "string", "description": "Ej: 2024-10-Q1" },
         "salarioBasico": { "type": "number" },
+        "diasTrabajados": { "type": "number" },
         "auxilioTransporte": { "type": "number" },
-        "estado": { "enum": ["ACTIVO", "INACTIVO", "LICENCIA"] },
-        "cargo": { "type": "string" }
+        "deduccionSalud": { "type": "number" },
+        "deduccionPension": { "type": "number" },
+        "otrosIngresos": { "type": "number" },
+        "otrosDescuentos": { "type": "number" },
+        "netoPagar": { "type": "number" },
+        "fechaProceso": { "type": "string", "format": "date-time" }
       }
     }
   },
@@ -63,8 +68,11 @@
     "/empresas/{empresaId}/usuarios/{usuarioId}": {
       "description": "Membresía: [Company_Admin, Finca_Manager, Third_Party_Read]."
     },
-    "/empresas/{empresaId}/fincas/{fincaId}/empleados/{empleadoId}": {
-      "description": "Datos sensibles de nómina y costos por finca."
+    "/empresas/{empresaId}/fincas/{fincaId}/configuracion": {
+      "description": "Parámetros operativos de la finca."
+    },
+    "/empresas/{empresaId}/nomina/{nominaId}": {
+      "description": "Registros históricos de pagos y costos laborales de la empresa."
     }
   }
 }

@@ -23,16 +23,17 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid))
       );
 
-      // Subcolección de Fincas y recursos internos
+      // Subcolección de Fincas
       match /fincas/{fincaId} {
         allow read, write: if isGlobalAdmin();
         allow read: if request.auth != null && (
           get(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)).data.rol == 'Company_Admin' ||
           fincaId in get(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)).data.fincasAsignadas
         );
-
-        match /empleados/{empleadoId} {
-           allow read, write: if isGlobalAdmin() || (request.auth != null && get(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)).data.rol == 'Company_Admin');
+        
+        match /configuracion/{configId} {
+          allow read: if request.auth != null;
+          allow write: if isGlobalAdmin() || (request.auth != null && get(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)).data.rol == 'Company_Admin');
         }
       }
 
@@ -43,6 +44,10 @@ service cloud.firestore {
       match /usuarios/{usuarioId} {
         allow read, write: if isGlobalAdmin();
         allow read: if request.auth != null && request.auth.uid == usuarioId;
+      }
+      
+      match /nomina/{nominaId} {
+        allow read, write: if isGlobalAdmin() || (request.auth != null && get(/databases/$(database)/documents/empresas/$(empresaId)/usuarios/$(request.auth.uid)).data.rol == 'Company_Admin');
       }
     }
     

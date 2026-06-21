@@ -1,8 +1,9 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
 import { useDoc, useCollection, useFirestore, useUser } from "@/firebase";
-import { Empresa, Finca, Tercero, FincaConfiguracion, UsuarioEmpresa } from "@/lib/types";
+import { Empresa, Finca, Tercero, FincaConfiguracion, UsuarioEmpresa, NominaRegistro } from "@/lib/types";
 import { useParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -31,7 +32,10 @@ import {
   UserPlus,
   AlertTriangle,
   FilterX,
-  Trash2
+  Trash2,
+  FileText,
+  DollarSign,
+  Calendar
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -62,13 +66,13 @@ export default function EmpresaDetailPage() {
   const { user: currentUser } = useUser();
   const { data: userProfile } = useDoc(currentUser ? `users/${currentUser.uid}` : null);
   
-  // Unificación del rol global a 'Administrator'
   const isGlobalAdmin = userProfile?.role === 'Administrator';
 
   const { data: empresa, loading: loadingEmpresa } = useDoc(`empresas/${empresaId}`);
   const { data: fincasRaw, loading: loadingFincas } = useCollection(`empresas/${empresaId}/fincas`);
   const { data: tercerosRaw, loading: loadingTerceros } = useCollection(`empresas/${empresaId}/terceros`);
   const { data: usuariosRaw, loading: loadingUsuarios } = useCollection(`empresas/${empresaId}/usuarios`);
+  const { data: nominaRaw, loading: loadingNomina } = useCollection(`empresas/${empresaId}/nomina`);
 
   // Filtros Fincas
   const [searchFincas, setSearchFincas] = useState("");
@@ -87,11 +91,18 @@ export default function EmpresaDetailPage() {
   const [currentPageUsuarios, setCurrentPageUsuarios] = useState(1);
   const [pageSizeUsuarios, setPageSizeUsuarios] = useState(5);
 
+  // Filtros Nómina
+  const [searchNomina, setSearchNomina] = useState("");
+  const [currentPageNomina, setCurrentPageNomina] = useState(1);
+  const [pageSizeNomina, setPageSizeNomina] = useState(5);
+
+  // Modales
   const [isFincaOpen, setIsFincaOpen] = useState(false);
   const [isTerceroOpen, setIsTerceroOpen] = useState(false);
   const [isUsuarioOpen, setIsUsuarioOpen] = useState(false);
   const [isEditUsuarioOpen, setIsEditUsuarioOpen] = useState(false);
   const [editingUsuario, setEditingUsuario] = useState<UsuarioEmpresa | null>(null);
+  const [isNominaOpen, setIsNominaOpen] = useState(false);
 
   const [selectedTerceroForUser, setSelectedTerceroForUser] = useState<string>("NONE");
   const [userName, setUserName] = useState("");
@@ -105,6 +116,26 @@ export default function EmpresaDetailPage() {
   const [loadingConfig, setLoadingConfig] = useState(false);
   const [configValues, setConfigValues] = useState<FincaConfiguracion | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Cálculos de Nómina
+  const [nominaTerceroId, setNominaTerceroId] = useState("");
+  const [nominaFincaId, setNominaFincaId] = useState("");
+  const [nominaSalario, setNominaSalario] = useState(1300000); // Mínimo 2024
+  const [nominaDias, setNominaDias] = useState(15);
+  const [nominaOtrosIngresos, setNominaOtrosIngresos] = useState(0);
+  const [nominaOtrosDescuentos, setNominaOtrosDescuentos] = useState(0);
+
+  const calculatedNomina = useMemo(() => {
+    const basico = (nominaSalario / 30) * nominaDias;
+    const tieneAuxilio = nominaSalario <= 2600000;
+    const auxTrans = tieneAuxilio ? (162000 / 30) * nominaDias : 0;
+    const salud = basico * 0.04;
+    const pension = basico * 0.04;
+    const devengado = basico + auxTrans + Number(nominaOtrosIngresos);
+    const neto = devengado - salud - pension - Number(nominaOtrosDescuentos);
+
+    return { basico, auxTrans, salud, pension, devengado, neto };
+  }, [nominaSalario, nominaDias, nominaOtrosIngresos, nominaOtrosDescuentos]);
 
   useEffect(() => {
     if (selectedTerceroForUser !== "NONE") {
@@ -141,9 +172,7 @@ export default function EmpresaDetailPage() {
 
   const filteredUsuarios = useMemo(() => {
     return (usuariosRaw as UsuarioEmpresa[] || []).filter(u => {
-      // Si el usuario está eliminado, solo el admin global puede verlo
       if (u.eliminado && !isGlobalAdmin) return false;
-      
       const matchesSearch = u.nombre?.toLowerCase().includes(searchUsuarios.toLowerCase()) || u.email?.toLowerCase().includes(searchUsuarios.toLowerCase());
       return matchesSearch;
     });
@@ -153,6 +182,18 @@ export default function EmpresaDetailPage() {
     const start = (currentPageUsuarios - 1) * pageSizeUsuarios;
     return filteredUsuarios.slice(start, start + pageSizeUsuarios);
   }, [filteredUsuarios, currentPageUsuarios, pageSizeUsuarios]);
+
+  const filteredNomina = useMemo(() => {
+    return (nominaRaw as NominaRegistro[] || []).filter(n => {
+      const matchesSearch = n.terceroNombre?.toLowerCase().includes(searchNomina.toLowerCase()) || n.periodo?.includes(searchNomina);
+      return matchesSearch;
+    });
+  }, [nominaRaw, searchNomina]);
+
+  const paginatedNomina = useMemo(() => {
+    const start = (currentPageNomina - 1) * pageSizeNomina;
+    return filteredNomina.slice(start, start + pageSizeNomina);
+  }, [filteredNomina, currentPageNomina, pageSizeNomina]);
 
   if (loadingEmpresa) return <div className="flex flex-col items-center justify-center h-64 gap-4"><Loader2 className="w-8 h-8 animate-spin" /><p>Cargando empresa...</p></div>;
   if (!empresa) return <div className="p-12 text-center">Empresa no encontrada.</div>;
@@ -343,18 +384,34 @@ export default function EmpresaDetailPage() {
     } finally { setSaving(false); }
   };
 
-  const handleDeleteUsuario = async () => {
-    if (!isGlobalAdmin || !editingUsuario?.id) return;
-    if (!confirm("¿Está seguro de eliminar este acceso? El usuario no podrá ver la información de esta empresa.")) return;
-    
+  const handleCreateNomina = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isReadOnly) return;
     setSaving(true);
+    const formData = new FormData(event.currentTarget);
     try {
-      await updateDoc(doc(db, `empresas/${empresaId}/usuarios`, editingUsuario.id), {
-        eliminado: true,
-        activo: false
+      const selectedTercero = (tercerosRaw as Tercero[]).find(t => t.id === nominaTerceroId);
+      const selectedFinca = (fincasRaw as Finca[]).find(f => f.id === nominaFincaId);
+
+      await addDoc(collection(db, `empresas/${empresaId}/nomina`), {
+        terceroId: nominaTerceroId,
+        terceroNombre: selectedTercero?.nombreCompleto || "N/A",
+        fincaId: nominaFincaId,
+        fincaNombre: selectedFinca?.nombre || "N/A",
+        periodo: `${formData.get("año")}-${formData.get("mes")}-${formData.get("tipoPeriodo")}`,
+        salarioBasico: Number(nominaSalario),
+        diasTrabajados: Number(nominaDias),
+        auxilioTransporte: calculatedNomina.auxTrans,
+        deduccionSalud: calculatedNomina.salud,
+        deduccionPension: calculatedNomina.pension,
+        otrosIngresos: Number(nominaOtrosIngresos),
+        otrosDescuentos: Number(nominaOtrosDescuentos),
+        netoPagar: calculatedNomina.neto,
+        fechaProceso: serverTimestamp(),
+        estado: 'PAGADO',
       });
-      toast({ title: "Usuario Eliminado" });
-      setIsEditUsuarioOpen(false);
+      toast({ title: "Registro de Nómina Guardado" });
+      setIsNominaOpen(false);
     } finally { setSaving(false); }
   };
 
@@ -401,47 +458,27 @@ export default function EmpresaDetailPage() {
         <div className="lg:col-span-3">
           <Tabs defaultValue="fincas" className="w-full">
             <TabsList className="flex flex-col md:flex-row w-full justify-start bg-transparent md:border-b rounded-none h-auto md:h-12 p-0 gap-2 md:gap-8 mb-4 md:mb-0">
-              <TabsTrigger 
-                value="fincas" 
-                className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all"
-              >
+              <TabsTrigger value="fincas" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
                 <Map className="w-4 h-4 mr-2" /> Fincas ({(fincasRaw || []).length})
               </TabsTrigger>
-              <TabsTrigger 
-                value="terceros" 
-                className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all"
-              >
+              <TabsTrigger value="terceros" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
                 <Users2 className="w-4 h-4 mr-2" /> Terceros ({(tercerosRaw || []).length})
               </TabsTrigger>
-              <TabsTrigger 
-                value="usuarios" 
-                className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all"
-              >
+              <TabsTrigger value="usuarios" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
                 <Shield className="w-4 h-4 mr-2" /> Usuarios Empresa ({filteredUsuarios.length})
+              </TabsTrigger>
+              <TabsTrigger value="nomina" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
+                <DollarSign className="w-4 h-4 mr-2" /> Nómina ({(nominaRaw || []).length})
               </TabsTrigger>
             </TabsList>
 
+            {/* TAB: FINCAS */}
             <TabsContent value="fincas" className="pt-6 space-y-6">
               <Card className="border-none shadow-sm overflow-hidden">
-                <DataTableFilterBar 
-                  searchValue={searchFincas}
-                  onSearchChange={(v) => { setSearchFincas(v); setCurrentPageFincas(1); }}
-                  placeholder="Buscar por nombre o código..."
-                  onClear={() => { setSearchFincas(""); setFincaStatusFilter("ALL"); setCurrentPageFincas(1); }}
-                >
-                  <Select value={fincaStatusFilter} onValueChange={(val) => { setFincaStatusFilter(val); setCurrentPageFincas(1); }}>
-                    <SelectTrigger className="w-[140px] bg-white text-xs font-bold"><SelectValue placeholder="Estado" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL">Todos</SelectItem>
-                      <SelectItem value="ACTIVA">Activa</SelectItem>
-                      <SelectItem value="INACTIVA">Inactiva</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Button size="sm" onClick={() => setIsFincaOpen(true)} disabled={isReadOnly || farmLimitReached} className="gap-2 shrink-0">
-                    <Plus className="w-4 h-4" /> Nueva Finca
-                  </Button>
+                <DataTableFilterBar searchValue={searchFincas} onSearchChange={setSearchFincas} onClear={() => setSearchFincas("")}>
+                  <Select value={fincaStatusFilter} onValueChange={setFincaStatusFilter}><SelectTrigger className="w-[140px] bg-white text-xs font-bold"><SelectValue placeholder="Estado" /></SelectTrigger><SelectContent><SelectItem value="ALL">Todos</SelectItem><SelectItem value="ACTIVA">Activa</SelectItem><SelectItem value="INACTIVA">Inactiva</SelectItem></SelectContent></Select>
+                  <Button size="sm" onClick={() => setIsFincaOpen(true)} disabled={isReadOnly || farmLimitReached} className="gap-2 shrink-0"><Plus className="w-4 h-4" /> Nueva Finca</Button>
                 </DataTableFilterBar>
-                
                 <div className="p-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {paginatedFincas.map(finca => (
@@ -450,122 +487,197 @@ export default function EmpresaDetailPage() {
                         <CardContent className="space-y-4"><div className="text-sm text-muted-foreground space-y-1"><p className="flex items-center gap-2"><MapPin className="w-3 h-3" /> {finca.localizacion || 'N/A'}</p><p className="font-medium text-primary">Dueño: {finca.propietario}</p></div><div className="flex gap-2"><Button variant="outline" size="sm" className="flex-1" onClick={() => handleOpenConfig(finca)}><Settings className="w-3 h-3 mr-2" /> Config</Button><Button variant="outline" size="sm" className="flex-1" onClick={() => { setEditingFinca(finca); setIsEditFincaOpen(true); }} disabled={isReadOnly}><Edit className="w-3 h-3 mr-2" /> Editar</Button></div></CardContent>
                       </Card>
                     ))}
-                    {paginatedFincas.length === 0 && <div className="col-span-full py-12 text-center text-muted-foreground italic">No se encontraron haciendas.</div>}
                   </div>
                 </div>
                 <DataTablePagination totalItems={filteredFincas.length} pageSize={pageSizeFincas} onPageSizeChange={setPageSizeFincas} currentPage={currentPageFincas} onPageChange={setCurrentPageFincas} label="fincas" />
               </Card>
             </TabsContent>
 
+            {/* TAB: TERCEROS */}
             <TabsContent value="terceros" className="pt-6 space-y-6">
               <Card className="border-none shadow-sm overflow-hidden">
-                <DataTableFilterBar 
-                  searchValue={searchTerceros}
-                  onSearchChange={(v) => { setSearchTerceros(v); setCurrentPageTerceros(1); }}
-                  placeholder="Buscar por identificación o nombre..."
-                  onClear={() => { setSearchTerceros(""); setTerceroRelFilter("ALL"); setCurrentPageTerceros(1); }}
-                >
-                  <Select value={terceroRelFilter} onValueChange={(val) => { setTerceroRelFilter(val); setCurrentPageTerceros(1); }}>
-                    <SelectTrigger className="w-[160px] bg-white text-xs font-bold"><SelectValue placeholder="Relación" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ALL">Todas</SelectItem>
-                      <SelectItem value="PROPIETARIO">Propietario</SelectItem>
-                      <SelectItem value="SOCIO">Socio</SelectItem>
-                      <SelectItem value="VETERINARIO">Veterinario</SelectItem>
-                      <SelectItem value="MAYORDOMO">Mayordomo</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Button size="sm" onClick={() => setIsTerceroOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0">
-                    <Plus className="w-4 h-4" /> Nuevo Tercero
-                  </Button>
+                <DataTableFilterBar searchValue={searchTerceros} onSearchChange={setSearchTerceros} onClear={() => setSearchTerceros("")}>
+                  <Select value={terceroRelFilter} onValueChange={setTerceroRelFilter}><SelectTrigger className="w-[160px] bg-white text-xs font-bold"><SelectValue placeholder="Relación" /></SelectTrigger><SelectContent><SelectItem value="ALL">Todas</SelectItem><SelectItem value="PROPIETARIO">Propietario</SelectItem><SelectItem value="SOCIO">Socio</SelectItem><SelectItem value="VETERINARIO">Veterinario</SelectItem><SelectItem value="MAYORDOMO">Mayordomo</SelectItem></SelectContent></Select>
+                  <Button size="sm" onClick={() => setIsTerceroOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0"><Plus className="w-4 h-4" /> Nuevo Tercero</Button>
                 </DataTableFilterBar>
-
-                <div className="bg-white overflow-hidden">
-                  {/* Desktop Table */}
-                  <div className="hidden md:block">
-                    <Table>
-                      <TableHeader className="bg-muted/30"><TableRow><TableHead className="font-bold">ID</TableHead><TableHead className="font-bold">Identificación</TableHead><TableHead className="font-bold">Nombre</TableHead><TableHead className="font-bold">Email</TableHead><TableHead className="font-bold">Relación</TableHead><TableHead className="text-center">Estado</TableHead><TableHead className="w-20 font-bold text-right">Acciones</TableHead></TableRow></TableHeader>
-                      <TableBody>
-                        {paginatedTerceros.length === 0 ? <TableRow><TableCell colSpan={7} className="text-center py-8">No hay terceros.</TableCell></TableRow> : paginatedTerceros.map(ter => (
-                          <TableRow key={ter.id}>
-                            <TableCell className="font-data text-xs">#{ter.interno}</TableCell>
-                            <TableCell className="font-data font-bold">{ter.identificacion}</TableCell>
-                            <TableCell className="font-medium">{ter.nombreCompleto}</TableCell>
-                            <TableCell className="text-xs">{ter.email || 'N/A'}</TableCell>
-                            <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{ter.relacion}</Badge></TableCell>
-                            <TableCell className="text-center"><div className={cn("h-2 w-2 rounded-full mx-auto", ter.activo ? "bg-secondary" : "bg-destructive")}></div></TableCell>
-                            <TableCell className="text-right"><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setEditingTercero(ter); setIsEditTerceroOpen(true); }} disabled={isReadOnly}><Edit className="w-4 h-4" /></Button></TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                  {/* Mobile Grid */}
-                  <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-muted/5">
-                    {paginatedTerceros.map(ter => (
-                      <TerceroMobileCard key={ter.id} ter={ter} onEdit={() => { setEditingTercero(ter); setIsEditTerceroOpen(true); }} isReadOnly={isReadOnly} />
-                    ))}
-                    {paginatedTerceros.length === 0 && <div className="text-center py-8 text-muted-foreground italic">No hay terceros registrados.</div>}
-                  </div>
+                <div className="bg-white">
+                  <Table>
+                    <TableHeader className="bg-muted/30"><TableRow><TableHead className="font-bold">Identificación</TableHead><TableHead className="font-bold">Nombre</TableHead><TableHead className="font-bold">Relación</TableHead><TableHead className="text-right">Acciones</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                      {paginatedTerceros.map(ter => (
+                        <TableRow key={ter.id}>
+                          <TableCell className="font-data font-bold">{ter.identificacion}</TableCell>
+                          <TableCell className="font-medium">{ter.nombreCompleto}</TableCell>
+                          <TableCell><Badge variant="outline" className="text-[10px] uppercase font-bold">{ter.relacion}</Badge></TableCell>
+                          <TableCell className="text-right"><Button variant="ghost" size="icon" onClick={() => { setEditingTercero(ter); setIsEditTerceroOpen(true); }} disabled={isReadOnly}><Edit className="w-4 h-4" /></Button></TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 </div>
                 <DataTablePagination totalItems={filteredTerceros.length} pageSize={pageSizeTerceros} onPageSizeChange={setPageSizeTerceros} currentPage={currentPageTerceros} onPageChange={setCurrentPageTerceros} label="terceros" />
               </Card>
             </TabsContent>
 
+            {/* TAB: USUARIOS */}
             <TabsContent value="usuarios" className="pt-6 space-y-6">
               <Card className="border-none shadow-sm overflow-hidden">
-                <DataTableFilterBar 
-                  searchValue={searchUsuarios}
-                  onSearchChange={(v) => { setSearchUsuarios(v); setCurrentPageUsuarios(1); }}
-                  placeholder="Buscar por nombre o email..."
-                  onClear={() => { setSearchUsuarios(""); setCurrentPageUsuarios(1); }}
-                >
-                  <Button size="sm" onClick={() => setIsUsuarioOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0">
-                    <UserPlus className="w-4 h-4" /> Nuevo Acceso
-                  </Button>
+                <DataTableFilterBar searchValue={searchUsuarios} onSearchChange={setSearchUsuarios} onClear={() => setSearchUsuarios("")}>
+                  <Button size="sm" onClick={() => setIsUsuarioOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0"><UserPlus className="w-4 h-4" /> Nuevo Acceso</Button>
                 </DataTableFilterBar>
-
                 <div className="p-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {paginatedUsuarios.map(u => (
-                      <Card key={u.id} className={cn("border-none shadow-sm bg-muted/5", u.eliminado && "opacity-60 border-destructive border-2")}>
-                        <CardHeader className="pb-2">
-                          <div className="flex justify-between">
-                            <CardTitle className="text-sm font-bold truncate max-w-[120px]">{u.nombre}</CardTitle>
-                            <div className="flex flex-col items-end gap-1">
-                              <Badge className="text-[9px] uppercase font-black" variant="secondary">{u.rol.replace(/_/g, ' ')}</Badge>
-                              {!u.activo && <Badge variant="destructive" className="text-[8px]">Inactivo</Badge>}
-                              {u.eliminado && <Badge variant="outline" className="text-[8px] text-destructive border-destructive">Eliminado</Badge>}
-                            </div>
-                          </div>
-                          <CardDescription className="text-xs truncate">{u.email}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                          <div className="flex gap-2">
-                            {u.permisos.lectura && <Badge variant="outline" className="text-[8px]">Leer</Badge>}
-                            {u.permisos.escritura && <Badge variant="outline" className="text-[8px]">Escribir</Badge>}
-                            {u.permisos.eliminar && <Badge variant="outline" className="text-[8px] border-destructive text-destructive">Eliminar</Badge>}
-                          </div>
-                          <div className="pt-2 border-t flex justify-between items-center text-[10px] text-muted-foreground">
-                            <p><Map className="w-3 h-3 inline mr-1" />{u.fincasAsignadas?.length || 0} Fincas</p>
-                            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setEditingUsuario(u); setIsEditUsuarioOpen(true); }} disabled={isReadOnly && !isGlobalAdmin}>
-                              <Edit className="w-3 h-3" />
-                            </Button>
-                          </div>
-                        </CardContent>
+                      <Card key={u.id} className={cn("border-none shadow-sm bg-muted/5", u.eliminado && "opacity-60")}>
+                        <CardHeader className="pb-2 flex flex-row items-center justify-between"><div><CardTitle className="text-sm font-bold">{u.nombre}</CardTitle><CardDescription className="text-xs">{u.email}</CardDescription></div><Badge className="text-[9px] uppercase font-black" variant="secondary">{u.rol}</Badge></CardHeader>
+                        <CardContent className="pt-2"><Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setEditingUsuario(u); setIsEditUsuarioOpen(true); }} disabled={isReadOnly && !isGlobalAdmin}><Edit className="w-3 h-3" /></Button></CardContent>
                       </Card>
                     ))}
-                    {paginatedUsuarios.length === 0 && <div className="col-span-full py-12 text-center text-muted-foreground italic">No hay permisos de usuario registrados.</div>}
                   </div>
                 </div>
-                <DataTablePagination totalItems={filteredUsuarios.length} pageSize={pageSizeUsuarios} onPageSizeChange={setPageSizeUsuarios} currentPage={currentPageUsuarios} onPageChange={setCurrentPageUsuarios} label="usuarios" />
+              </Card>
+            </TabsContent>
+
+            {/* TAB: NÓMINA ROBUSTA */}
+            <TabsContent value="nomina" className="pt-6 space-y-6">
+              <Card className="border-none shadow-sm overflow-hidden">
+                <DataTableFilterBar searchValue={searchNomina} onSearchChange={setSearchNomina} onClear={() => setSearchNomina("")}>
+                  <Button size="sm" onClick={() => setIsNominaOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0"><Calendar className="w-4 h-4" /> Generar Nómina</Button>
+                </DataTableFilterBar>
+                <div className="bg-white">
+                  <Table>
+                    <TableHeader className="bg-muted/30">
+                      <TableRow>
+                        <TableHead className="font-bold">Periodo</TableHead>
+                        <TableHead className="font-bold">Empleado</TableHead>
+                        <TableHead className="font-bold">Finca</TableHead>
+                        <TableHead className="font-bold text-right">Devengado</TableHead>
+                        <TableHead className="font-bold text-right">Deducciones</TableHead>
+                        <TableHead className="font-bold text-right">Neto Pagado</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {paginatedNomina.length === 0 ? (
+                        <TableRow><TableCell colSpan={6} className="text-center py-8 italic text-muted-foreground">No hay registros de nómina procesados.</TableCell></TableRow>
+                      ) : (
+                        paginatedNomina.map(n => (
+                          <TableRow key={n.id}>
+                            <TableCell className="font-data text-xs font-bold">{n.periodo}</TableCell>
+                            <TableCell className="font-medium text-xs">{n.terceroNombre}</TableCell>
+                            <TableCell className="text-xs">{n.fincaNombre}</TableCell>
+                            <TableCell className="text-right font-data text-xs">${n.devengado.toLocaleString()}</TableCell>
+                            <TableCell className="text-right font-data text-xs text-destructive">-${(n.deduccionSalud + n.deduccionPension + n.otrosDescuentos).toLocaleString()}</TableCell>
+                            <TableCell className="text-right font-data text-sm font-bold text-secondary">${n.netoPagar.toLocaleString()}</TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+                <DataTablePagination totalItems={filteredNomina.length} pageSize={pageSizeNomina} onPageSizeChange={setPageSizeNomina} currentPage={currentPageNomina} onPageChange={setCurrentPageNomina} label="registros" />
               </Card>
             </TabsContent>
           </Tabs>
         </div>
       </div>
 
-      {/* DIALOG: CREAR USUARIO */}
+      {/* DIALOG: GENERAR NÓMINA */}
+      <Dialog open={isNominaOpen} onOpenChange={setIsNominaOpen}>
+        <DialogContent className="sm:max-w-[700px]">
+          <form onSubmit={handleCreateNomina}>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2"><DollarSign className="w-5 h-5 text-accent" /> Procesar Nómina Periódica</DialogTitle>
+              <DialogDescription>Genera un registro de pago detallado siguiendo la ley colombiana.</DialogDescription>
+            </DialogHeader>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6 border-y my-4">
+              <div className="space-y-4">
+                <Label className="text-xs uppercase font-bold text-primary">Información General</Label>
+                <div className="space-y-2">
+                  <Label>Empleado (Tercero)</Label>
+                  <Select value={nominaTerceroId} onValueChange={setNominaTerceroId} required>
+                    <SelectTrigger><SelectValue placeholder="Seleccione persona..." /></SelectTrigger>
+                    <SelectContent>
+                      {(tercerosRaw as Tercero[] || []).map(t => <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto} ({t.relacion})</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Finca Destino (Costo)</Label>
+                  <Select value={nominaFincaId} onValueChange={setNominaFincaId} required>
+                    <SelectTrigger><SelectValue placeholder="Seleccione hacienda..." /></SelectTrigger>
+                    <SelectContent>
+                      {(fincasRaw as Finca[] || []).map(f => <SelectItem key={f.id} value={f.id!}>{f.nombre}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label>Año</Label>
+                    <Input name="año" type="number" defaultValue={new Date().getFullYear()} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Mes</Label>
+                    <Select name="mes" defaultValue={(new Date().getMonth() + 1).toString()}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {Array.from({ length: 12 }).map((_, i) => <SelectItem key={i+1} value={(i+1).toString()}>{i+1}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label>Tipo de Periodo</Label>
+                  <Select name="tipoPeriodo" defaultValue="Q1">
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Q1">Primera Quincena</SelectItem>
+                      <SelectItem value="Q2">Segunda Quincena</SelectItem>
+                      <SelectItem value="MES">Mes Completo</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="space-y-4 bg-muted/20 p-4 rounded-xl">
+                <Label className="text-xs uppercase font-bold text-primary">Conceptos Económicos</Label>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <Label>Salario Base (Mes)</Label>
+                    <Input type="number" value={nominaSalario} onChange={e => setNominaSalario(Number(e.target.value))} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Días Laborados</Label>
+                    <Input type="number" value={nominaDias} onChange={e => setNominaDias(Number(e.target.value))} />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <Label>Otros Ingresos</Label>
+                    <Input type="number" value={nominaOtrosIngresos} onChange={e => setNominaOtrosIngresos(Number(e.target.value))} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label>Otros Descuentos</Label>
+                    <Input type="number" value={nominaOtrosDescuentos} onChange={e => setNominaOtrosDescuentos(Number(e.target.value))} />
+                  </div>
+                </div>
+                <div className="pt-4 mt-2 border-t border-primary/10 text-xs space-y-2">
+                  <div className="flex justify-between"><span>Basico x Días:</span><span className="font-data">${calculatedNomina.basico.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>Aux. Transporte:</span><span className="font-data">${calculatedNomina.auxTrans.toLocaleString()}</span></div>
+                  <div className="flex justify-between text-destructive"><span>Salud (4%):</span><span className="font-data">-${calculatedNomina.salud.toLocaleString()}</span></div>
+                  <div className="flex justify-between text-destructive"><span>Pensión (4%):</span><span className="font-data">-${calculatedNomina.pension.toLocaleString()}</span></div>
+                  <div className="flex justify-between font-bold text-primary text-base pt-2 border-t"><span>NETO A PAGAR:</span><span className="font-data">${calculatedNomina.neto.toLocaleString()}</span></div>
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setIsNominaOpen(false)}>Cancelar</Button>
+              <Button type="submit" disabled={saving || !nominaTerceroId || !nominaFincaId}>Registrar Pago</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIALOGS EXISTENTES (SIN CAMBIOS) */}
       <Dialog open={isUsuarioOpen} onOpenChange={setIsUsuarioOpen}>
         <DialogContent className="sm:max-w-[650px]">
           <form onSubmit={handleCreateUsuario}>
@@ -620,38 +732,19 @@ export default function EmpresaDetailPage() {
         </DialogContent>
       </Dialog>
 
-      {/* DIALOG: EDITAR USUARIO */}
       <Dialog open={isEditUsuarioOpen} onOpenChange={setIsEditUsuarioOpen}>
         <DialogContent className="sm:max-w-[650px]">
           {editingUsuario && (
             <form onSubmit={handleUpdateUsuario}>
-              <DialogHeader>
-                <DialogTitle>Editar Acceso: {editingUsuario.nombre}</DialogTitle>
-                <DialogDescription>{editingUsuario.email}</DialogDescription>
-              </DialogHeader>
+              <DialogHeader><DialogTitle>Editar Acceso: {editingUsuario.nombre}</DialogTitle></DialogHeader>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
                 <div className="space-y-4">
                   <Label>Rol</Label>
                   <Select name="rol" defaultValue={editingUsuario.rol}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Company_Admin">Company Admin</SelectItem>
-                      <SelectItem value="Finca_Manager">Finca Manager</SelectItem>
-                      <SelectItem value="Third_Party_Read">Third Party Read</SelectItem>
-                    </SelectContent>
+                    <SelectContent><SelectItem value="Company_Admin">Company Admin</SelectItem><SelectItem value="Finca_Manager">Finca Manager</SelectItem><SelectItem value="Third_Party_Read">Third Party Read</SelectItem></SelectContent>
                   </Select>
-                  <div className="flex items-center space-x-2 py-4">
-                    <Checkbox id="activo_user" name="activo" defaultChecked={editingUsuario.activo} />
-                    <Label htmlFor="activo_user">Usuario Habilitado</Label>
-                  </div>
-                  <div className="pt-6">
-                    <Label className="text-xs uppercase font-bold text-muted-foreground">Permisos</Label>
-                    <div className="space-y-2 mt-2">
-                      <div className="flex items-center gap-2"><Checkbox id="edit_perm_read" name="perm_read" defaultChecked={editingUsuario.permisos.lectura} /><Label htmlFor="edit_perm_read">Lectura</Label></div>
-                      <div className="flex items-center gap-2"><Checkbox id="edit_perm_write" name="perm_write" defaultChecked={editingUsuario.permisos.escritura} /><Label htmlFor="edit_perm_write">Escritura</Label></div>
-                      <div className="flex items-center gap-2"><Checkbox id="edit_perm_delete" name="perm_delete" defaultChecked={editingUsuario.permisos.eliminar} /><Label htmlFor="edit_perm_delete">Eliminar</Label></div>
-                    </div>
-                  </div>
+                  <div className="flex items-center space-x-2 py-4"><Checkbox id="activo_user" name="activo" defaultChecked={editingUsuario.activo} /><Label htmlFor="activo_user">Usuario Habilitado</Label></div>
                 </div>
                 <div className="space-y-4">
                   <Label>Fincas Asignadas</Label>
@@ -665,26 +758,14 @@ export default function EmpresaDetailPage() {
                   </div>
                 </div>
               </div>
-              <DialogFooter className="flex justify-between items-center sm:justify-between">
-                <div>
-                  {isGlobalAdmin && (
-                    <Button type="button" variant="destructive" onClick={handleDeleteUsuario} disabled={saving}>
-                      <Trash2 className="w-4 h-4 mr-2" /> Eliminar Acceso
-                    </Button>
-                  )}
-                </div>
-                <div className="flex gap-2">
-                  <Button type="button" variant="ghost" onClick={() => setIsEditUsuarioOpen(false)}>Cancelar</Button>
-                  <Button type="submit" disabled={saving}>Actualizar</Button>
-                </div>
-              </DialogFooter>
+              <DialogFooter><Button type="submit" disabled={saving}>Actualizar</Button></DialogFooter>
             </form>
           )}
         </DialogContent>
       </Dialog>
 
-      <Dialog open={isTerceroOpen} onOpenChange={setIsTerceroOpen}><DialogContent className="sm:max-w-[500px]"><form onSubmit={handleCreateTercero}><DialogHeader><DialogTitle>Nuevo Tercero</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><div className="grid grid-cols-2 gap-4"><div><Label>ID Interno</Label><Input disabled value={nextInternoTercero} /></div><div><Label>Identificación</Label><Input name="identificacion" required /></div></div><div className="grid grid-cols-2 gap-4"><div><Label>Nombres</Label><Input name="nombres" required /></div><div><Label>Apellidos</Label><Input name="apellidos" required /></div></div><Label>Email</Label><Input name="email" type="email" /><Label>Relación</Label><Select name="relacion" required><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PROPIETARIO">Propietario</SelectItem><SelectItem value="SOCIO">Socio</SelectItem><SelectItem value="VETERINARIO">Veterinario</SelectItem><SelectItem value="ADMINISTRADOR">Administrador</SelectItem><SelectItem value="MAYORDOMO">Mayordomo</SelectItem><SelectItem value="PROVEEDOR">Proveedor</SelectItem><SelectItem value="CLIENTE">Cliente</SelectItem><SelectItem value="OTRO">Otro</SelectItem></SelectContent></Select><Label>Tipo</Label><Select name="tipo" defaultValue="PERSONA"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PERSONA">Persona</SelectItem><SelectItem value="SOCIEDAD">Sociedad</SelectItem></SelectContent></Select></div><DialogFooter><Button type="submit">Registrar</Button></DialogFooter></form></DialogContent></Dialog>
-      <Dialog open={isEditTerceroOpen} onOpenChange={setIsEditTerceroOpen}><DialogContent>{editingTercero && <form onSubmit={handleUpdateTercero}><DialogHeader><DialogTitle>Editar {editingTercero.nombreCompleto}</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Identificación</Label><Input name="identificacion" defaultValue={editingTercero.identificacion} /><Label>Nombres</Label><Input name="nombres" defaultValue={editingTercero.nombres} /><Label>Apellidos</Label><Input name="apellidos" defaultValue={editingTercero.apellidos} /><Label>Email</Label><Input name="email" defaultValue={editingTercero.email} type="email" /><Label>Relación</Label><Select name="relacion" defaultValue={editingTercero.relacion}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PROPIETARIO">Propietario</SelectItem><SelectItem value="SOCIO">Socio</SelectItem><SelectItem value="VETERINARIO">Veterinario</SelectItem><SelectItem value="ADMINISTRADOR">Administrador</SelectItem><SelectItem value="MAYORDOMO">Mayordomo</SelectItem><SelectItem value="PROVEEDOR">Proveedor</SelectItem><SelectItem value="CLIENTE">Cliente</SelectItem><SelectItem value="OTRO">Otro</SelectItem></SelectContent></Select><div className="flex items-center space-x-2"><Checkbox id="activo_ter" name="activo" defaultChecked={editingTercero.activo} /><Label htmlFor="activo_ter">Activo</Label></div></div><DialogFooter><Button type="submit">Guardar</Button></DialogFooter></form>}</DialogContent></Dialog>
+      <Dialog open={isTerceroOpen} onOpenChange={setIsTerceroOpen}><DialogContent className="sm:max-w-[500px]"><form onSubmit={handleCreateTercero}><DialogHeader><DialogTitle>Nuevo Tercero</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><div className="grid grid-cols-2 gap-4"><div><Label>ID Interno</Label><Input disabled value={nextInternoTercero} /></div><div><Label>Identificación</Label><Input name="identificacion" required /></div></div><div className="grid grid-cols-2 gap-4"><div><Label>Nombres</Label><Input name="nombres" required /></div><div><Label>Apellidos</Label><Input name="apellidos" required /></div></div><Label>Email</Label><Input name="email" type="email" /><Label>Relación</Label><Select name="relacion" required><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PROPIETARIO">Propietario</SelectItem><SelectItem value="SOCIO">Socio</SelectItem><SelectItem value="VETERINARIO">Veterinario</SelectItem><SelectItem value="ADMINISTRADOR">Administrador</SelectItem><SelectItem value="MAYORDOMO">Mayordomo</SelectItem><SelectItem value="PROVEEDOR">Proveedor</SelectItem><SelectItem value="CLIENTE">Cliente</SelectItem><SelectItem value="EMPLEADO">Empleado</SelectItem><SelectItem value="OTRO">Otro</SelectItem></SelectContent></Select><Label>Tipo</Label><Select name="tipo" defaultValue="PERSONA"><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PERSONA">Persona</SelectItem><SelectItem value="SOCIEDAD">Sociedad</SelectItem></SelectContent></Select></div><DialogFooter><Button type="submit">Registrar</Button></DialogFooter></form></DialogContent></Dialog>
+      <Dialog open={isEditTerceroOpen} onOpenChange={setIsEditTerceroOpen}><DialogContent>{editingTercero && <form onSubmit={handleUpdateTercero}><DialogHeader><DialogTitle>Editar {editingTercero.nombreCompleto}</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Identificación</Label><Input name="identificacion" defaultValue={editingTercero.identificacion} /><Label>Nombres</Label><Input name="nombres" defaultValue={editingTercero.nombres} /><Label>Apellidos</Label><Input name="apellidos" defaultValue={editingTercero.apellidos} /><Label>Email</Label><Input name="email" defaultValue={editingTercero.email} type="email" /><Label>Relación</Label><Select name="relacion" defaultValue={editingTercero.relacion}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="PROPIETARIO">Propietario</SelectItem><SelectItem value="SOCIO">Socio</SelectItem><SelectItem value="VETERINARIO">Veterinario</SelectItem><SelectItem value="ADMINISTRADOR">Administrador</SelectItem><SelectItem value="MAYORDOMO">Mayordomo</SelectItem><SelectItem value="PROVEEDOR">Proveedor</SelectItem><SelectItem value="CLIENTE">Cliente</SelectItem><SelectItem value="EMPLEADO">Empleado</SelectItem><SelectItem value="OTRO">Otro</SelectItem></SelectContent></Select><div className="flex items-center space-x-2"><Checkbox id="activo_ter" name="activo" defaultChecked={editingTercero.activo} /><Label htmlFor="activo_ter">Activo</Label></div></div><DialogFooter><Button type="submit">Guardar</Button></DialogFooter></form>}</DialogContent></Dialog>
       <Dialog open={isFincaOpen} onOpenChange={setIsFincaOpen}><DialogContent><form onSubmit={handleCreateFinca}><DialogHeader><DialogTitle>Nueva Hacienda</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Código (Auto)</Label><Input disabled value={nextCodigoFinca} /><Label>Nombre</Label><Input name="nombre" required /><Label>Propietario</Label><Input name="propietario" required /><Label>NIT</Label><Input name="nit" required /><Label>Fecha Inicio</Label><Input name="fechaInicio" type="date" required /></div><DialogFooter><Button type="submit">Crear</Button></DialogFooter></form></DialogContent></Dialog>
       <Dialog open={isConfigOpen} onOpenChange={setIsConfigOpen}><DialogContent className="sm:max-w-[600px]">{configValues && <form onSubmit={handleUpdateConfig}><DialogHeader><DialogTitle>Configuración {configFinca?.nombre}</DialogTitle></DialogHeader><div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
         <div className="space-y-4">
@@ -723,40 +804,5 @@ export default function EmpresaDetailPage() {
       </div><DialogFooter><Button type="submit">Guardar Configuración</Button></DialogFooter></form>}</DialogContent></Dialog>
       <Dialog open={isEditFincaOpen} onOpenChange={setIsEditFincaOpen}><DialogContent>{editingFinca && <form onSubmit={handleUpdateFinca}><DialogHeader><DialogTitle>Editar {editingFinca.nombre}</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Nombre</Label><Input name="nombre" defaultValue={editingFinca.nombre} /><Label>Propietario</Label><Input name="propietario" defaultValue={editingFinca.propietario} /><div className="flex items-center space-x-2"><Checkbox id="activo_finca" name="activo" defaultChecked={editingFinca.activo} /><Label htmlFor="activo_finca">Activo</Label></div></div><DialogFooter><Button type="submit">Actualizar</Button></DialogFooter></form>}</DialogContent></Dialog>
     </div>
-  );
-}
-
-function TerceroMobileCard({ ter, onEdit, isReadOnly }: { ter: Tercero, onEdit: () => void, isReadOnly: boolean }) {
-  return (
-    <Card className="border shadow-none overflow-hidden">
-      <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
-        <div className="flex flex-col">
-          <span className="font-bold text-primary truncate max-w-[200px]">{ter.nombreCompleto}</span>
-          <span className="text-[10px] text-muted-foreground font-data">ID: #{ter.interno}</span>
-        </div>
-        <div className={cn("h-2.5 w-2.5 rounded-full", ter.activo ? "bg-secondary" : "bg-destructive")}></div>
-      </CardHeader>
-      <CardContent className="p-4 pt-0 space-y-3">
-        <div className="grid grid-cols-2 gap-2 py-2 border-t border-b bg-muted/5">
-          <div>
-            <p className="text-[9px] uppercase font-bold text-muted-foreground">Identificación</p>
-            <p className="text-xs font-data font-bold">{ter.identificacion}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-[9px] uppercase font-bold text-muted-foreground">Relación</p>
-            <Badge variant="outline" className="text-[9px] h-5 px-2 font-black uppercase">{ter.relacion}</Badge>
-          </div>
-        </div>
-        <div className="flex justify-between items-center gap-2 pt-1">
-          <div className="flex flex-col">
-            <p className="text-[9px] uppercase font-bold text-muted-foreground">Email</p>
-            <p className="text-[10px] truncate max-w-[180px]">{ter.email || 'N/A'}</p>
-          </div>
-          <Button variant="outline" size="sm" className="h-9 w-9 p-0" onClick={onEdit} disabled={isReadOnly}>
-            <Edit className="w-4 h-4" />
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
   );
 }

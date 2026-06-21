@@ -49,6 +49,22 @@ export interface Finca {
   activo: boolean;
 }
 
+// Configuración de Finca
+export interface FincaConfiguracion {
+  novillaEdadMeses: number;
+  novillaPesoKg: number;
+  machoEdadMeses: number;
+  machoPesoKg: number;
+  categorizarNovillaPor: 'EDAD' | 'PESO' | 'AMBOS';
+  categorizarMachoPor: 'EDAD' | 'PESO' | 'AMBOS';
+  precioLitroLeche: number;
+  precioKgCarne: number;
+  diasGestacion: number;
+  iniciarOrdeño: number;
+  primerOrdeño: number;
+  divisorIndiceVaca: number;
+}
+
 // Tercero
 export interface Tercero {
   id?: string;
@@ -65,26 +81,24 @@ export interface Tercero {
   activo: boolean;
 }
 
-// Empleado (Nómina/Costos)
-export interface Empleado {
+// Registro de Nómina (Robusto)
+export interface NominaRegistro {
   id?: string;
-  interno: number;
-  identificacion: string;
-  nombres: string;
-  apellidos: string;
-  nombreCompleto: string;
-  tipoContrato: 'INDEFINIDO' | 'TEMPORAL' | 'PRESTACION_SERVICIOS';
-  salarioMinimo: number;
+  terceroId: string;
+  terceroNombre: string;
+  fincaId: string;
+  fincaNombre: string;
+  periodo: string; // Ej: 2024-10-Q1
   salarioBasico: number;
+  diasTrabajados: number;
   auxilioTransporte: number;
-  totalIngresos: number;
-  estado: 'ACTIVO' | 'INACTIVO' | 'LICENCIA';
-  fechaContratacion?: string | Timestamp;
-  fechaTerminacion?: string | Timestamp;
-  cargo?: string;
-  empresaId: string;
-  fincaIdActual: string;
-  activo: boolean;
+  deduccionSalud: number;
+  deduccionPension: number;
+  otrosIngresos: number;
+  otrosDescuentos: number;
+  netoPagar: number;
+  fechaProceso: string | Timestamp;
+  estado: 'BORRADOR' | 'PAGADO';
 }
 
 // Usuario de Empresa (Membresía)
