@@ -53,6 +53,7 @@ import { useToast } from "@/hooks/use-toast";
 import { collection, addDoc, doc, Timestamp, setDoc, updateDoc, getDoc } from "firebase/firestore";
 import { Separator } from "@/components/ui/separator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
@@ -288,7 +289,12 @@ export default function EmpresaDetailPage() {
           <h1 className="text-3xl font-headline font-bold text-primary">{e.razonSocial}</h1>
           <div className="flex items-center gap-2">
             <Badge variant="secondary" className="font-bold text-[10px] uppercase">NIT: {e.nit}</Badge>
-            <Badge className={e.estado === 'ACTIVO' ? 'bg-secondary' : 'bg-destructive'}>{e.estado}</Badge>
+            <Badge className={cn(
+              "font-black uppercase text-[10px]",
+              e.estado === 'ACTIVO' ? 'bg-secondary/10 text-secondary border-secondary/20' : 'bg-destructive/10 text-destructive border-destructive/20'
+            )} variant="outline">
+              {e.estado}
+            </Badge>
           </div>
         </div>
       </div>
@@ -432,7 +438,15 @@ export default function EmpresaDetailPage() {
                         <CardHeader className="pb-2">
                           <div className="flex justify-between items-start">
                             <CardTitle className="text-lg font-headline font-bold text-primary">{finca.nombre}</CardTitle>
-                            <Badge variant={finca.activo ? "secondary" : "outline"} className="text-[10px]">
+                            <Badge 
+                              variant="outline"
+                              className={cn(
+                                "text-[10px] font-black uppercase border",
+                                finca.activo 
+                                  ? "bg-secondary/10 text-secondary border-secondary/20" 
+                                  : "bg-destructive/10 text-destructive border-destructive/20"
+                              )}
+                            >
                               {finca.activo ? "ACTIVA" : "INACTIVA"}
                             </Badge>
                           </div>
