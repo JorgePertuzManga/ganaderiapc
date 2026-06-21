@@ -7,7 +7,7 @@ import { Finca, FincaConfiguracion } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Edit, Settings, MapPin, Layers, Group } from "lucide-react";
+import { Plus, Edit, Settings, MapPin, Layers, Group as GroupIcon, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -161,8 +161,7 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
                   <p className="flex items-center gap-2"><MapPin className="w-3 h-3" /> {finca.localizacion || 'N/A'}</p>
                   <p className="font-medium text-primary">Dueño: {finca.propietario}</p>
                 </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                  <Button variant="outline" size="sm" className="px-1" onClick={() => handleOpenConfig(finca)} title="Parámetros Finca"><Settings className="w-3 h-3 mr-1.5" /> Config</Button>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                   <Button variant="outline" size="sm" className="px-1" asChild>
                     <Link href={`/dashboard/admin/empresas/${empresaId}/fincas/${finca.id}/potreros`}>
                       <Layers className="w-3 h-3 mr-1.5" /> Potreros
@@ -170,9 +169,15 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
                   </Button>
                   <Button variant="outline" size="sm" className="px-1" asChild>
                     <Link href={`/dashboard/admin/empresas/${empresaId}/fincas/${finca.id}/lotes`}>
-                      <Group className="w-3 h-3 mr-1.5" /> Lotes
+                      <GroupIcon className="w-3 h-3 mr-1.5" /> Lotes
                     </Link>
                   </Button>
+                  <Button variant="outline" size="sm" className="px-1" asChild>
+                    <Link href={`/dashboard/admin/empresas/${empresaId}/fincas/${finca.id}/grupos`}>
+                      <Users className="w-3 h-3 mr-1.5" /> Grupos
+                    </Link>
+                  </Button>
+                  <Button variant="outline" size="sm" className="px-1" onClick={() => handleOpenConfig(finca)} title="Parámetros Finca"><Settings className="w-3 h-3 mr-1.5" /> Config</Button>
                   <Button variant="outline" size="sm" className="px-1" onClick={() => { setEditingFinca(finca); setIsEditOpen(true); }} disabled={isReadOnly}><Edit className="w-3 h-3 mr-1.5" /> Editar</Button>
                 </div>
               </CardContent>

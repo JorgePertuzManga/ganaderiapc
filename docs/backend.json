@@ -51,13 +51,15 @@
     },
     "Grupo": {
       "title": "Grupo",
-      "description": "Subdivisión de lotes para manejo especializado de animales.",
+      "description": "Subdivisión especializada para manejo de animales, vinculada a lotes y potreros.",
       "properties": {
         "codigo": { "type": "number" },
         "nombre": { "type": "string" },
-        "categoria": { "enum": ["PRODUCCIÓN", "REEMPLAZO", "CEBA", "CRÍA", "SELECCIÓN", "VENTA", "SANIDAD"] },
-        "animalesActuales": { "type": "number" },
-        "activo": { "type": "boolean" }
+        "proposito": { "type": "string" },
+        "cargaActual": { "type": "number" },
+        "activo": { "type": "boolean" },
+        "lotesAsignados": { "type": "array" },
+        "potrerosAsignados": { "type": "array" }
       }
     },
     "Tercero": {
@@ -83,9 +85,9 @@
       "schema": "#/backend/entities/Lote",
       "description": "Lotes de hato."
     },
-    "/empresas/{empresaId}/fincas/{fincaId}/lotes/{loteId}/grupos": {
+    "/empresas/{empresaId}/fincas/{fincaId}/grupos": {
       "schema": "#/backend/entities/Grupo",
-      "description": "Grupos especializados dentro de un lote."
+      "description": "Grupos especializados de la finca vinculados a lotes y potreros."
     }
   }
 }
