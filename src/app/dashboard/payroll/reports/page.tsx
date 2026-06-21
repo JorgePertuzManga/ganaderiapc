@@ -70,6 +70,8 @@ export default function PayrollReportsPage() {
 
   const { data: empresaData } = useDoc(empresaId ? `empresas/${empresaId}` : null);
   const { data: fincasRaw } = useCollection(empresaId ? `empresas/${empresaId}/fincas` : null);
+  const { data: allNominaRaw } = useCollection(empresaId ? `empresas/${empresaId}/nomina` : null);
+
   const isGlobalAdmin = profile?.role === 'Administrator';
 
   const fincas = useMemo(() => {
@@ -79,6 +81,49 @@ export default function PayrollReportsPage() {
       return assignedFincaIds.includes(f.id!);
     });
   }, [fincasRaw, isGlobalAdmin, assignedFincaIds]);
+
+  // AÑOS DINÁMICOS: Extraídos de los registros existentes
+  const availableYears = useMemo(() => {
+    const yearsSet = new Set<string>();
+    const nomina = (allNominaRaw as NominaRegistro[]) || [];
+    nomina.forEach(n => {
+      if (n.año) yearsSet.add(n.año.toString());
+    });
+    
+    // Asegurar que al menos el año actual esté si no hay registros
+    if (yearsSet.size === 0) yearsSet.add(new Date().getFullYear().toString());
+    
+    return Array.from(yearsSet).sort((a, b) => b.localeCompare(a));
+  }, [allNominaRaw]);
+
+  // Función para imprimir usando un iframe oculto para evitar about:blank
+  const printUsingIframe = (html: string) => {
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+    
+    const doc = iframe.contentWindow?.document;
+    if (doc) {
+      doc.open();
+      doc.write(html);
+      doc.close();
+      
+      // Esperar un momento para que el contenido se renderice en el iframe
+      setTimeout(() => {
+        iframe.contentWindow?.focus();
+        iframe.contentWindow?.print();
+        // Eliminar el iframe después de imprimir (o cancelar)
+        setTimeout(() => {
+          document.body.removeChild(iframe);
+        }, 1000);
+      }, 500);
+    }
+  };
 
   const handlePrintColillas = async () => {
     if (!empresaId || !empresaData) return;
@@ -104,20 +149,18 @@ export default function PayrollReportsPage() {
         return;
       }
 
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) return;
-
       const html = `
         <html>
           <head>
             <title>Colillas de Pago - ${empresa.razonSocial}</title>
             <style>
-              body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; color: #1a1a1a; line-height: 1.4; }
+              body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; color: #1a1a1a; line-height: 1.4; background: #fff; }
               @media print {
                 body { padding: 0; }
-                .stub { page-break-after: always; border: 1px solid #ccc; }
+                .stub { page-break-after: always; border: 1px solid #eee; margin-bottom: 0; }
+                @page { margin: 1cm; }
               }
-              .stub { border: 1px solid #e2e8f0; padding: 30px; margin-bottom: 40px; background: #fff; }
+              .stub { border: 1px solid #e2e8f0; padding: 30px; margin-bottom: 40px; background: #fff; box-sizing: border-box; }
               .membrete { text-align: center; border-bottom: 2px solid #1b4d3e; padding-bottom: 15px; margin-bottom: 20px; }
               .empresa-name { font-size: 20px; font-weight: 800; color: #1b4d3e; text-transform: uppercase; margin: 0; }
               .empresa-nit { font-size: 12px; color: #64748b; margin-top: 4px; font-weight: bold; }
@@ -229,7 +272,7 @@ export default function PayrollReportsPage() {
                 </div>
 
                 <div class="footer-tag">
-                  Generado con GanaderíaPC - Sistema de Gestión Ganadera de Precisión
+                  Generado con GanaderíaPC - Gestión Ganadera de Precisión
                 </div>
               </div>
             `).join('')}
@@ -237,13 +280,7 @@ export default function PayrollReportsPage() {
         </html>
       `;
 
-      printWindow.document.write(html);
-      printWindow.document.close();
-      
-      // Esperar a que el contenido cargue antes de imprimir para evitar about:blank
-      setTimeout(() => {
-        printWindow.print();
-      }, 500);
+      printUsingIframe(html);
 
     } catch (e) {
       console.error(e);
@@ -360,7 +397,7 @@ export default function PayrollReportsPage() {
             <Select value={year} onValueChange={setYear}>
               <SelectTrigger className="w-full md:w-[120px] bg-white h-10 font-bold"><SelectValue placeholder="Año" /></SelectTrigger>
               <SelectContent>
-                {[2024, 2025, 2026, 2027].map(y => <SelectItem key={y} value={y.toString()}>{y}</SelectItem>)}
+                {availableYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}
               </SelectContent>
             </Select>
             <Select value={month} onValueChange={setMonth}>
@@ -373,7 +410,7 @@ export default function PayrollReportsPage() {
           <div className="flex items-center gap-2 flex-1 w-full">
             <Building2 className="w-4 h-4 text-muted-foreground" />
             <Select value={fincaId} onValueChange={setFincaId}>
-              <SelectTrigger className="w-full bg-white h-10 font-bold"><SelectValue placeholder="Todas las Fincas" /></SelectTrigger>
+              <SelectTrigger className="w-full bg-white h-10 font-bold"><SelectValue placeholder="Todas las Haciendas" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="ALL">Todas las Haciendas</SelectItem>
                 {fincas.map(f => <SelectItem key={f.id} value={f.id!}>{f.nombre}</SelectItem>)}
@@ -427,9 +464,9 @@ function ReportActionCard({ title, description, icon, onAction, buttonLabel, loa
         <Button 
           onClick={onAction} 
           disabled={loading}
-          className="w-full bg-primary hover:bg-secondary font-bold gap-2 h-12 shadow-md rounded-xl"
+          className="w-full bg-primary hover:bg-secondary text-white font-bold gap-2 h-12 shadow-md rounded-xl"
         >
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
+          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
           {buttonLabel}
         </Button>
       </CardContent>
