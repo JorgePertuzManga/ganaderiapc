@@ -96,9 +96,20 @@ export interface NominaRegistro {
   deduccionPension: number;
   otrosIngresos: number;
   otrosDescuentos: number;
+  devengado: number;
   netoPagar: number;
   fechaProceso: string | Timestamp;
   estado: 'BORRADOR' | 'PAGADO';
+}
+
+// Configuración Global del Sistema
+export interface GlobalConfig {
+  smmlv: number;
+  auxTransporte: number;
+  pctSalud: number;
+  pctPension: number;
+  limiteAuxilio: number; // Multiplo de SMMLV para calificar al auxilio
+  ultimaActualizacion: string | Timestamp;
 }
 
 // Usuario de Empresa (Membresía)

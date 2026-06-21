@@ -52,6 +52,17 @@
         "netoPagar": { "type": "number" },
         "fechaProceso": { "type": "string", "format": "date-time" }
       }
+    },
+    "GlobalConfig": {
+      "title": "Configuración Global",
+      "description": "Parámetros legales de nómina para todo el sistema.",
+      "properties": {
+        "smmlv": { "type": "number" },
+        "auxTransporte": { "type": "number" },
+        "pctSalud": { "type": "number" },
+        "pctPension": { "type": "number" },
+        "limiteAuxilio": { "type": "number" }
+      }
     }
   },
   "auth": {
@@ -61,6 +72,9 @@
   "firestore": {
     "/users/{userId}": {
       "description": "Perfiles globales. Rol 'Administrator' es la única llave maestra global."
+    },
+    "/configuracion/global": {
+      "description": "Configuración única del sistema leída por todos pero solo editable por Global Admins."
     },
     "/empresas/{empresaId}": {
       "description": "Multitenant. Acceso restringido a global admins o usuarios con membresía."

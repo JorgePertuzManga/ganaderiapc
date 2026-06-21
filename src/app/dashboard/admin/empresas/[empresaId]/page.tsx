@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { useDoc, useCollection, useFirestore, useUser } from "@/firebase";
-import { Empresa, Finca, Tercero, FincaConfiguracion, UsuarioEmpresa, NominaRegistro } from "@/lib/types";
+import { Empresa, Finca, Tercero, FincaConfiguracion, UsuarioEmpresa, NominaRegistro, GlobalConfig } from "@/lib/types";
 import { useParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -61,6 +61,7 @@ export default function EmpresaDetailPage() {
   const { toast } = useToast();
   const { user: currentUser } = useUser();
   const { data: userProfile } = useDoc(currentUser ? `users/${currentUser.uid}` : null);
+  const { data: globalConfig } = useDoc('configuracion/global');
   
   const isGlobalAdmin = userProfile?.role === 'Administrator';
 
@@ -113,25 +114,42 @@ export default function EmpresaDetailPage() {
   const [configValues, setConfigValues] = useState<FincaConfiguracion | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Cálculos de Nómina
+  // Parámetros de Nómina (Calculados con GlobalConfig o valores de ley 2024 por defecto)
   const [nominaTerceroId, setNominaTerceroId] = useState("");
   const [nominaFincaId, setNominaFincaId] = useState("");
-  const [nominaSalario, setNominaSalario] = useState(1300000); // Mínimo 2024
+  const [nominaSalario, setNominaSalario] = useState(1300000); 
   const [nominaDias, setNominaDias] = useState(15);
   const [nominaOtrosIngresos, setNominaOtrosIngresos] = useState(0);
   const [nominaOtrosDescuentos, setNominaOtrosDescuentos] = useState(0);
 
+  // Sincronizar salario base inicial con SMMLV global si existe
+  useEffect(() => {
+    if (globalConfig?.smmlv) {
+      setNominaSalario(globalConfig.smmlv);
+    }
+  }, [globalConfig]);
+
   const calculatedNomina = useMemo(() => {
+    const config = (globalConfig as GlobalConfig) || {
+      smmlv: 1300000,
+      auxTransporte: 162000,
+      pctSalud: 4,
+      pctPension: 4,
+      limiteAuxilio: 2
+    };
+
     const basico = (nominaSalario / 30) * nominaDias;
-    const tieneAuxilio = nominaSalario <= 2600000;
-    const auxTrans = tieneAuxilio ? (162000 / 30) * nominaDias : 0;
-    const salud = basico * 0.04;
-    const pension = basico * 0.04;
+    const topeAuxilio = config.smmlv * config.limiteAuxilio;
+    const tieneAuxilio = nominaSalario <= topeAuxilio;
+    
+    const auxTrans = tieneAuxilio ? (config.auxTransporte / 30) * nominaDias : 0;
+    const salud = basico * (config.pctSalud / 100);
+    const pension = basico * (config.pctPension / 100);
     const devengado = basico + auxTrans + Number(nominaOtrosIngresos);
     const neto = devengado - salud - pension - Number(nominaOtrosDescuentos);
 
     return { basico, auxTrans, salud, pension, devengado, neto };
-  }, [nominaSalario, nominaDias, nominaOtrosIngresos, nominaOtrosDescuentos]);
+  }, [nominaSalario, nominaDias, nominaOtrosIngresos, nominaOtrosDescuentos, globalConfig]);
 
   useEffect(() => {
     if (selectedTerceroForUser !== "NONE") {
@@ -402,7 +420,7 @@ export default function EmpresaDetailPage() {
         deduccionPension: calculatedNomina.pension,
         otrosIngresos: Number(nominaOtrosIngresos),
         otrosDescuentos: Number(nominaOtrosDescuentos),
-        devengado: calculatedNomina.devengado, // Añadido campo devengado
+        devengado: calculatedNomina.devengado,
         netoPagar: calculatedNomina.neto,
         fechaProceso: serverTimestamp(),
         estado: 'PAGADO',
@@ -494,7 +512,7 @@ export default function EmpresaDetailPage() {
             <TabsContent value="terceros" className="pt-6 space-y-6">
               <Card className="border-none shadow-sm overflow-hidden">
                 <DataTableFilterBar searchValue={searchTerceros} onSearchChange={setSearchTerceros} onClear={() => setSearchTerceros("")}>
-                  <Select value={terceroRelFilter} onValueChange={setTerceroRelFilter}><SelectTrigger className="w-[160px] bg-white text-xs font-bold"><SelectValue placeholder="Relación" /></SelectTrigger><SelectContent><SelectItem value="ALL">Todas</SelectItem><SelectItem value="PROPIETARIO">Propietario</SelectItem><SelectItem value="SOCIO">Socio</SelectItem><SelectItem value="VETERINARIO">Veterinario</SelectItem><SelectItem value="MAYORDOMO">Mayordomo</SelectItem></SelectContent></Select>
+                  <Select value={terceroRelFilter} onValueChange={setTerceroRelFilter}><SelectTrigger className="w-[160px] bg-white text-xs font-bold"><SelectValue placeholder="Relación" /></SelectTrigger><SelectContent><SelectItem value="ALL">Todas</SelectItem><SelectItem value="PROPIETARIO">Propietario</SelectItem><SelectItem value="SOCIO">Socio</SelectItem><SelectItem value="VETERINARIO">Veterinario</SelectItem><SelectItem value="ADMINISTRADOR">Administrador</SelectItem><SelectItem value="MAYORDOMO">Mayordomo</SelectItem></SelectContent></Select>
                   <Button size="sm" onClick={() => setIsTerceroOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0"><Plus className="w-4 h-4" /> Nuevo Tercero</Button>
                 </DataTableFilterBar>
                 <div className="bg-white">
@@ -584,7 +602,7 @@ export default function EmpresaDetailPage() {
           <form onSubmit={handleCreateNomina}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2"><DollarSign className="w-5 h-5 text-accent" /> Procesar Nómina Periódica</DialogTitle>
-              <DialogDescription>Genera un registro de pago detallado siguiendo la ley colombiana.</DialogDescription>
+              <DialogDescription>Genera un registro de pago detallado basado en parámetros globales del sistema.</DialogDescription>
             </DialogHeader>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6 border-y my-4">
               <div className="space-y-4">
@@ -660,8 +678,8 @@ export default function EmpresaDetailPage() {
                 <div className="pt-4 mt-2 border-t border-primary/10 text-xs space-y-2">
                   <div className="flex justify-between"><span>Basico x Días:</span><span className="font-data">${calculatedNomina.basico.toLocaleString()}</span></div>
                   <div className="flex justify-between"><span>Aux. Transporte:</span><span className="font-data">${calculatedNomina.auxTrans.toLocaleString()}</span></div>
-                  <div className="flex justify-between text-destructive"><span>Salud (4%):</span><span className="font-data">-${calculatedNomina.salud.toLocaleString()}</span></div>
-                  <div className="flex justify-between text-destructive"><span>Pensión (4%):</span><span className="font-data">-${calculatedNomina.pension.toLocaleString()}</span></div>
+                  <div className="flex justify-between text-destructive"><span>Salud ({globalConfig?.pctSalud || 4}%):</span><span className="font-data">-${calculatedNomina.salud.toLocaleString()}</span></div>
+                  <div className="flex justify-between text-destructive"><span>Pensión ({globalConfig?.pctPension || 4}%):</span><span className="font-data">-${calculatedNomina.pension.toLocaleString()}</span></div>
                   <div className="flex justify-between font-bold text-primary text-base pt-2 border-t"><span>NETO A PAGAR:</span><span className="font-data">${calculatedNomina.neto.toLocaleString()}</span></div>
                 </div>
               </div>
