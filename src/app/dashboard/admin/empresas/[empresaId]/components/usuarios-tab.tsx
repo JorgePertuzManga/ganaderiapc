@@ -7,7 +7,7 @@ import { UsuarioEmpresa, Finca, Tercero } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { UserPlus, Edit, Loader2 } from "lucide-react";
+import { UserPlus, Edit, Loader2, MapPin } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -136,18 +136,39 @@ export function UsuariosTab({ empresaId, usuarios, fincas, terceros, isReadOnly,
   return (
     <Card className="border-none shadow-sm overflow-hidden">
       <DataTableFilterBar searchValue={search} onSearchChange={setSearch} onClear={() => setSearch("")}>
-        <Button size="sm" onClick={() => setIsCreateOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0"><UserPlus className="w-4 h-4" /> Nuevo Acceso</Button>
+        <Button size="sm" onClick={() => setIsCreateOpen(true)} disabled={isReadOnly} className="gap-2 shrink-0 bg-primary font-bold"><UserPlus className="w-4 h-4" /> Nuevo Acceso</Button>
       </DataTableFilterBar>
       <div className="p-6">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredUsuarios.map(u => (
-            <Card key={u.id} className={cn("border-none shadow-sm bg-muted/5", u.eliminado && "opacity-60")}>
+            <Card key={u.id} className={cn("border-none shadow-sm bg-muted/5 flex flex-col justify-between", u.eliminado && "opacity-60")}>
               <CardHeader className="pb-2 flex flex-row items-center justify-between">
-                <div><CardTitle className="text-sm font-bold">{u.nombre}</CardTitle><CardDescription className="text-xs">{u.email}</CardDescription></div>
-                <Badge className="text-[9px] uppercase font-black" variant="secondary">{u.rol}</Badge>
+                <div className="overflow-hidden">
+                  <CardTitle className="text-sm font-bold truncate">{u.nombre}</CardTitle>
+                  <CardDescription className="text-[10px] truncate">{u.email}</CardDescription>
+                </div>
+                <Badge className="text-[9px] uppercase font-black shrink-0" variant="secondary">{u.rol}</Badge>
               </CardHeader>
-              <CardContent className="pt-2">
-                <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setEditingUsuario(u); setIsEditOpen(true); }} disabled={isReadOnly && !isGlobalAdmin}><Edit className="w-3" /></Button>
+              <CardContent className="pt-2 space-y-3">
+                <div className="flex flex-wrap gap-1">
+                  {u.fincasAsignadas && u.fincasAsignadas.length > 0 ? (
+                    u.fincasAsignadas.map(fId => {
+                      const finca = fincas.find(f => f.id === fId);
+                      return finca ? (
+                        <Badge key={fId} variant="outline" className="text-[8px] font-bold border-primary/10 text-primary/70 bg-white h-5">
+                          <MapPin className="w-2 h-2 mr-1 opacity-50" /> {finca.nombre}
+                        </Badge>
+                      ) : null;
+                    })
+                  ) : (
+                    <span className="text-[9px] text-muted-foreground italic">Sin fincas asignadas</span>
+                  )}
+                </div>
+                <div className="flex justify-start">
+                  <Button variant="ghost" size="icon" className="h-7 w-7 hover:bg-white hover:shadow-sm" onClick={() => { setEditingUsuario(u); setIsEditOpen(true); }} disabled={isReadOnly && !isGlobalAdmin}>
+                    <Edit className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))}
