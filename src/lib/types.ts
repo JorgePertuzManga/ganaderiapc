@@ -366,3 +366,34 @@ export interface Diagnostico {
   creadoPorEmail?: string;
   ultimaActualizacion: string | Timestamp;
 }
+
+export type EspecieRaza = 'BOVINO' | 'OVINO' | 'PORCINO' | 'CAPRINO' | 'EQUINO' | 'AVÍCOLA' | 'OTRO';
+export type PropositoRaza = 'LECHE' | 'CARNE' | 'DOBLE PROPÓSITO' | 'TRABAJO' | 'COMPAÑÍA' | 'OTRO';
+export type FertilidadRaza = 'ALTA' | 'MEDIA' | 'BAJA';
+export type TemperamentoRaza = 'DOCIL' | 'NORMAL' | 'AGRESIVO';
+export type DificultadParto = 'BAJA' | 'MEDIA' | 'ALTA';
+
+export interface Raza {
+  id?: string;
+  razaId?: string; // Para compatibilidad
+  nombre: string;
+  nombreNormalizado: string;
+  especie: EspecieRaza;
+  proposito?: PropositoRaza;
+  origen?: string;
+  descripcion?: string;
+  colorPredominante?: string;
+  pesoPromedio?: number;
+  alturaPromedio?: number;
+  produccionLechePromedio?: number;
+  gananciaDiariaPeso?: number;
+  fertilidad?: FertilidadRaza;
+  dificultadParto?: DificultadParto;
+  temperamento?: TemperamentoRaza;
+  activo: boolean;
+  esSistema: boolean;
+  fechaCreacion: string | Timestamp;
+  creadoPor: string;
+  creadoPorEmail?: string;
+  ultimaActualizacion: string | Timestamp;
+}

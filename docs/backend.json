@@ -94,6 +94,21 @@
         "orden": { "type": "number" }
       }
     },
+    "Raza": {
+      "title": "Raza y Genética",
+      "description": "Catálogo global de razas y parámetros genéticos por especie.",
+      "properties": {
+        "nombre": { "type": "string" },
+        "especie": { "enum": ["BOVINO", "OVINO", "PORCINO", "CAPRINO", "EQUINO", "AVÍCOLA", "OTRO"] },
+        "proposito": { "enum": ["LECHE", "CARNE", "DOBLE PROPÓSITO", "TRABAJO", "COMPAÑÍA", "OTRO"] },
+        "origen": { "type": "string" },
+        "pesoPromedio": { "type": "number" },
+        "fertilidad": { "enum": ["ALTA", "MEDIA", "BAJA"] },
+        "temperamento": { "enum": ["DOCIL", "NORMAL", "AGRESIVO"] },
+        "activo": { "type": "boolean" },
+        "esSistema": { "type": "boolean" }
+      }
+    },
     "Color": {
       "title": "Color y Pelaje",
       "description": "Catálogo global de descripciones físicas de los animales.",
@@ -138,6 +153,10 @@
     "/categorias": {
       "schema": "#/backend/entities/Categoria",
       "description": "Catálogo global de categorías de hato."
+    },
+    "/razas": {
+      "schema": "#/backend/entities/Raza",
+      "description": "Catálogo global de razas y genética."
     },
     "/colores": {
       "schema": "#/backend/entities/Color",
