@@ -249,24 +249,70 @@ export default function ColoresGlobalPage() {
 
         <div className="grid grid-cols-1 gap-4 md:hidden p-4 bg-muted/5">
           {paginatedColores.map(c => (
-            <Card key={c.id} className="border shadow-none bg-white">
+            <Card key={c.id} className="border shadow-none bg-white overflow-hidden">
               <CardContent className="p-4 space-y-4">
                 <div className="flex justify-between items-start">
                   <div className="flex items-center gap-3">
                     <div 
-                      className="w-10 h-10 rounded-lg border shadow-inner" 
+                      className="w-10 h-10 rounded-lg border shadow-inner shrink-0" 
                       style={{ backgroundColor: c.codigoHex || '#FFFFFF' }}
                     />
-                    <div>
-                      <p className="font-bold text-primary">{c.nombre}</p>
-                      <p className="text-[9px] uppercase font-black text-muted-foreground">{c.categoria}</p>
+                    <div className="overflow-hidden">
+                      <p className="font-bold text-primary truncate">{c.nombre}</p>
+                      <p className="text-[9px] uppercase font-black text-muted-foreground">{c.categoria || 'OTRO'}</p>
                     </div>
                   </div>
-                  <Badge variant={c.activo ? "outline" : "destructive"} className="text-[8px]">{c.activo ? "ACTIVA" : "INACTIVA"}</Badge>
+                  <Badge variant={c.activo ? "outline" : "destructive"} className="text-[8px] font-black uppercase">
+                    {c.activo ? "ACTIVO" : "INACTIVO"}
+                  </Badge>
                 </div>
+
+                {c.descripcion && (
+                  <p className="text-[11px] text-muted-foreground bg-muted/30 p-2 rounded-lg italic">
+                    {c.descripcion}
+                  </p>
+                )}
+
+                <div className="flex items-center justify-between py-2 border-y border-dashed border-muted-foreground/20">
+                  <div className="space-y-0.5">
+                    <p className="text-[9px] font-black uppercase text-muted-foreground">Origen</p>
+                    {c.esSistema ? (
+                      <Badge variant="secondary" className="text-[8px] font-black gap-1.5 bg-primary/5 text-primary h-5">
+                        <ShieldCheck className="w-3 h-3" /> SISTEMA
+                      </Badge>
+                    ) : (
+                      <div className="flex flex-col">
+                         <Badge variant="outline" className="w-fit text-[8px] font-black gap-1.5 border-accent/20 text-accent h-5">
+                          <User className="w-3 h-3" /> PRIVADO
+                        </Badge>
+                        <span className="text-[8px] text-muted-foreground mt-0.5 truncate max-w-[150px]">{c.creadoPorEmail}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="text-right space-y-0.5">
+                    <p className="text-[9px] font-black uppercase text-muted-foreground">HEX</p>
+                    <p className="text-[10px] font-data font-bold text-primary uppercase">{c.codigoHex}</p>
+                  </div>
+                </div>
+
                 {canEdit(c) && (
-                  <div className="flex justify-end gap-2 pt-1 border-t border-dashed">
-                    <Button variant="outline" size="sm" className="h-9 px-4 font-bold" onClick={() => { setEditingColor(c); setHexPreview(c.codigoHex || "#FFFFFF"); setIsEditOpen(true); }}>Editar</Button>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="h-9 px-4 font-bold" 
+                      onClick={() => { setEditingColor(c); setHexPreview(c.codigoHex || "#FFFFFF"); setIsEditOpen(true); }}
+                    >
+                      <Edit className="w-3 h-3 mr-1.5" /> Editar
+                    </Button>
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-9 w-9 text-destructive bg-destructive/5" 
+                      onClick={() => c.id && handleDelete(c.id)}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
                   </div>
                 )}
               </CardContent>
