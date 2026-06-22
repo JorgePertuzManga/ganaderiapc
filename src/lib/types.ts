@@ -344,3 +344,25 @@ export interface Color {
   creadoPorEmail?: string;
   ultimaActualizacion: string | Timestamp;
 }
+
+export type CategoriaDiagnostico = 'GESTACIÓN' | 'REPRODUCTIVO' | 'SANITARIO' | 'PATOLOGÍA' | 'QUIRÚRGICO' | 'OTRO';
+export type TipoDiagnostico = 'NORMAL' | 'ANORMAL' | 'PATOLOGÍA' | 'LESIÓN' | 'INFECCIÓN';
+export type GravedadDiagnostico = 'BAJA' | 'MEDIA' | 'ALTA' | 'CRÍTICA';
+
+export interface Diagnostico {
+  id?: string;
+  diagnosticoId?: string; // Para compatibilidad
+  codigoInterno?: number;
+  codigo: string;
+  descripcion: string;
+  categoria?: CategoriaDiagnostico;
+  tipo?: TipoDiagnostico;
+  requiereTratamiento?: boolean;
+  gravedad?: GravedadDiagnostico;
+  activo: boolean;
+  esSistema: boolean;
+  fechaCreacion: string | Timestamp;
+  creadoPor: string;
+  creadoPorEmail?: string;
+  ultimaActualizacion: string | Timestamp;
+}

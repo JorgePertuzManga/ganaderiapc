@@ -106,6 +106,20 @@
         "esSistema": { "type": "boolean" }
       }
     },
+    "Diagnostico": {
+      "title": "Diagnóstico Clínico",
+      "description": "Catálogo global de hallazgos sanitarios y reproductivos.",
+      "properties": {
+        "codigo": { "type": "string" },
+        "descripcion": { "type": "string" },
+        "categoria": { "enum": ["GESTACIÓN", "REPRODUCTIVO", "SANITARIO", "PATOLOGÍA", "QUIRÚRGICO", "OTRO"] },
+        "tipo": { "enum": ["NORMAL", "ANORMAL", "PATOLOGÍA", "LESIÓN", "INFECCIÓN"] },
+        "requiereTratamiento": { "type": "boolean" },
+        "gravedad": { "enum": ["BAJA", "MEDIA", "ALTA", "CRÍTICA"] },
+        "activo": { "type": "boolean" },
+        "esSistema": { "type": "boolean" }
+      }
+    },
     "Tercero": {
       "title": "Tercero",
       "description": "Personas o sociedades relacionadas con la empresa.",
@@ -128,6 +142,10 @@
     "/colores": {
       "schema": "#/backend/entities/Color",
       "description": "Catálogo global de colores y pelajes."
+    },
+    "/diagnosticos": {
+      "schema": "#/backend/entities/Diagnostico",
+      "description": "Catálogo global de diagnósticos clínicos."
     },
     "/empresas/{empresaId}/configuraciones_categorias": {
       "schema": "#/backend/entities/ConfiguracionCategoriaEmpresa",
