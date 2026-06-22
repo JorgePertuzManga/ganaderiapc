@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * Configuración de Firebase real de GanaderíaPC.
+ * Configuración de Firebase real de GanaderíaPC cargada desde variables de entorno.
  */
 export const firebaseConfig = {
-  apiKey: "AIzaSyC3c48PhpprTUAr9zkmZ56ZkeYHcHPqrpo",
-  authDomain: "studio-9154559108-4c930.firebaseapp.com",
-  projectId: "studio-9154559108-4c930",
-  storageBucket: "studio-9154559108-4c930.firebasestorage.app",
-  messagingSenderId: "758031469531",
-  appId: "1:758031469531:web:3c464a0e9f695f162135fe"
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
 };

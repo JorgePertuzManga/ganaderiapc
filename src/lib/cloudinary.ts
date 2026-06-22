@@ -1,11 +1,10 @@
-
 import { v2 as cloudinary } from 'cloudinary';
 
-// Configuración de Cloudinary con las credenciales proporcionadas
+// Configuración de Cloudinary cargada desde variables de entorno
 cloudinary.config({
-  cloud_name: 'djo2wgl90',
-  api_key: '414145568663466',
-  api_secret: 'jednNIgJHY4PKFIrkOqynBEmHrY',
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
   secure: true,
 });
 
