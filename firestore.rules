@@ -54,6 +54,11 @@ service cloud.firestore {
       allow write: if isGlobalAdmin() || isBusinessman();
     }
 
+    match /animalesOfertados/{animalId} {
+      allow read: if request.auth != null;
+      allow write: if isGlobalAdmin() || isBusinessman() || isOperator();
+    }
+
     match /{path=**}/usuarios/{usuarioId} {
       allow read: if request.auth != null && (isGlobalAdmin() || resource.data.email == request.auth.token.email);
       allow write: if isGlobalAdmin();
