@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -237,12 +236,41 @@ export default function EditAnimalPage() {
     });
   };
 
+  const checkUniqueness = async (empId: string, numero: string, nombre: string, currentId: string) => {
+    const normalizedNumero = numero.trim() || null;
+    const normalizedNombre = nombre.trim() || null;
+    
+    if (!normalizedNumero && !normalizedNombre) return true;
+
+    const q = query(
+      collection(db, `empresas/${empId}/animales`),
+      where("numeroIdentificacion", "==", normalizedNumero),
+      where("nombre", "==", normalizedNombre)
+    );
+    
+    const snap = await getDocs(q);
+    return snap.docs.every(doc => doc.id === currentId);
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!empresaId || !animalId || !formData.fincaId) return;
+
     setSaving(true);
 
     try {
+      // 1. Validar unicidad compuesta (Número + Nombre)
+      const isUnique = await checkUniqueness(empresaId, formData.numeroIdentificacion, formData.nombre, animalId as string);
+      if (!isUnique) {
+        toast({ 
+          variant: "destructive", 
+          title: "Conflicto de Identidad", 
+          description: "Ya existe otro animal con este número y nombre en la empresa." 
+        });
+        setSaving(false);
+        return;
+      }
+
       const photoUrls = [...existingPhotos];
       if (tempPhotos.length > 0) {
         for (let i = 0; i < tempPhotos.length; i++) {
@@ -266,8 +294,8 @@ export default function EditAnimalPage() {
       const safeEntryDate = new Date(formData.fechaEntrada + 'T12:00:00');
 
       const updates: Partial<Animal> = {
-        numeroIdentificacion: formData.numeroIdentificacion || null,
-        nombre: formData.nombre || null,
+        numeroIdentificacion: formData.numeroIdentificacion.trim() || null,
+        nombre: formData.nombre.trim() || null,
         fechaNacimiento: Timestamp.fromDate(safeBirthDate),
         sexo: formData.sexo,
         esReproductor: formData.sexo === 'MACHO' ? formData.esReproductor : false,
@@ -302,7 +330,7 @@ export default function EditAnimalPage() {
 
       await updateDoc(doc(db, `empresas/${empresaId}/animales`, animalId as string), updates);
 
-      // Sincronización con Marketplace
+      // Marketplace Sync
       if (formData.enOferta) {
         const ofertaPayload: AnimalOfertado = {
           animalId: animalId as string,
@@ -323,22 +351,19 @@ export default function EditAnimalPage() {
         await deleteDoc(doc(db, "animalesOfertados", animalId as string));
       }
 
-      // Sincronización de Carga Animal (U.G.G)
+      // U.G.G Sync
       const UGG_VAL = 1;
       
-      // Potrero
       if (initialLocations.potreroId !== formData.potreroId) {
         if (initialLocations.potreroId) await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/potreros`, initialLocations.potreroId), { cargaActual: increment(-UGG_VAL) });
         if (formData.potreroId) await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/potreros`, formData.potreroId), { cargaActual: increment(UGG_VAL) });
       }
 
-      // Lote
       if (initialLocations.loteId !== formData.loteId) {
         if (initialLocations.loteId) await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/lotes`, initialLocations.loteId), { cargaActual: increment(-UGG_VAL) });
         if (formData.loteId) await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/lotes`, formData.loteId), { cargaActual: increment(UGG_VAL) });
       }
 
-      // Grupo
       if (initialLocations.grupoId !== formData.grupoId) {
         if (initialLocations.grupoId) await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/grupos`, initialLocations.grupoId), { cargaActual: increment(-UGG_VAL) });
         if (formData.grupoId) await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/grupos`, formData.grupoId), { cargaActual: increment(UGG_VAL) });
@@ -383,7 +408,7 @@ export default function EditAnimalPage() {
       setIsCreateColorOpen(false);
     } catch (err: any) {
       console.error("Error creating color:", err);
-      toast({ variant: "destructive", title: "Error", description: "No se pudo crear el color. Verifica tus permisos en el catálogo." });
+      toast({ variant: "destructive", title: "Error", description: "No se pudo crear el color." });
     } finally {
       setSavingColor(false);
     }
@@ -402,9 +427,9 @@ export default function EditAnimalPage() {
     <div className="max-w-6xl mx-auto space-y-8 animate-fade-in-up pb-20">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.back()} className="rounded-full bg-white shadow-sm hover:bg-muted transition-colors">
+          <button onClick={() => router.back()} className="p-2.5 rounded-full bg-white shadow-sm hover:bg-muted transition-colors border border-border/40">
             <ArrowLeft className="w-5 h-5 text-primary" />
-          </Button>
+          </button>
           <div>
             <div className="flex items-center gap-2">
                <h1 className="text-3xl font-headline font-bold text-primary">Editar Ejemplar #{animal.consecutivo}</h1>
@@ -484,10 +509,12 @@ export default function EditAnimalPage() {
                 <div className="space-y-2">
                   <Label className="text-[10px] font-black uppercase text-muted-foreground">Número / Arete / Chapa</Label>
                   <Input value={formData.numeroIdentificacion} onChange={e => setFormData({...formData, numeroIdentificacion: e.target.value.toUpperCase()})} placeholder="EJ: 452-R" className="font-bold h-11" />
+                  <p className="text-[9px] text-muted-foreground italic">Requerido si el nombre está vacío.</p>
                 </div>
                 <div className="space-y-2">
                   <Label className="text-[10px] font-black uppercase text-muted-foreground">Nombre</Label>
                   <Input value={formData.nombre} onChange={e => setFormData({...formData, nombre: e.target.value.toUpperCase()})} placeholder="EJ: MARIPOSA" className="font-bold h-11" />
+                  <p className="text-[9px] text-muted-foreground italic">Requerido si el número está vacío.</p>
                 </div>
               </div>
 

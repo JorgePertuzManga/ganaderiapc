@@ -206,15 +206,45 @@ export default function CreateAnimalPage() {
     });
   };
 
+  const checkUniqueness = async (empId: string, numero: string, nombre: string) => {
+    const normalizedNumero = numero.trim() || null;
+    const normalizedNombre = nombre.trim() || null;
+    
+    // Si ambos son nulos, permitimos el registro (se identifica por consecutivo)
+    if (!normalizedNumero && !normalizedNombre) return true;
+
+    const q = query(
+      collection(db, `empresas/${empId}/animales`),
+      where("numeroIdentificacion", "==", normalizedNumero),
+      where("nombre", "==", normalizedNombre)
+    );
+    
+    const snap = await getDocs(q);
+    return snap.empty;
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!empresaId || !formData.fincaId) {
       toast({ variant: "destructive", title: "Atención", description: "Selecciona una hacienda de destino." });
       return;
     }
+
     setSaving(true);
 
     try {
+      // 1. Validar unicidad (Número + Nombre)
+      const isUnique = await checkUniqueness(empresaId, formData.numeroIdentificacion, formData.nombre);
+      if (!isUnique) {
+        toast({ 
+          variant: "destructive", 
+          title: "Conflicto de Identidad", 
+          description: "Ya existe un animal con este número y nombre en la empresa. Cambia uno de los dos valores." 
+        });
+        setSaving(false);
+        return;
+      }
+
       const nextConsecutivo = animales.length > 0 ? Math.max(...animales.map(a => a.consecutivo)) + 1 : 1;
 
       const photoUrls: string[] = [];
@@ -241,8 +271,8 @@ export default function CreateAnimalPage() {
 
       const payload: Omit<Animal, 'id'> = {
         consecutivo: nextConsecutivo,
-        numeroIdentificacion: formData.numeroIdentificacion || null,
-        nombre: formData.nombre || null,
+        numeroIdentificacion: formData.numeroIdentificacion.trim() || null,
+        nombre: formData.nombre.trim() || null,
         fechaNacimiento: Timestamp.fromDate(safeBirthDate),
         sexo: formData.sexo,
         esReproductor: formData.sexo === 'MACHO' ? formData.esReproductor : false,
@@ -361,9 +391,9 @@ export default function CreateAnimalPage() {
     <div className="max-w-6xl mx-auto space-y-8 animate-fade-in-up pb-20">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.back()} className="rounded-full bg-white shadow-sm hover:bg-muted transition-colors">
+          <button onClick={() => router.back()} className="p-2.5 rounded-full bg-white shadow-sm hover:bg-muted transition-colors border border-border/40">
             <ArrowLeft className="w-5 h-5 text-primary" />
-          </Button>
+          </button>
           <div>
             <h1 className="text-3xl font-headline font-bold text-primary">Ingreso al Hato</h1>
             <p className="text-sm text-muted-foreground font-medium italic">Diligencia la ficha técnica del nuevo ejemplar.</p>
@@ -430,10 +460,12 @@ export default function CreateAnimalPage() {
                 <div className="space-y-2">
                   <Label className="text-[10px] font-black uppercase text-muted-foreground">Número / Arete / Chapa</Label>
                   <Input value={formData.numeroIdentificacion} onChange={e => setFormData({...formData, numeroIdentificacion: e.target.value.toUpperCase()})} placeholder="EJ: 452-R" className="font-bold h-11" />
+                  <p className="text-[9px] text-muted-foreground italic">Requerido si el nombre está vacío.</p>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-muted-foreground">Nombre (Opcional)</Label>
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground">Nombre</Label>
                   <Input value={formData.nombre} onChange={e => setFormData({...formData, nombre: e.target.value.toUpperCase()})} placeholder="EJ: MARIPOSA" className="font-bold h-11" />
+                  <p className="text-[9px] text-muted-foreground italic">Requerido si el número está vacío.</p>
                 </div>
               </div>
 
