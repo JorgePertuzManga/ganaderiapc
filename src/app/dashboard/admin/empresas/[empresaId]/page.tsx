@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useDoc, useCollection, useFirestore, useUser } from "@/firebase";
@@ -12,7 +11,9 @@ import {
   Users2, 
   Shield, 
   ArrowLeft,
-  Activity
+  Activity,
+  Tags as TagIcon,
+  Stamp
 } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
@@ -25,11 +26,12 @@ import { FincasTab } from "./components/fincas-tab";
 import { TercerosTab } from "./components/terceros-tab";
 import { UsuariosTab } from "./components/usuarios-tab";
 import { ReglasBiometricasTab } from "./components/reglas-biometricas-tab";
+import { MarquillasTab } from "./components/marquillas-tab";
 
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
   const { user: currentUser } = useUser();
-  const { data: userProfile } = useDoc(currentUser ? `users/${currentUser.uid}` : null);
+  const { data: userProfile } = useDoc(currentUser ? `users/${user.uid}` : null);
   
   const isGlobalAdmin = userProfile?.role === 'Administrator';
 
@@ -73,34 +75,41 @@ export default function EmpresaDetailPage() {
 
         <div className="lg:col-span-3">
           <Tabs defaultValue="fincas" className="w-full">
-            <TabsList className="flex flex-col md:flex-row w-full justify-start bg-transparent md:border-b rounded-none h-auto md:h-12 p-0 gap-2 md:gap-8 mb-4 md:mb-0">
-              <TabsTrigger value="fincas" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
+            <TabsList className="flex flex-wrap w-full justify-start bg-transparent md:border-b rounded-none h-auto p-0 gap-2 md:gap-6 mb-6">
+              <TabsTrigger value="fincas" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 py-3 transition-all">
                 <Map className="w-4 h-4 mr-2" /> Fincas ({fincasRaw.length})
               </TabsTrigger>
-              <TabsTrigger value="biometrics" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
+              <TabsTrigger value="biometrics" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 py-3 transition-all">
                 <Activity className="w-4 h-4 mr-2" /> Reglas Biométricas
               </TabsTrigger>
-              <TabsTrigger value="terceros" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
+              <TabsTrigger value="marquillas" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 py-3 transition-all">
+                <Stamp className="w-4 h-4 mr-2" /> Marquillas
+              </TabsTrigger>
+              <TabsTrigger value="terceros" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 py-3 transition-all">
                 <Users2 className="w-4 h-4 mr-2" /> Terceros ({tercerosRaw.length})
               </TabsTrigger>
-              <TabsTrigger value="usuarios" className="justify-start md:justify-center w-full md:w-auto data-[state=active]:bg-muted/50 md:data-[state=active]:bg-transparent data-[state=active]:border-l-4 md:data-[state=active]:border-l-0 md:data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 md:px-0 py-3 md:py-0 transition-all">
+              <TabsTrigger value="usuarios" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-accent rounded-none shadow-none font-bold text-muted-foreground data-[state=active]:text-primary px-4 py-3 transition-all">
                 <Shield className="w-4 h-4 mr-2" /> Usuarios Empresa ({usuariosRaw.length})
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="fincas" className="pt-6">
+            <TabsContent value="fincas" className="pt-0">
               <FincasTab empresaId={empresaId as string} fincas={fincasRaw as any} isReadOnly={isReadOnly} maxFincas={e.maxFincas} />
             </TabsContent>
 
-            <TabsContent value="biometrics" className="pt-6">
+            <TabsContent value="biometrics" className="pt-0">
               <ReglasBiometricasTab empresaId={empresaId as string} isReadOnly={isReadOnly} />
             </TabsContent>
 
-            <TabsContent value="terceros" className="pt-6">
+            <TabsContent value="marquillas" className="pt-0">
+              <MarquillasTab empresaId={empresaId as string} isReadOnly={isReadOnly} terceros={tercerosRaw as any} />
+            </TabsContent>
+
+            <TabsContent value="terceros" className="pt-0">
               <TercerosTab empresaId={empresaId as string} terceros={tercerosRaw as any} isReadOnly={isReadOnly} />
             </TabsContent>
 
-            <TabsContent value="usuarios" className="pt-6">
+            <TabsContent value="usuarios" className="pt-0">
               <UsuariosTab 
                 empresaId={empresaId as string} 
                 usuarios={usuariosRaw as any} 

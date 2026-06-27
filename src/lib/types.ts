@@ -1,4 +1,3 @@
-
 import { Timestamp } from 'firebase/firestore';
 
 export type GlobalRole = 'Administrator' | 'Businessman' | 'Rancher' | 'Employee';
@@ -47,6 +46,19 @@ export interface ConfiguracionCategoriaEmpresa {
   cambioAutomaticoEdad: boolean;
   cambioAutomaticoPeso: boolean;
   ultimaActualizacion: string | Timestamp;
+}
+
+export interface Marquilla {
+  id?: string;
+  terceroId: string;
+  terceroNombre: string;
+  iniciales: string;
+  descripcion?: string;
+  fotoUrl?: string;
+  activo: boolean;
+  empresaId: string;
+  fechaCreacion: string | Timestamp;
+  ultimaActualizacion?: string | Timestamp;
 }
 
 export interface Finca {

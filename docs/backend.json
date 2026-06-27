@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "Empresa": {
@@ -144,6 +143,17 @@
         "nombreCompleto": { "type": "string" },
         "relacion": { "enum": ["PROPIETARIO", "SOCIO", "VETERINARIO", "ADMINISTRADOR", "MAYORDOMO", "PROVEEDOR", "CLIENTE", "EMPLEADO", "OTRO"] }
       }
+    },
+    "Marquilla": {
+      "title": "Marquilla",
+      "description": "Marcas o hierros de identificación de animales vinculados a propietarios o especialistas.",
+      "properties": {
+        "terceroId": { "type": "string", "description": "ID del tercero dueño de la marca" },
+        "iniciales": { "type": "string", "description": "Iniciales que componen el hierro" },
+        "descripcion": { "type": "string", "description": "Descripción visual de la marca" },
+        "fotoUrl": { "type": "string", "description": "URL de la imagen del hierro en Cloudinary" },
+        "activo": { "type": "boolean" }
+      }
     }
   },
   "auth": {
@@ -169,6 +179,10 @@
     "/empresas/{empresaId}/configuraciones_categorias": {
       "schema": "#/backend/entities/ConfiguracionCategoriaEmpresa",
       "description": "Subcolección para almacenar las reglas biométricas customizadas de la empresa."
+    },
+    "/empresas/{empresaId}/marquillas": {
+      "schema": "#/backend/entities/Marquilla",
+      "description": "Catálogo de marquillas (hierros) de la empresa."
     },
     "/empresas/{empresaId}/fincas/{fincaId}/potreros": {
       "schema": "#/backend/entities/Potrero",
