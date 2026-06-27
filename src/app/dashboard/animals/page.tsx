@@ -358,10 +358,10 @@ export default function AnimalsManagementPage() {
                   <TableCell className="text-center font-data font-bold text-muted-foreground">{a.consecutivo}</TableCell>
                   <TableCell>
                     <div className="flex flex-col">
-                      <span className="font-bold text-sm text-primary flex items-center gap-1.5">
+                      <div className="font-bold text-sm text-primary flex items-center gap-1.5">
                         {a.numeroIdentificacion || '---'} 
                         {a.esReproductor && <Badge variant="secondary" className="h-4 px-1.5 text-[8px] bg-accent/20 text-accent-foreground">R</Badge>}
-                      </span>
+                      </div>
                       <span className="text-[10px] font-bold text-muted-foreground uppercase">{a.nombre || '(Sin Nombre)'}</span>
                     </div>
                   </TableCell>
@@ -433,10 +433,10 @@ export default function AnimalsManagementPage() {
                       {a.consecutivo}
                     </div>
                     <div>
-                      <p className="font-bold text-primary flex items-center gap-2">
+                      <div className="font-bold text-primary flex items-center gap-2">
                         {a.numeroIdentificacion || 'S/N'}
                         {a.esReproductor && <Badge className="bg-accent h-4 text-[8px]">REP</Badge>}
-                      </p>
+                      </div>
                       <p className="text-[10px] uppercase font-black text-muted-foreground">{a.nombre || 'Sin nombre'}</p>
                     </div>
                   </div>
