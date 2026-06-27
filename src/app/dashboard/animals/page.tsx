@@ -22,15 +22,34 @@ import {
   CheckCircle2,
   TrendingUp,
   Stamp,
-  Info,
   Trash2,
-  Edit
+  Edit,
+  AlertTriangle
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { collection, doc, deleteDoc, query, where, getDocs, limit } from "firebase/firestore";
+import { 
+  collection, 
+  doc, 
+  query, 
+  where, 
+  getDocs, 
+  limit, 
+  writeBatch, 
+  increment 
+} from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { 
+  AlertDialog, 
+  AlertDialogAction, 
+  AlertDialogCancel, 
+  AlertDialogContent, 
+  AlertDialogDescription, 
+  AlertDialogFooter, 
+  AlertDialogHeader, 
+  AlertDialogTitle 
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
@@ -85,6 +104,11 @@ export default function AnimalsManagementPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
+  // Estados para la eliminación
+  const [isDeleteAlertOpen, setIsDeleteAlertOpen] = useState(false);
+  const [animalToDelete, setAnimalToDelete] = useState<Animal | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const filteredAnimals = useMemo(() => {
     return animales.filter(a => {
       const matchesSearch = 
@@ -101,13 +125,62 @@ export default function AnimalsManagementPage() {
     return filteredAnimals.slice(start, start + pageSize);
   }, [filteredAnimals, currentPage, pageSize]);
 
-  const handleDelete = async (a: Animal) => {
-    if (!confirm(`¿Seguro que deseas eliminar al ejemplar #${a.consecutivo}?`)) return;
+  const handleDeleteClick = (a: Animal) => {
+    setAnimalToDelete(a);
+    setIsDeleteAlertOpen(true);
+  };
+
+  const confirmDelete = async () => {
+    if (!animalToDelete || !empresaId) return;
+    
+    setIsDeleting(true);
     try {
-      await deleteDoc(doc(db, `empresas/${empresaId}/animales`, a.id!));
-      toast({ title: "Animal eliminado" });
+      const batch = writeBatch(db);
+      const UGG_VAL = 1;
+
+      // 1. Eliminar documento del animal
+      batch.delete(doc(db, `empresas/${empresaId}/animales`, animalToDelete.id!));
+
+      // 2. Si estaba en oferta, eliminar del marketplace
+      if (animalToDelete.enOferta) {
+        batch.delete(doc(db, "animalesOfertados", animalToDelete.id!));
+      }
+
+      // 3. Revertir cargas (U.G.G) en las ubicaciones
+      if (animalToDelete.potreroId) {
+        batch.update(doc(db, `empresas/${empresaId}/fincas/${animalToDelete.fincaId}/potreros`, animalToDelete.potreroId), {
+          cargaActual: increment(-UGG_VAL)
+        });
+      }
+      if (animalToDelete.loteId) {
+        batch.update(doc(db, `empresas/${empresaId}/fincas/${animalToDelete.fincaId}/lotes`, animalToDelete.loteId), {
+          cargaActual: increment(-UGG_VAL)
+        });
+      }
+      if (animalToDelete.grupoId) {
+        batch.update(doc(db, `empresas/${empresaId}/fincas/${animalToDelete.fincaId}/grupos`, animalToDelete.grupoId), {
+          cargaActual: increment(-UGG_VAL)
+        });
+      }
+
+      await batch.commit();
+      
+      toast({ 
+        title: "Ejemplar Eliminado", 
+        description: `El animal #${animalToDelete.consecutivo} ha sido removido y sus métricas de carga actualizadas.` 
+      });
+      
+      setIsDeleteAlertOpen(false);
+      setAnimalToDelete(null);
     } catch (e) {
-      toast({ variant: "destructive", title: "Error al eliminar" });
+      console.error("Error al eliminar animal:", e);
+      toast({ 
+        variant: "destructive", 
+        title: "Error Crítico", 
+        description: "No se pudo completar la eliminación del registro." 
+      });
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -249,7 +322,7 @@ export default function AnimalsManagementPage() {
                           <Edit className="w-3.5 h-3.5" />
                         </Link>
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => handleDelete(a)}><Trash2 className="w-3.5 h-3.5" /></Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => handleDeleteClick(a)}><Trash2 className="w-3.5 h-3.5" /></Button>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -314,6 +387,9 @@ export default function AnimalsManagementPage() {
                   <Button variant="outline" size="sm" className="h-9 px-4 font-bold text-primary border-primary/20" asChild>
                     <Link href={`/dashboard/animals/${a.id}/edit`}>Gestionar</Link>
                   </Button>
+                  <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive bg-destructive/5" onClick={() => handleDeleteClick(a)}>
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -329,6 +405,49 @@ export default function AnimalsManagementPage() {
           label="ejemplares" 
         />
       </Card>
+
+      {/* MODAL DE ELIMINACIÓN ELEGANTE */}
+      <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
+        <AlertDialogContent className="sm:max-w-[500px]">
+          <AlertDialogHeader>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="bg-destructive/10 p-3 rounded-full">
+                <AlertTriangle className="w-6 h-6 text-destructive" />
+              </div>
+              <AlertDialogTitle className="text-2xl font-headline font-bold text-primary">¿Eliminar Ejemplar?</AlertDialogTitle>
+            </div>
+            <AlertDialogDescription className="text-sm text-muted-foreground leading-relaxed">
+              Estás a punto de eliminar al animal <span className="font-bold text-primary">#{animalToDelete?.consecutivo} {animalToDelete?.nombre}</span>. 
+              Esta acción es irreversible y realizará lo siguiente:
+              <ul className="list-disc pl-5 mt-3 space-y-1 font-medium">
+                <li>Eliminará la ficha técnica del inventario.</li>
+                <li>Dará de baja la publicación en el marketplace si existía.</li>
+                <li><span className="text-primary">Actualizará las métricas de carga (U.G.G)</span> en potreros, lotes y grupos vinculados.</li>
+              </ul>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 mt-4">
+            <AlertDialogCancel className="rounded-xl font-bold h-11">Cancelar y Volver</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={(e) => {
+                e.preventDefault();
+                confirmDelete();
+              }}
+              disabled={isDeleting}
+              className="bg-destructive hover:bg-destructive/90 text-white font-bold h-11 px-8 rounded-xl shadow-lg"
+            >
+              {isDeleting ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Procesando...
+                </>
+              ) : (
+                "Sí, Eliminar Registro"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
