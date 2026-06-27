@@ -55,13 +55,35 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, doc, updateDoc, deleteDoc, serverTimestamp, Timestamp, increment, query, where, getDocs, limit, orderBy } from "firebase/firestore";
+import { collection, addDoc, doc, updateDoc, deleteDoc, serverTimestamp, Timestamp, increment, query, where, getDocs, limit } from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { format, differenceInYears, differenceInMonths, differenceInDays } from "date-fns";
+import { format, differenceInYears, differenceInMonths, differenceInDays, parseISO } from "date-fns";
 import Image from "next/image";
+
+// Estado inicial definido fuera del componente para garantizar limpieza absoluta
+const INITIAL_FORM_STATE = {
+  fincaId: "",
+  numeroIdentificacion: "",
+  nombre: "",
+  fechaNacimiento: format(new Date(), "yyyy-MM-dd"),
+  sexo: "HEMBRA" as "MACHO" | "HEMBRA",
+  esReproductor: false,
+  categoriaId: "",
+  colorId: "",
+  hierroId: "",
+  fechaEntrada: format(new Date(), "yyyy-MM-dd"),
+  criadorId: "",
+  propietarioId: "",
+  potreroId: "",
+  loteId: "",
+  grupoId: "",
+  padreId: "",
+  madreId: "",
+  observaciones: ""
+};
 
 export default function AnimalsManagementPage() {
   const { user } = useUser();
@@ -122,32 +144,13 @@ export default function AnimalsManagementPage() {
   const [pageSize, setPageSize] = useState(10);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [formKey, setFormKey] = useState(0); // Clave para forzar el remontaje del formulario
 
-  const initialFormState = {
-    fincaId: "",
-    numeroIdentificacion: "",
-    nombre: "",
-    fechaNacimiento: format(new Date(), "yyyy-MM-dd"),
-    sexo: "HEMBRA" as "MACHO" | "HEMBRA",
-    esReproductor: false,
-    categoriaId: "",
-    colorId: "",
-    hierroId: "",
-    fechaEntrada: format(new Date(), "yyyy-MM-dd"),
-    criadorId: "",
-    propietarioId: "",
-    potreroId: "",
-    loteId: "",
-    grupoId: "",
-    padreId: "",
-    madreId: "",
-    observaciones: ""
-  };
-
-  const [formData, setFormData] = useState(initialFormState);
+  const [formData, setFormData] = useState(INITIAL_FORM_STATE);
 
   const resetForm = () => {
-    setFormData(initialFormState);
+    setFormData(INITIAL_FORM_STATE);
+    setFormKey(prev => prev + 1); // Incrementar la clave destruye y recrea el formulario
   };
 
   const availableCategories = useMemo(() => {
@@ -168,13 +171,18 @@ export default function AnimalsManagementPage() {
   }, [globalCatsRaw, customCatsRaw, formData.sexo]);
 
   const ageInfo = useMemo(() => {
-    const birth = new Date(formData.fechaNacimiento);
-    const now = new Date();
-    if (isNaN(birth.getTime())) return "Fecha inválida";
-    const years = differenceInYears(now, birth);
-    const months = differenceInMonths(now, birth) % 12;
-    const days = differenceInDays(now, birth) % 30;
-    return `${years}a, ${months}m, ${days}d`;
+    if (!formData.fechaNacimiento) return "---";
+    try {
+      const birth = parseISO(formData.fechaNacimiento);
+      const now = new Date();
+      if (isNaN(birth.getTime())) return "Fecha inválida";
+      const years = differenceInYears(now, birth);
+      const months = differenceInMonths(now, birth) % 12;
+      const days = differenceInDays(now, birth) % 30;
+      return `${years}a, ${months}m, ${days}d`;
+    } catch (e) {
+      return "---";
+    }
   }, [formData.fechaNacimiento]);
 
   const filteredAnimals = useMemo(() => {
@@ -222,6 +230,7 @@ export default function AnimalsManagementPage() {
       const selectedLote = lotes.find(l => l.id === formData.loteId);
       const selectedGrupo = grupos.find(g => g.id === formData.grupoId);
 
+      // Normalizar fechas al mediodía para evitar errores de zona horaria (6313078501200 style errors)
       const safeBirthDate = formData.fechaNacimiento ? new Date(formData.fechaNacimiento + 'T12:00:00') : new Date();
       const safeEntryDate = formData.fechaEntrada ? new Date(formData.fechaEntrada + 'T12:00:00') : new Date();
 
@@ -440,7 +449,7 @@ export default function AnimalsManagementPage() {
                     </div>
                     <div>
                       <div className="font-bold text-primary flex items-center gap-2">
-                        {a.numeroIdentificacion || 'S/N'}
+                        <div>{a.numeroIdentificacion || 'S/N'}</div>
                         {a.esReproductor && <Badge className="bg-accent h-4 text-[8px]">REP</Badge>}
                       </div>
                       <div className="text-[10px] uppercase font-black text-muted-foreground">{a.nombre || 'Sin nombre'}</div>
@@ -482,9 +491,10 @@ export default function AnimalsManagementPage() {
         />
       </Card>
 
-      <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+      <Dialog open={isCreateOpen} onOpenChange={(open) => { setIsCreateOpen(open); if (!open) resetForm(); }}>
         <DialogContent className="sm:max-w-[850px] max-h-[95vh] overflow-y-auto">
-          <form onSubmit={handleSave}>
+          {/* El uso de formKey obliga a React a remontar el formulario completo cada vez que se resetea */}
+          <form key={formKey} onSubmit={handleSave}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-2xl font-headline">
                 <Cow className="w-6 h-6 text-primary" />
@@ -498,11 +508,11 @@ export default function AnimalsManagementPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black text-muted-foreground">Número / Arete / Chapa</Label>
-                    <Input value={formData.numeroIdentificacion} onChange={e => setFormData({...formData, numeroIdentificacion: e.target.value.toUpperCase()})} placeholder="Opcional" className="font-bold uppercase h-11" />
+                    <Input defaultValue={formData.numeroIdentificacion} onChange={e => setFormData({...formData, numeroIdentificacion: e.target.value.toUpperCase()})} placeholder="OPCIONAL" className="font-bold uppercase h-11" />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black text-muted-foreground">Nombre del Animal</Label>
-                    <Input value={formData.nombre} onChange={e => setFormData({...formData, nombre: e.target.value.toUpperCase()})} placeholder="Opcional" className="font-bold uppercase h-11" />
+                    <Input defaultValue={formData.nombre} onChange={e => setFormData({...formData, nombre: e.target.value.toUpperCase()})} placeholder="OPCIONAL" className="font-bold uppercase h-11" />
                   </div>
                 </div>
 
@@ -516,7 +526,7 @@ export default function AnimalsManagementPage() {
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <Label className="text-[9px] font-bold">Fecha Nacimiento</Label>
-                      <Input type="date" value={formData.fechaNacimiento} onChange={e => setFormData({...formData, fechaNacimiento: e.target.value})} className="h-10" />
+                      <Input type="date" defaultValue={formData.fechaNacimiento} onChange={e => setFormData({...formData, fechaNacimiento: e.target.value})} className="h-10" />
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-[9px] font-bold">Sexo</Label>
@@ -603,7 +613,7 @@ export default function AnimalsManagementPage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black text-muted-foreground">Fecha Entrada al Hato</Label>
-                    <Input type="date" value={formData.fechaEntrada} onChange={e => setFormData({...formData, fechaEntrada: e.target.value})} className="h-11" />
+                    <Input type="date" defaultValue={formData.fechaEntrada} onChange={e => setFormData({...formData, fechaEntrada: e.target.value})} className="h-11" />
                   </div>
                 </div>
               </div>
@@ -695,14 +705,14 @@ export default function AnimalsManagementPage() {
                     <History className="w-3.5 h-3.5" /> Linaje / Progenitores
                   </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1.5"><Label className="text-[9px] font-bold">Padre (Chapa)</Label><Input value={formData.padreId} onChange={e => setFormData({...formData, padreId: e.target.value.toUpperCase()})} placeholder="Ej: 001" className="h-9" /></div>
-                    <div className="space-y-1.5"><Label className="text-[9px] font-bold">Madre (Chapa)</Label><Input value={formData.madreId} onChange={e => setFormData({...formData, madreId: e.target.value.toUpperCase()})} placeholder="Ej: V-45" className="h-9" /></div>
+                    <div className="space-y-1.5"><Label className="text-[9px] font-bold">Padre (Chapa)</Label><Input defaultValue={formData.padreId} onChange={e => setFormData({...formData, padreId: e.target.value.toUpperCase()})} placeholder="Ej: 001" className="h-9" /></div>
+                    <div className="space-y-1.5"><Label className="text-[9px] font-bold">Madre (Chapa)</Label><Input defaultValue={formData.madreId} onChange={e => setFormData({...formData, madreId: e.target.value.toUpperCase()})} placeholder="Ej: V-45" className="h-9" /></div>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <Label className="text-[10px] uppercase font-black text-muted-foreground">Observaciones Generales</Label>
-                  <Textarea value={formData.observaciones} onChange={e => setFormData({...formData, observaciones: e.target.value})} placeholder="Detalles médicos o de crianza..." className="h-20 resize-none text-xs" />
+                  <Textarea defaultValue={formData.observaciones} onChange={e => setFormData({...formData, observaciones: e.target.value})} placeholder="Detalles médicos o de crianza..." className="h-20 resize-none text-xs" />
                 </div>
               </div>
             </div>
