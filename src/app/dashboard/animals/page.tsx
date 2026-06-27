@@ -14,7 +14,9 @@ import {
   Color, 
   CategoriaAnimal, 
   ConfiguracionCategoriaEmpresa,
-  UsuarioEmpresa
+  UsuarioEmpresa,
+  TipoOferta,
+  AnimalOfertado
 } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -39,7 +41,12 @@ import {
   TrendingUp,
   Stamp,
   Info,
-  Trash2
+  Trash2,
+  Camera,
+  ShoppingBag,
+  Store,
+  UploadCloud,
+  X
 } from "lucide-react";
 import { 
   Dialog, 
@@ -55,13 +62,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { collection, addDoc, doc, updateDoc, deleteDoc, serverTimestamp, Timestamp, increment, query, where, getDocs, limit } from "firebase/firestore";
+import { collection, addDoc, doc, updateDoc, deleteDoc, serverTimestamp, Timestamp, increment, query, where, getDocs, limit, setDoc } from "firebase/firestore";
 import { DataTableFilterBar } from "@/components/DataTableFilterBar";
 import { DataTablePagination } from "@/components/DataTablePagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { format, differenceInYears, differenceInMonths, differenceInDays, parseISO } from "date-fns";
 import Image from "next/image";
+import { compressImage } from "@/lib/image-compression";
+import { uploadAnimalPhoto } from "@/app/actions/animal-actions";
 
 // Estado inicial definido fuera del componente para garantizar limpieza absoluta
 const INITIAL_FORM_STATE = {
@@ -82,7 +91,9 @@ const INITIAL_FORM_STATE = {
   grupoId: "",
   padreId: "",
   madreId: "",
-  observaciones: ""
+  observaciones: "",
+  enOferta: false,
+  tipoOferta: "VENTA" as TipoOferta,
 };
 
 export default function AnimalsManagementPage() {
@@ -144,13 +155,15 @@ export default function AnimalsManagementPage() {
   const [pageSize, setPageSize] = useState(10);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [formKey, setFormKey] = useState(0); // Clave para forzar el remontaje del formulario
+  const [formKey, setFormKey] = useState(0); 
 
   const [formData, setFormData] = useState(INITIAL_FORM_STATE);
+  const [tempPhotos, setTempPhotos] = useState<{file: File, preview: string}[]>([]);
 
   const resetForm = () => {
     setFormData(INITIAL_FORM_STATE);
-    setFormKey(prev => prev + 1); // Incrementar la clave destruye y recrea el formulario
+    setTempPhotos([]);
+    setFormKey(prev => prev + 1);
   };
 
   const availableCategories = useMemo(() => {
@@ -209,6 +222,39 @@ export default function AnimalsManagementPage() {
   const lotes = (lotesRaw as Lote[])?.filter(l => l.activo) || [];
   const grupos = (gruposRaw as Grupo[])?.filter(g => g.activo) || [];
 
+  const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (tempPhotos.length + files.length > 3) {
+      toast({ variant: "destructive", title: "Límite excedido", description: "Solo puedes subir hasta 3 fotos por animal." });
+      return;
+    }
+
+    const maxSize = (Number(process.env.NEXT_PUBLIC_IMAGE_MAX_SIZE_MB) || 25) * 1024 * 1024;
+    const validFiles = files.filter(f => {
+      if (f.size > maxSize) {
+        toast({ variant: "destructive", title: "Archivo muy pesado", description: `${f.name} supera los 25MB.` });
+        return false;
+      }
+      return true;
+    });
+
+    const newPhotos = validFiles.map(file => ({
+      file,
+      preview: URL.createObjectURL(file)
+    }));
+
+    setTempPhotos(prev => [...prev, ...newPhotos]);
+  };
+
+  const removePhoto = (index: number) => {
+    setTempPhotos(prev => {
+      const updated = [...prev];
+      URL.revokeObjectURL(updated[index].preview);
+      updated.splice(index, 1);
+      return updated;
+    });
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!empresaId || !formData.fincaId) {
@@ -220,6 +266,19 @@ export default function AnimalsManagementPage() {
     try {
       const nextConsecutivo = animales.length > 0 ? Math.max(...animales.map(a => a.consecutivo)) + 1 : 1;
 
+      // 1. Procesar y Subir Fotos
+      const photoUrls: string[] = [];
+      if (tempPhotos.length > 0) {
+        toast({ title: "Procesando imágenes...", description: "Comprimiendo y optimizando fotos en formato WebP." });
+        for (let i = 0; i < tempPhotos.length; i++) {
+          const compressedBase64 = await compressImage(tempPhotos[i].file);
+          const uploadResult = await uploadAnimalPhoto(compressedBase64, empresaId, nextConsecutivo, i);
+          if (uploadResult.success && uploadResult.url) {
+            photoUrls.push(uploadResult.url);
+          }
+        }
+      }
+
       const selectedFinca = fincas.find(f => f.id === formData.fincaId);
       const selectedCat = availableCategories.find(c => c.id === formData.categoriaId);
       const selectedColor = colores.find(c => c.id === formData.colorId);
@@ -230,7 +289,6 @@ export default function AnimalsManagementPage() {
       const selectedLote = lotes.find(l => l.id === formData.loteId);
       const selectedGrupo = grupos.find(g => g.id === formData.grupoId);
 
-      // Normalizar fechas al mediodía para evitar errores de zona horaria (6313078501200 style errors)
       const safeBirthDate = formData.fechaNacimiento ? new Date(formData.fechaNacimiento + 'T12:00:00') : new Date();
       const safeEntryDate = formData.fechaEntrada ? new Date(formData.fechaEntrada + 'T12:00:00') : new Date();
 
@@ -264,14 +322,37 @@ export default function AnimalsManagementPage() {
         padreId: formData.padreId || null,
         madreId: formData.madreId || null,
         observaciones: formData.observaciones || "",
+        fotos: photoUrls,
+        enOferta: formData.enOferta,
+        tipoOferta: formData.enOferta ? formData.tipoOferta : undefined,
         activo: true,
         fechaRegistro: serverTimestamp(),
         ultimaActualizacion: serverTimestamp(),
         empresaId
       };
 
-      await addDoc(collection(db, `empresas/${empresaId}/animales`), payload);
+      const animalRef = await addDoc(collection(db, `empresas/${empresaId}/animales`), payload);
 
+      // 2. Si está en oferta, sincronizar con animalesOfertados
+      if (formData.enOferta) {
+        const ofertaPayload: AnimalOfertado = {
+          animalId: animalRef.id,
+          empresaId,
+          fincaId: formData.fincaId,
+          consecutivo: nextConsecutivo,
+          numeroIdentificacion: formData.numeroIdentificacion || undefined,
+          nombre: formData.nombre || undefined,
+          sexo: formData.sexo,
+          tipoOferta: formData.tipoOferta,
+          categoriaNombre: selectedCat?.nombre || "N/A",
+          fotos: photoUrls,
+          fechaOferta: serverTimestamp(),
+          ubicacionNombre: selectedFinca?.nombre || "N/A"
+        };
+        await setDoc(doc(db, "animalesOfertados", animalRef.id), ofertaPayload);
+      }
+
+      // 3. Actualizar UGG
       const UGG_VAL = 1;
       if (formData.potreroId) {
         await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/potreros`, formData.potreroId), { cargaActual: increment(UGG_VAL) });
@@ -283,12 +364,12 @@ export default function AnimalsManagementPage() {
         await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/grupos`, formData.grupoId), { cargaActual: increment(UGG_VAL) });
       }
 
-      toast({ title: "Animal Registrado", description: `El ejemplar #${nextConsecutivo} ha sido ingresado al hato.` });
+      toast({ title: "Animal Registrado", description: `El ejemplar #${nextConsecutivo} ha sido ingresado correctamente.` });
       setIsCreateOpen(false);
       resetForm();
     } catch (err) {
       console.error("Error al guardar animal:", err);
-      toast({ variant: "destructive", title: "Error al registrar", description: "Ocurrió un error al procesar las fechas o guardar en la nube." });
+      toast({ variant: "destructive", title: "Error al registrar", description: "Ocurrió un error al procesar las imágenes o los datos." });
     } finally {
       setSaving(false);
     }
@@ -372,12 +453,24 @@ export default function AnimalsManagementPage() {
                 <TableRow key={a.id} className="hover:bg-muted/5 transition-colors group">
                   <TableCell className="text-center font-data font-bold text-muted-foreground">{a.consecutivo}</TableCell>
                   <TableCell>
-                    <div className="flex flex-col">
-                      <div className="font-bold text-sm text-primary flex items-center gap-1.5">
-                        {a.numeroIdentificacion || '---'} 
-                        {a.esReproductor && <Badge variant="secondary" className="h-4 px-1.5 text-[8px] bg-accent/20 text-accent-foreground">R</Badge>}
+                    <div className="flex items-center gap-3">
+                      {a.fotos && a.fotos.length > 0 ? (
+                        <div className="relative w-10 h-10 rounded-lg overflow-hidden border shadow-sm">
+                          <Image src={a.fotos[0]} alt={a.nombre || 'animal'} fill className="object-cover" />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center border shadow-sm">
+                          <Cow className="w-5 h-5 text-muted-foreground/30" />
+                        </div>
+                      )}
+                      <div className="flex flex-col">
+                        <div className="font-bold text-sm text-primary flex items-center gap-1.5">
+                          {a.numeroIdentificacion || '---'} 
+                          {a.esReproductor && <Badge variant="secondary" className="h-4 px-1.5 text-[8px] bg-accent/20 text-accent-foreground">R</Badge>}
+                          {a.enOferta && <Badge className="h-4 px-1.5 text-[8px] bg-secondary text-white">OFERTA</Badge>}
+                        </div>
+                        <div className="text-[10px] font-bold text-muted-foreground uppercase">{a.nombre || '(Sin Nombre)'}</div>
                       </div>
-                      <div className="text-[10px] font-bold text-muted-foreground uppercase">{a.nombre || '(Sin Nombre)'}</div>
                     </div>
                   </TableCell>
                   <TableCell>
@@ -442,15 +535,20 @@ export default function AnimalsManagementPage() {
                 <div className="flex justify-between items-start">
                   <div className="flex items-center gap-3">
                     <div className={cn(
-                      "w-12 h-12 rounded-xl flex items-center justify-center font-data font-bold text-white shadow-inner",
+                      "w-12 h-12 rounded-xl flex items-center justify-center font-data font-bold text-white shadow-inner relative",
                       a.sexo === 'MACHO' ? 'bg-blue-500' : 'bg-pink-500'
                     )}>
-                      {a.consecutivo}
+                      {a.fotos && a.fotos.length > 0 ? (
+                        <Image src={a.fotos[0]} alt="animal" fill className="object-cover rounded-xl" />
+                      ) : (
+                        a.consecutivo
+                      )}
                     </div>
                     <div>
                       <div className="font-bold text-primary flex items-center gap-2">
                         <div>{a.numeroIdentificacion || 'S/N'}</div>
                         {a.esReproductor && <Badge className="bg-accent h-4 text-[8px]">REP</Badge>}
+                        {a.enOferta && <Badge className="bg-secondary h-4 text-[8px]">OFERTA</Badge>}
                       </div>
                       <div className="text-[10px] uppercase font-black text-muted-foreground">{a.nombre || 'Sin nombre'}</div>
                     </div>
@@ -493,7 +591,6 @@ export default function AnimalsManagementPage() {
 
       <Dialog open={isCreateOpen} onOpenChange={(open) => { setIsCreateOpen(open); if (!open) resetForm(); }}>
         <DialogContent className="sm:max-w-[850px] max-h-[95vh] overflow-y-auto">
-          {/* El uso de formKey obliga a React a remontar el formulario completo cada vez que se resetea */}
           <form key={formKey} onSubmit={handleSave}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-2xl font-headline">
@@ -505,6 +602,36 @@ export default function AnimalsManagementPage() {
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 py-6">
               <div className="lg:col-span-7 space-y-6">
+                
+                {/* SECCIÓN DE FOTOS */}
+                <div className="space-y-4">
+                  <Label className="text-[10px] uppercase font-black text-muted-foreground flex items-center gap-2">
+                    <Camera className="w-4 h-4 text-accent" /> Registro Fotográfico (Máx 3)
+                  </Label>
+                  <div className="grid grid-cols-3 gap-4">
+                    {tempPhotos.map((photo, i) => (
+                      <div key={i} className="relative aspect-square rounded-2xl border overflow-hidden group">
+                        <Image src={photo.preview} alt={`preview ${i}`} fill className="object-cover" />
+                        <button 
+                          type="button" 
+                          onClick={() => removePhoto(i)}
+                          className="absolute top-1 right-1 bg-destructive text-white p-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                    {tempPhotos.length < 3 && (
+                      <label className="aspect-square rounded-2xl border-2 border-dashed border-muted-foreground/20 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-muted/50 transition-colors">
+                        <UploadCloud className="w-6 h-6 text-muted-foreground/40" />
+                        <span className="text-[9px] font-black uppercase text-muted-foreground/60 text-center px-2">Subir Foto</span>
+                        <input type="file" accept="image/*" className="hidden" onChange={handlePhotoSelect} />
+                      </label>
+                    )}
+                  </div>
+                  <p className="text-[9px] text-muted-foreground italic">* El sistema optimizará automáticamente tus fotos a formato WebP ligero.</p>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black text-muted-foreground">Número / Arete / Chapa</Label>
@@ -552,6 +679,40 @@ export default function AnimalsManagementPage() {
                   )}
                 </div>
 
+                {/* SECCIÓN MARKETPLACE */}
+                <div className="p-4 bg-secondary/5 rounded-2xl border border-secondary/20 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] uppercase font-black text-secondary flex items-center gap-2">
+                      <ShoppingBag className="w-3.5 h-3.5" /> Estatus Comercial
+                    </Label>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[9px] font-bold text-muted-foreground uppercase">{formData.enOferta ? 'Ofertado' : 'No Ofertado'}</span>
+                      <Switch checked={formData.enOferta} onCheckedChange={v => setFormData({...formData, enOferta: v})} />
+                    </div>
+                  </div>
+                  
+                  {formData.enOferta && (
+                    <div className="space-y-3 animate-in fade-in slide-in-from-top-2">
+                      <div className="space-y-1.5">
+                        <Label className="text-[9px] font-bold">Tipo de Oferta para Marketplace</Label>
+                        <Select value={formData.tipoOferta} onValueChange={(v: any) => setFormData({...formData, tipoOferta: v})}>
+                          <SelectTrigger className="h-10">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="VENTA">Venta Directa</SelectItem>
+                            <SelectItem value="SUBASTA">Subasta</SelectItem>
+                            <SelectItem value="REPRODUCCION">Reproducción (Servicio)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <p className="text-[9px] text-secondary font-medium italic flex items-center gap-1.5">
+                        <Store className="w-3 h-3" /> El animal será visible en la tienda global de GanaderíaPC.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] uppercase font-black text-muted-foreground">Categoría Técnica</Label>
@@ -588,32 +749,6 @@ export default function AnimalsManagementPage() {
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                   <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Hierro / Marquilla</Label>
-                    <Select value={formData.hierroId} onValueChange={v => setFormData({...formData, hierroId: v})}>
-                      <SelectTrigger className="h-11">
-                        <SelectValue placeholder="Ninguno" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {marquillas.filter(m => m.activo).map(m => (
-                          <SelectItem key={m.id} value={m.id!}>
-                            <div className="flex items-center gap-2">
-                              {m.fotoUrl && <div className="relative w-4 h-4 rounded overflow-hidden border"><Image src={m.fotoUrl} alt={m.iniciales} fill className="object-contain" /></div>}
-                              <span className="font-data font-bold">{m.iniciales}</span>
-                              <span className="text-[10px] text-muted-foreground truncate">({m.terceroNombre})</span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-black text-muted-foreground">Fecha Entrada al Hato</Label>
-                    <Input type="date" defaultValue={formData.fechaEntrada} onChange={e => setFormData({...formData, fechaEntrada: e.target.value})} className="h-11" />
                   </div>
                 </div>
               </div>

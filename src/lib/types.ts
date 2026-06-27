@@ -6,6 +6,7 @@ export type CompanyRole = 'Company_Admin' | 'Finca_Manager' | 'Third_Party_Read'
 
 export type SexoAnimal = 'MACHO' | 'HEMBRA' | 'AMBOS';
 export type PropositoCategoria = 'LECHE' | 'CARNE' | 'DOBLE PROPÓSITO';
+export type TipoOferta = 'VENTA' | 'SUBASTA' | 'REPRODUCCION';
 
 export type TerceroRelacion = 
   | 'PROPIETARIO' 
@@ -65,10 +66,32 @@ export interface Animal {
   padreId?: string;
   madreId?: string;
   observaciones?: string;
+  fotos: string[];
+  enOferta: boolean;
+  tipoOferta?: TipoOferta;
   activo: boolean;
   fechaRegistro: string | Timestamp;
   ultimaActualizacion: string | Timestamp;
   empresaId: string;
+}
+
+export interface AnimalOfertado {
+  id?: string;
+  animalId: string;
+  empresaId: string;
+  fincaId: string;
+  consecutivo: number;
+  numeroIdentificacion?: string;
+  nombre?: string;
+  sexo: 'MACHO' | 'HEMBRA';
+  tipoOferta: TipoOferta;
+  categoriaNombre: string;
+  razaNombre?: string;
+  pesoActual?: number;
+  precioSugerido?: number;
+  fotos: string[];
+  fechaOferta: string | Timestamp;
+  ubicacionNombre: string; // Hacienda
 }
 
 export interface ConfiguracionCategoriaEmpresa {
@@ -407,12 +430,6 @@ export interface Diagnostico {
   ultimaActualizacion: string | Timestamp;
 }
 
-export type EspecieRaza = 'BOVINO' | 'OVINO' | 'PORCINO' | 'CAPRINO' | 'EQUINO' | 'AVÍCOLA' | 'OTRO';
-export type PropositoRaza = 'LECHE' | 'CARNE' | 'DOBLE PROPÓSITO' | 'TRABAJO' | 'COMPAÑÍA' | 'OTRO';
-export type FertilidadRaza = 'ALTA' | 'MEDIA' | 'BAJA';
-export type TemperamentoRaza = 'DOCIL' | 'NORMAL' | 'AGRESIVO';
-export type DificultadParto = 'BAJA' | 'MEDIA' | 'ALTA';
-
 export interface Raza {
   id?: string;
   razaId?: string;
@@ -437,3 +454,9 @@ export interface Raza {
   creadoPorEmail?: string;
   ultimaActualizacion: string | Timestamp;
 }
+
+export type EspecieRaza = 'BOVINO' | 'OVINO' | 'PORCINO' | 'CAPRINO' | 'EQUINO' | 'AVÍCOLA' | 'OTRO';
+export type PropositoRaza = 'LECHE' | 'CARNE' | 'DOBLE PROPÓSITO' | 'TRABAJO' | 'COMPAÑÍA' | 'OTRO';
+export type FertilidadRaza = 'ALTA' | 'MEDIA' | 'BAJA';
+export type TemperamentoRaza = 'DOCIL' | 'NORMAL' | 'AGRESIVO';
+export type DificultadParto = 'BAJA' | 'MEDIA' | 'ALTA';
