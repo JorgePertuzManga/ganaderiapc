@@ -30,8 +30,8 @@ service cloud.firestore {
     match /colores/{colorId} {
       allow read: if request.auth != null;
       allow write: if isGlobalAdmin();
-      allow create: if isBusinessman();
-      allow update, delete: if isBusinessman() && resource.data.creadoPor == request.auth.uid;
+      allow create: if isBusinessman() || isOperator();
+      allow update, delete: if (isBusinessman() || isOperator()) && resource.data.creadoPor == request.auth.uid;
     }
     
     match /razas/{razaId} {

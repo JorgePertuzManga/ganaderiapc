@@ -103,6 +103,8 @@ export default function CreateAnimalPage() {
 
   const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   const isGlobalAdmin = profile?.role === 'Administrator';
+  const isBusinessman = profile?.role === 'Businessman';
+  const isOperator = profile?.role === 'Rancher' || profile?.role === 'Employee';
 
   useEffect(() => {
     async function findContext() {
@@ -340,7 +342,8 @@ export default function CreateAnimalPage() {
       setFormData(prev => ({ ...prev, colorId: docRef.id }));
       setIsCreateColorOpen(false);
     } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "No se pudo crear el color." });
+      console.error("Error creating color:", err);
+      toast({ variant: "destructive", title: "Error", description: "No se pudo crear el color. Verifica tus permisos." });
     } finally {
       setSavingColor(false);
     }
@@ -479,16 +482,18 @@ export default function CreateAnimalPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">Color / Pelaje</Label>
-                    <Button 
-                      type="button" 
-                      variant="ghost" 
-                      size="icon" 
-                      className="h-5 w-5 hover:bg-primary/10 text-primary"
-                      onClick={() => setIsCreateColorOpen(true)}
-                      title="Crear nuevo color"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </Button>
+                    {(isGlobalAdmin || isBusinessman || isOperator) && (
+                      <Button 
+                        type="button" 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-5 w-5 hover:bg-primary/10 text-primary"
+                        onClick={() => setIsCreateColorOpen(true)}
+                        title="Crear nuevo color"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
                   </div>
                   <Select value={formData.colorId} onValueChange={v => setFormData({...formData, colorId: v})}>
                     <SelectTrigger className="h-11">
@@ -586,7 +591,9 @@ export default function CreateAnimalPage() {
                   <Select value={formData.criadorId} onValueChange={v => setFormData({...formData, criadorId: v})}>
                     <SelectTrigger className="h-11"><SelectValue placeholder="Opcional" /></SelectTrigger>
                     <SelectContent>
-                      {terceros.map(t => <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>)}
+                      {terceros.filter(t => ['VETERINARIO', 'MAYORDOMO', 'EMPLEADO', 'PROPIETARIO', 'SOCIO', 'ADMINISTRADOR'].includes(t.relacion)).map(t => (
+                        <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
