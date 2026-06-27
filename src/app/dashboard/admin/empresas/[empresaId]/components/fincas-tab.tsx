@@ -188,8 +188,8 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
                       <Users className="w-3 h-3 mr-1.5" /> Grupos
                     </Link>
                   </Button>
-                  <Button variant="outline" size="sm" className="px-1 bg-white font-bold" onClick={() => handleOpenEdit(finca)} disabled={isReadOnly}>
-                    <Settings className="w-3.5 h-3.5 mr-1.5 text-accent" /> Gestionar
+                  <Button variant="outline" size="sm" className="px-1" onClick={() => handleOpenEdit(finca)} disabled={isReadOnly}>
+                    <Settings className="w-3 h-3 mr-1.5 text-accent" /> Gestionar
                   </Button>
                 </div>
               </CardContent>
