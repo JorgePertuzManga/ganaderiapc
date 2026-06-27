@@ -80,11 +80,17 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
         empresaId,
       };
       const fincaRef = await addDoc(collection(db, `empresas/${empresaId}/fincas`), fincaData);
+      
+      // Inicializar parámetros operativos por defecto
       await setDoc(doc(db, `empresas/${empresaId}/fincas/${fincaRef.id}/configuracion`, "default"), {
-        novillaEdadMeses: 14, novillaPesoKg: 200, machoEdadMeses: 14, machoPesoKg: 210,
-        categorizarNovillaPor: "EDAD", categorizarMachoPor: "EDAD", precioLitroLeche: 1000,
-        precioKgCarne: 0, dlasGestacion: 280, iniciarOrdeño: 8, primerOrdeño: 9, divisorIndiceVaca: 0
+        precioLitroLeche: 1000,
+        precioKgCarne: 0,
+        diasGestacion: 280,
+        iniciarOrdeño: 8,
+        primerOrdeño: 9,
+        divisorIndiceVaca: 0
       });
+
       toast({ title: "Finca Registrada" });
       setIsCreateOpen(false);
     } finally { setSaving(false); }
@@ -107,10 +113,24 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
   };
 
   const handleOpenConfig = async (finca: Finca) => {
-    setConfigFinca(finca); setIsConfigOpen(true); setLoadingConfig(true);
+    setConfigFinca(finca); 
+    setIsConfigOpen(true); 
+    setLoadingConfig(true);
     try {
       const snap = await getDoc(doc(db, `empresas/${empresaId}/fincas/${finca.id}/configuracion`, "default"));
-      if (snap.exists()) setConfigValues(snap.data() as FincaConfiguracion);
+      if (snap.exists()) {
+        setConfigValues(snap.data() as FincaConfiguracion);
+      } else {
+        // Valores por defecto si no existe
+        setConfigValues({
+          precioLitroLeche: 1000,
+          precioKgCarne: 0,
+          diasGestacion: 280,
+          iniciarOrdeño: 8,
+          primerOrdeño: 9,
+          divisorIndiceVaca: 0
+        });
+      }
     } finally { setLoadingConfig(false); }
   };
 
@@ -121,18 +141,12 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
     const formData = new FormData(event.currentTarget);
     try {
       await setDoc(doc(db, `empresas/${empresaId}/fincas/${configFinca.id}/configuracion`, "default"), {
-        novillaEdadMeses: Number(formData.get("novillaEdadMeses")),
-        novillaPesoKg: Number(formData.get("novillaPesoKg")),
-        machoEdadMeses: Number(formData.get("machoEdadMeses")),
-        machoPesoKg: Number(formData.get("machoPesoKg")),
-        categorizarNovillaPor: formData.get("categorizarNovillaPor"),
-        categorizarMachoPor: formData.get("categorizarMachoPor"),
         precioLitroLeche: Number(formData.get("precioLitroLeche")),
         precioKgCarne: Number(formData.get("precioKgCarne")),
         diasGestacion: Number(formData.get("diasGestacion")),
-        iniciarOrdeño: Number(formData.get("iniciarOrdeño")),
-        primerOrdeño: Number(formData.get("primerOrdeño")),
-        divisorIndiceVaca: Number(formData.get("divisorIndiceVaca")),
+        iniciarOrdeño: Number(formData.get("iniciarOrdeño") || 8),
+        primerOrdeño: Number(formData.get("primerOrdeño") || 9),
+        divisorIndiceVaca: Number(formData.get("divisorIndiceVaca") || 0),
       }, { merge: true });
       toast({ title: "Configuración Guardada" });
       setIsConfigOpen(false);
@@ -178,7 +192,7 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
                     </Link>
                   </Button>
                   <Button variant="outline" size="sm" className="px-1" onClick={() => handleOpenConfig(finca)} title="Parámetros Finca"><Settings className="w-3 h-3 mr-1.5" /> Config</Button>
-                  <Button variant="outline" size="sm" className="px-1" onClick={() => { setEditingFinca(finca); setIsEditOpen(true); }} disabled={isReadOnly}><Edit className="w-3 h-3 mr-1.5" /> Editar</Button>
+                  <Button variant="outline" size="sm" className="px-1" onClick={() => { setEditingFinca(finca); setIsEditOpen(true); }} disabled={isReadOnly}><Edit className="w-3.5 h-3.5" /> Editar</Button>
                 </div>
               </CardContent>
             </Card>
@@ -190,26 +204,68 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
       {/* DIALOGS */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}><DialogContent><form onSubmit={handleCreate}><DialogHeader><DialogTitle>Nueva Hacienda</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Código (Auto)</Label><Input disabled value={nextCodigo} /><Label>Nombre</Label><Input name="nombre" required /><Label>Propietario</Label><Input name="propietario" required /><Label>NIT</Label><Input name="nit" required /><Label>Fecha Inicio</Label><Input name="fechaInicio" type="date" required /></div><DialogFooter><Button type="submit">Crear</Button></DialogFooter></form></DialogContent></Dialog>
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}><DialogContent>{editingFinca && <form onSubmit={handleUpdate}><DialogHeader><DialogTitle>Editar {editingFinca.nombre}</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Nombre</Label><Input name="nombre" defaultValue={editingFinca.nombre} /><Label>Propietario</Label><Input name="propietario" defaultValue={editingFinca.propietario} /><div className="flex items-center space-x-2"><Checkbox id="activo_finca" name="activo" defaultChecked={editingFinca.activo} /><Label htmlFor="activo_finca">Activo</Label></div></div><DialogFooter><Button type="submit">Actualizar</Button></DialogFooter></form>}</DialogContent></Dialog>
-      <Dialog open={isConfigOpen} onOpenChange={setIsConfigOpen}><DialogContent className="sm:max-w-[600px]">{configValues && <form onSubmit={handleUpdateConfig}><DialogHeader><DialogTitle>Configuración {configFinca?.nombre}</DialogTitle></DialogHeader><div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-4">
-        <div className="space-y-4">
-          <Label className="text-xs font-bold uppercase text-accent">Categorización Hembras</Label>
-          <Select name="categorizarNovillaPor" defaultValue={configValues.categorizarNovillaPor}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="EDAD">Solo Edad</SelectItem><SelectItem value="PESO">Solo Peso</SelectItem><SelectItem value="AMBOS">Ambos</SelectItem></SelectContent></Select>
-          <div className="grid grid-cols-2 gap-2"><div><Label>Meses</Label><Input name="novillaEdadMeses" type="number" defaultValue={configValues.novillaEdadMeses} /></div><div><Label>Kg</Label><Input name="novillaPesoKg" type="number" defaultValue={configValues.novillaPesoKg} /></div></div>
-        </div>
-        <div className="space-y-4">
-          <Label className="text-xs font-bold uppercase text-accent">Categorización Machos</Label>
-          <Select name="categorizarMachoPor" defaultValue={configValues.categorizarMachoPor}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="EDAD">Solo Edad</SelectItem><SelectItem value="PESO">Solo Peso</SelectItem><SelectItem value="AMBOS">Ambos</SelectItem></SelectContent></Select>
-          <div className="grid grid-cols-2 gap-2"><div><Label>Meses</Label><Input name="machoEdadMeses" type="number" defaultValue={configValues.machoEdadMeses} /></div><div><Label>Kg</Label><Input name="machoPesoKg" type="number" defaultValue={configValues.machoPesoKg} /></div></div>
-        </div>
-        <div className="space-y-4 md:col-span-2 pt-4 border-t">
-          <Label className="text-xs font-bold uppercase text-accent">Parámetros Operativos</Label>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <div><Label>Días Gestación</Label><Input name="diasGestacion" type="number" defaultValue={configValues.diasGestacion} /></div>
-            <div><Label>Precio Leche</Label><Input name="precioLitroLeche" type="number" defaultValue={configValues.precioLitroLeche} /></div>
-            <div><Label>Precio Carne</Label><Input name="precioKgCarne" type="number" defaultValue={configValues.precioKgCarne} /></div>
-          </div>
-        </div>
-      </div><DialogFooter><Button type="submit">Guardar</Button></DialogFooter></form>}</DialogContent></Dialog>
+      
+      <Dialog open={isConfigOpen} onOpenChange={setIsConfigOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          {configValues && (
+            <form onSubmit={handleUpdateConfig}>
+              <DialogHeader>
+                <DialogTitle>Configuración Operativa: {configFinca?.nombre}</DialogTitle>
+                <DialogDescription>Ajusta los parámetros financieros y reproductivos locales de esta hacienda.</DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-6 py-6">
+                <div className="space-y-4">
+                  <Label className="text-xs font-bold uppercase text-accent">Parámetros de Producción</Label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label>Precio Litro Leche</Label>
+                      <Input name="precioLitroLeche" type="number" defaultValue={configValues.precioLitroLeche} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Precio Kg Carne</Label>
+                      <Input name="precioKgCarne" type="number" defaultValue={configValues.precioKgCarne} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4 pt-4 border-t">
+                  <Label className="text-xs font-bold uppercase text-accent">Parámetros Reproductivos</Label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label>Días Gestación</Label>
+                      <Input name="diasGestacion" type="number" defaultValue={configValues.diasGestacion} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Divisor Índice Vaca</Label>
+                      <Input name="divisorIndiceVaca" type="number" defaultValue={configValues.divisorIndiceVaca} />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4 pt-4 border-t">
+                  <Label className="text-xs font-bold uppercase text-accent">Parámetros Ordeño</Label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1.5">
+                      <Label>Inicio Ordeño (Hr)</Label>
+                      <Input name="iniciarOrdeño" type="number" defaultValue={configValues.iniciarOrdeño} />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Primer Ordeño (Hr)</Label>
+                      <Input name="primerOrdeño" type="number" defaultValue={configValues.primerOrdeño} />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="ghost" onClick={() => setIsConfigOpen(false)}>Cancelar</Button>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Guardando..." : "Guardar Configuración"}
+                </Button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

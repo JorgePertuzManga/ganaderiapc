@@ -189,12 +189,6 @@ export interface UsuarioEmpresa {
 }
 
 export interface FincaConfiguracion {
-  novillaEdadMeses: number;
-  novillaPesoKg: number;
-  machoEdadMeses: number;
-  machoPesoKg: number;
-  categorizarNovillaPor: 'EDAD' | 'PESO' | 'AMBOS';
-  categorizarMachoPor: 'EDAD' | 'PESO' | 'AMBOS';
   precioLitroLeche: number;
   precioKgCarne: number;
   diasGestacion: number;
