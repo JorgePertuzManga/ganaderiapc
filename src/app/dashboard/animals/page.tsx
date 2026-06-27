@@ -23,7 +23,8 @@ import {
   TrendingUp,
   Stamp,
   Info,
-  Trash2
+  Trash2,
+  Edit
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { collection, doc, deleteDoc, query, where, getDocs, limit } from "firebase/firestore";
@@ -243,7 +244,11 @@ export default function AnimalsManagementPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                      <Button variant="ghost" size="icon" className="h-8 w-8"><Info className="w-3.5 h-3.5" /></Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                        <Link href={`/dashboard/animals/${a.id}/edit`}>
+                          <Edit className="w-3.5 h-3.5" />
+                        </Link>
+                      </Button>
                       <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/5" onClick={() => handleDelete(a)}><Trash2 className="w-3.5 h-3.5" /></Button>
                     </div>
                   </TableCell>
@@ -306,7 +311,9 @@ export default function AnimalsManagementPage() {
                 </div>
 
                 <div className="flex justify-end gap-2 pt-1">
-                  <Button variant="outline" size="sm" className="h-9 px-4 font-bold text-primary border-primary/20">Gestionar</Button>
+                  <Button variant="outline" size="sm" className="h-9 px-4 font-bold text-primary border-primary/20" asChild>
+                    <Link href={`/dashboard/animals/${a.id}/edit`}>Gestionar</Link>
+                  </Button>
                 </div>
               </CardContent>
             </Card>
