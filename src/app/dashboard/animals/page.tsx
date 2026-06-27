@@ -38,7 +38,8 @@ import {
   XCircle,
   TrendingUp,
   Stamp,
-  Info
+  Info,
+  Trash2
 } from "lucide-react";
 import { 
   Dialog, 
@@ -71,20 +72,34 @@ export default function AnimalsManagementPage() {
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loadingContext, setLoadingContext] = useState(true);
 
+  const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
+  const isGlobalAdmin = profile?.role === 'Administrator';
+
   useEffect(() => {
     async function findContext() {
-      if (!user?.email || !db) return;
+      if (!user?.email || !db || !profile) {
+        if (!user || (user && profile === null)) setLoadingContext(false);
+        return;
+      }
       try {
-        const q = query(collection(db, "vinculaciones"), where("email", "==", user.email.toLowerCase().trim()), where("activo", "==", true));
+        const email = user.email.toLowerCase().trim();
+        const q = query(collection(db, "vinculaciones"), where("email", "==", email), where("activo", "==", true));
         const snap = await getDocs(q);
+        
         if (!snap.empty) {
           setEmpresaId((snap.docs[0].data() as UsuarioEmpresa).empresaId);
+        } else if (isGlobalAdmin) {
+          // Si es Admin Global y no tiene vinculación, cargamos la primera empresa disponible para poder gestionar
+          const companiesSnap = await getDocs(query(collection(db, "empresas"), limit(1)));
+          if (!companiesSnap.empty) {
+            setEmpresaId(companiesSnap.docs[0].id);
+          }
         }
       } catch (e) { console.error(e); }
       finally { setLoadingContext(false); }
     }
     findContext();
-  }, [user, db]);
+  }, [user, db, profile, isGlobalAdmin]);
 
   // 2. Cargar colecciones necesarias
   const { data: fincasRaw } = useCollection(empresaId ? `empresas/${empresaId}/fincas` : null);
@@ -180,9 +195,9 @@ export default function AnimalsManagementPage() {
   }, [filteredAnimals, currentPage, pageSize]);
 
   // 8. Carga de datos de ubicación dinámicos
-  const { data: potrerosRaw } = useCollection(formData.fincaId ? `empresas/${empresaId}/fincas/${formData.fincaId}/potreros` : null);
-  const { data: lotesRaw } = useCollection(formData.fincaId ? `empresas/${empresaId}/fincas/${formData.fincaId}/lotes` : null);
-  const { data: gruposRaw } = useCollection(formData.fincaId ? `empresas/${empresaId}/fincas/${formData.fincaId}/grupos` : null);
+  const { data: potrerosRaw } = useCollection(formData.fincaId && empresaId ? `empresas/${empresaId}/fincas/${formData.fincaId}/potreros` : null);
+  const { data: lotesRaw } = useCollection(formData.fincaId && empresaId ? `empresas/${empresaId}/fincas/${formData.fincaId}/lotes` : null);
+  const { data: gruposRaw } = useCollection(formData.fincaId && empresaId ? `empresas/${empresaId}/fincas/${formData.fincaId}/grupos` : null);
 
   const potreros = (potrerosRaw as Potrero[])?.filter(p => p.activo) || [];
   const lotes = (lotesRaw as Lote[])?.filter(l => l.activo) || [];
@@ -340,7 +355,7 @@ export default function AnimalsManagementPage() {
               <TableRow>
                 <TableHead className="w-16 text-center text-[10px] font-black uppercase py-4">#</TableHead>
                 <TableHead className="text-[10px] font-black uppercase">Chapa / Nombre</TableHead>
-                <TableHead className="text-[10px] font-black uppercase">Categoría / Sexo</TableHead>
+                <TableHead className="text-[10px) font-black uppercase">Categoría / Sexo</TableHead>
                 <TableHead className="text-[10px] font-black uppercase">Hacienda / Lote</TableHead>
                 <TableHead className="text-[10px] font-black uppercase">Ubicación (Potrero)</TableHead>
                 <TableHead className="text-center text-[10px] font-black uppercase">Hierro</TableHead>
@@ -614,7 +629,7 @@ export default function AnimalsManagementPage() {
                           <SelectValue placeholder="Seleccionar dueño..." />
                         </SelectTrigger>
                         <SelectContent className="max-h-48">
-                          {terceros.filter(t => ['PROPIETARIO', 'VETERINARIO', 'SOCIO'].includes(t.relacion)).map(t => (
+                          {terceros.filter(t => t.activo && ['PROPIETARIO', 'VETERINARIO', 'SOCIO'].includes(t.relacion)).map(t => (
                             <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>
                           ))}
                         </SelectContent>
@@ -627,7 +642,7 @@ export default function AnimalsManagementPage() {
                           <SelectValue placeholder="Seleccionar..." />
                         </SelectTrigger>
                         <SelectContent className="max-h-48">
-                          {terceros.filter(t => ['VETERINARIO', 'MAYORDOMO', 'EMPLEADO'].includes(t.relacion)).map(t => (
+                          {terceros.filter(t => t.activo && ['VETERINARIO', 'MAYORDOMO', 'EMPLEADO', 'ADMINISTRADOR'].includes(t.relacion)).map(t => (
                             <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>
                           ))}
                         </SelectContent>
