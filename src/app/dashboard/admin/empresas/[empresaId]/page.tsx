@@ -12,7 +12,6 @@ import {
   Shield, 
   ArrowLeft,
   Activity,
-  Tags as TagIcon,
   Stamp
 } from "lucide-react";
 import Link from "next/link";
@@ -31,7 +30,7 @@ import { MarquillasTab } from "./components/marquillas-tab";
 export default function EmpresaDetailPage() {
   const { empresaId } = useParams();
   const { user: currentUser } = useUser();
-  const { data: userProfile } = useDoc(currentUser ? `users/${user.uid}` : null);
+  const { data: userProfile } = useDoc(currentUser ? `users/${currentUser.uid}` : null);
   
   const isGlobalAdmin = userProfile?.role === 'Administrator';
 
