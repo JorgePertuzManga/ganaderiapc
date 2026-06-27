@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "Empresa": {
@@ -13,6 +14,32 @@
         "tipoLicencia": { "enum": ["BASICO", "PREMIUM", "EMPRESARIAL"] }
       }
     },
+    "Animal": {
+      "title": "Animal",
+      "description": "Registro individual de cada ejemplar en el hato.",
+      "properties": {
+        "consecutivo": { "type": "number" },
+        "numeroIdentificacion": { "type": "string", "description": "Arete, chapa o marca única." },
+        "nombre": { "type": "string" },
+        "fechaNacimiento": { "type": "string", "format": "date" },
+        "sexo": { "enum": ["MACHO", "HEMBRA"] },
+        "esReproductor": { "type": "boolean" },
+        "categoriaId": { "type": "string" },
+        "colorId": { "type": "string" },
+        "hierroId": { "type": "string" },
+        "fechaEntrada": { "type": "string", "format": "date" },
+        "criadorId": { "type": "string" },
+        "propietarioId": { "type": "string" },
+        "fincaId": { "type": "string" },
+        "potreroId": { "type": "string" },
+        "loteId": { "type": "string" },
+        "grupoId": { "type": "string" },
+        "padreId": { "type": "string" },
+        "madreId": { "type": "string" },
+        "observaciones": { "type": "string" },
+        "activo": { "type": "boolean" }
+      }
+    },
     "ConfiguracionCategoriaEmpresa": {
       "title": "Configuración Categoría Empresa",
       "description": "Límites biométricos personalizados por la empresa que heredan todas sus fincas hijas.",
@@ -24,9 +51,9 @@
         "edadMaximaMeses": { "type": "number" },
         "pesoMinimoKg": { "type": "number" },
         "pesoMaximoKg": { "type": "number" },
-        "activoEnEmpresa": { "type": "boolean", "description": "Permite a la empresa activar o desactivar la categoría en sus operaciones." },
-        "cambioAutomaticoEdad": { "type": "boolean", "description": "Habilita la recategorización automática basada en la edad." },
-        "cambioAutomaticoPeso": { "type": "boolean", "description": "Habilita la recategorización automática basada en el peso." }
+        "activoEnEmpresa": { "type": "boolean" },
+        "cambioAutomaticoEdad": { "type": "boolean" },
+        "cambioAutomaticoPeso": { "type": "boolean" }
       }
     },
     "Finca": {
@@ -44,12 +71,7 @@
       "properties": {
         "codigo": { "type": "number" },
         "nombre": { "type": "string" },
-        "tipo": { "enum": ["LECHE", "ENGORDE", "PASTO DE CORTE", "GESTACIÓN", "VACAS SECAS", "CRÍAS", "PARIDAS", "MACHOS", "OTRO"] },
-        "hectareas": { "type": "number" },
-        "tipografia": { "enum": ["LLANO", "COLINADO", "ONDULADO", "FUERTEMENTE ONDULADO", "SUAVEMENTE ONDULADO", "MONTAÑOSO", "SOBACADO", "FUERTEMENTE SOBACADO"] },
-        "capacidadCarga": { "type": "number" },
-        "cargaActual": { "type": "number" },
-        "estadoCercas": { "enum": ["BUENAS", "MALAS", "REGULARES", "VIEJAS", "NUEVAS", "NO HAY", "EN REPARACIÓN", "FRAUDADAS"] }
+        "cargaActual": { "type": "number" }
       }
     },
     "Lote": {
@@ -58,101 +80,16 @@
       "properties": {
         "codigo": { "type": "number" },
         "nombre": { "type": "string" },
-        "controlDe": { "enum": ["LECHE", "CARNE"] },
-        "activo": { "type": "boolean" },
-        "cargaActual": { "type": "number" },
-        "potrerosAsignados": { "type": "array" }
+        "cargaActual": { "type": "number" }
       }
     },
     "Grupo": {
       "title": "Grupo",
-      "description": "Subdivisión especializada para manejo de animales, vinculada a lotes y potreros.",
+      "description": "Subdivisión especializada para manejo de animales.",
       "properties": {
         "codigo": { "type": "number" },
         "nombre": { "type": "string" },
-        "proposito": { "type": "string" },
-        "cargaActual": { "type": "number" },
-        "activo": { "type": "boolean" },
-        "lotesAsignados": { "type": "array" },
-        "potrerosAsignados": { "type": "array" }
-      }
-    },
-    "Categoria": {
-      "title": "Categoría Animal",
-      "description": "Catálogo global para la clasificación biométrica y productiva de los animales.",
-      "properties": {
-        "abreviatura": { "type": "string" },
-        "nombre": { "type": "string" },
-        "sexo": { "enum": ["MACHO", "HEMBRA", "AMBOS"] },
-        "edadMinimaMeses": { "type": "number" },
-        "edadMaximaMeses": { "type": "number" },
-        "pesoMinimoKg": { "type": "number" },
-        "pesoMaximoKg": { "type": "number" },
-        "proposito": { "enum": ["LECHE", "CARNE", "DOBLE PROPÓSITO"] },
-        "activo": { "type": "boolean" },
-        "orden": { "type": "number" }
-      }
-    },
-    "Raza": {
-      "title": "Raza y Genética",
-      "description": "Catálogo global de razas y parámetros genéticos por especie.",
-      "properties": {
-        "nombre": { "type": "string" },
-        "especie": { "enum": ["BOVINO", "OVINO", "PORCINO", "CAPRINO", "EQUINO", "AVÍCOLA", "OTRO"] },
-        "proposito": { "enum": ["LECHE", "CARNE", "DOBLE PROPÓSITO", "TRABAJO", "COMPAÑÍA", "OTRO"] },
-        "origen": { "type": "string" },
-        "pesoPromedio": { "type": "number" },
-        "fertilidad": { "enum": ["ALTA", "MEDIA", "BAJA"] },
-        "temperamento": { "enum": ["DOCIL", "NORMAL", "AGRESIVO"] },
-        "activo": { "type": "boolean" },
-        "esSistema": { "type": "boolean" }
-      }
-    },
-    "Color": {
-      "title": "Color y Pelaje",
-      "description": "Catálogo global de descripciones físicas de los animales.",
-      "properties": {
-        "nombre": { "type": "string" },
-        "nombreNormalizado": { "type": "string" },
-        "codigoHex": { "type": "string" },
-        "categoria": { "enum": ["CLARO", "OSCURO", "ROJIZO", "AMARILLO", "VERDE", "AZUL", "MARRON", "GRIS", "OTRO"] },
-        "activo": { "type": "boolean" },
-        "esSistema": { "type": "boolean" }
-      }
-    },
-    "Diagnostico": {
-      "title": "Diagnóstico Clínico",
-      "description": "Catálogo global de hallazgos sanitarios y reproductivos.",
-      "properties": {
-        "codigo": { "type": "string" },
-        "descripcion": { "type": "string" },
-        "categoria": { "enum": ["GESTACIÓN", "REPRODUCTIVO", "SANITARIO", "PATOLOGÍA", "QUIRÚRGICO", "OTRO"] },
-        "tipo": { "enum": ["NORMAL", "ANORMAL", "PATOLOGÍA", "LESIÓN", "INFECCIÓN"] },
-        "requiereTratamiento": { "type": "boolean" },
-        "gravedad": { "enum": ["BAJA", "MEDIA", "ALTA", "CRÍTICA"] },
-        "activo": { "type": "boolean" },
-        "esSistema": { "type": "boolean" }
-      }
-    },
-    "Tercero": {
-      "title": "Tercero",
-      "description": "Personas o sociedades relacionadas con la empresa.",
-      "properties": {
-        "interno": { "type": "number" },
-        "identificacion": { "type": "string" },
-        "nombreCompleto": { "type": "string" },
-        "relacion": { "enum": ["PROPIETARIO", "SOCIO", "VETERINARIO", "ADMINISTRADOR", "MAYORDOMO", "PROVEEDOR", "CLIENTE", "EMPLEADO", "OTRO"] }
-      }
-    },
-    "Marquilla": {
-      "title": "Marquilla",
-      "description": "Marcas o hierros de identificación de animales vinculados a propietarios o especialistas.",
-      "properties": {
-        "terceroId": { "type": "string", "description": "ID del tercero dueño de la marca" },
-        "iniciales": { "type": "string", "description": "Iniciales que componen el hierro" },
-        "descripcion": { "type": "string", "description": "Descripción visual de la marca" },
-        "fotoUrl": { "type": "string", "description": "URL de la imagen del hierro en Cloudinary" },
-        "activo": { "type": "boolean" }
+        "cargaActual": { "type": "number" }
       }
     }
   },
@@ -164,37 +101,13 @@
       "schema": "#/backend/entities/Categoria",
       "description": "Catálogo global de categorías de hato."
     },
-    "/razas": {
-      "schema": "#/backend/entities/Raza",
-      "description": "Catálogo global de razas y genética."
-    },
-    "/colores": {
-      "schema": "#/backend/entities/Color",
-      "description": "Catálogo global de colores y pelajes."
-    },
-    "/diagnosticos": {
-      "schema": "#/backend/entities/Diagnostico",
-      "description": "Catálogo global de diagnósticos clínicos."
-    },
-    "/empresas/{empresaId}/configuraciones_categorias": {
-      "schema": "#/backend/entities/ConfiguracionCategoriaEmpresa",
-      "description": "Subcolección para almacenar las reglas biométricas customizadas de la empresa."
-    },
-    "/empresas/{empresaId}/marquillas": {
-      "schema": "#/backend/entities/Marquilla",
-      "description": "Catálogo de marquillas (hierros) de la empresa."
+    "/empresas/{empresaId}/animales": {
+      "schema": "#/backend/entities/Animal",
+      "description": "Inventario animal centralizado de la empresa."
     },
     "/empresas/{empresaId}/fincas/{fincaId}/potreros": {
       "schema": "#/backend/entities/Potrero",
       "description": "Potreros de la finca."
-    },
-    "/empresas/{empresaId}/fincas/{fincaId}/lotes": {
-      "schema": "#/backend/entities/Lote",
-      "description": "Lotes de hato."
-    },
-    "/empresas/{empresaId}/fincas/{fincaId}/grupos": {
-      "schema": "#/backend/entities/Grupo",
-      "description": "Grupos especializados de la finca vinculados a lotes y potreros."
     }
   }
 }

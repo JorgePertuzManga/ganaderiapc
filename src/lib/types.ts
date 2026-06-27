@@ -1,3 +1,4 @@
+
 import { Timestamp } from 'firebase/firestore';
 
 export type GlobalRole = 'Administrator' | 'Businessman' | 'Rancher' | 'Employee';
@@ -31,6 +32,43 @@ export interface Empresa {
   maxUsuarios: number;
   maxAnimales: number;
   fechaVencimiento: string | Timestamp;
+}
+
+export interface Animal {
+  id?: string;
+  consecutivo: number;
+  numeroIdentificacion?: string;
+  nombre?: string;
+  fechaNacimiento: string | Timestamp;
+  sexo: 'MACHO' | 'HEMBRA';
+  esReproductor: boolean;
+  categoriaId: string;
+  categoriaNombre?: string;
+  categoriaAbreviatura?: string;
+  colorId: string;
+  colorNombre?: string;
+  hierroId?: string;
+  hierroIniciales?: string;
+  fechaEntrada: string | Timestamp;
+  criadorId?: string;
+  criadorNombre?: string;
+  propietarioId: string;
+  propietarioNombre?: string;
+  fincaId: string;
+  fincaNombre?: string;
+  potreroId?: string;
+  potreroNombre?: string;
+  loteId?: string;
+  loteNombre?: string;
+  grupoId?: string;
+  grupoNombre?: string;
+  padreId?: string;
+  madreId?: string;
+  observaciones?: string;
+  activo: boolean;
+  fechaRegistro: string | Timestamp;
+  ultimaActualizacion: string | Timestamp;
+  empresaId: string;
 }
 
 export interface ConfiguracionCategoriaEmpresa {
@@ -102,19 +140,16 @@ export interface NominaRegistro {
   estado: 'BORRADOR' | 'APROBADO' | 'PAGADO';
   salarioBasico: number;
   diasTrabajados: number;
-  
   ingresos: {
     sueldoDevengado: number;
     auxilioTransporte: number;
     otrosIngresos: number;
   };
-  
   deducciones: {
     saludEmpleado: number;
     pensionEmpleado: number;
     otrosDescuentos: number;
   };
-  
   costoPatronal: {
     seguridadSocial: {
       saludPatron: number;
@@ -133,7 +168,6 @@ export interface NominaRegistro {
       vacaciones: number;
     };
   };
-  
   netoPagar: number;
   costoTotalEmpresa: number;
   configSnapshot?: GlobalConfig;
@@ -152,7 +186,7 @@ export interface NominaNovedad {
   tipo: NovedadTipo;
   subtipo: string;
   fechaInicio: string;
-  cantidad: number; // Días u Horas
+  cantidad: number;
   montoCalculado: number;
   impacto: 'SUMA' | 'RESTA';
   estado: 'PENDIENTE' | 'APLICADA';
@@ -357,7 +391,7 @@ export type GravedadDiagnostico = 'BAJA' | 'MEDIA' | 'ALTA' | 'CRÍTICA';
 
 export interface Diagnostico {
   id?: string;
-  diagnosticoId?: string; // Para compatibilidad
+  diagnosticoId?: string;
   codigoInterno?: number;
   codigo: string;
   descripcion: string;
@@ -381,7 +415,7 @@ export type DificultadParto = 'BAJA' | 'MEDIA' | 'ALTA';
 
 export interface Raza {
   id?: string;
-  razaId?: string; // Para compatibilidad
+  razaId?: string;
   nombre: string;
   nombreNormalizado: string;
   especie: EspecieRaza;
