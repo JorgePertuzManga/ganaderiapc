@@ -17,7 +17,8 @@ import {
   ConfiguracionCategoriaEmpresa,
   UsuarioEmpresa,
   TipoOferta,
-  AnimalOfertado
+  AnimalOfertado,
+  CategoriaColor
 } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,9 @@ import {
   ArrowLeft,
   Download,
   Save,
-  Trash2
+  Trash2,
+  Palette,
+  Plus
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,6 +59,7 @@ import { format, differenceInYears, differenceInMonths, differenceInDays, parseI
 import Image from "next/image";
 import { compressImage } from "@/lib/image-compression";
 import { uploadAnimalPhoto } from "@/app/actions/animal-actions";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 
 const INITIAL_FORM_STATE = {
   fincaId: "",
@@ -80,6 +84,8 @@ const INITIAL_FORM_STATE = {
   tipoOferta: "VENTA" as TipoOferta,
 };
 
+const COLOR_CATEGORIES: CategoriaColor[] = ['CLARO', 'OSCURO', 'ROJIZO', 'AMARILLO', 'VERDE', 'AZUL', 'MARRON', 'GRIS', 'OTRO'];
+
 export default function CreateAnimalPage() {
   const router = useRouter();
   const { user } = useUser();
@@ -89,6 +95,11 @@ export default function CreateAnimalPage() {
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loadingContext, setLoadingContext] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Estados para creación rápida de color
+  const [isCreateColorOpen, setIsCreateColorOpen] = useState(false);
+  const [newColorHex, setNewColorHex] = useState("#FFFFFF");
+  const [savingColor, setSavingColor] = useState(false);
 
   const { data: profile } = useDoc(user ? `users/${user.uid}` : null);
   const isGlobalAdmin = profile?.role === 'Administrator';
@@ -301,6 +312,40 @@ export default function CreateAnimalPage() {
     }
   };
 
+  const handleQuickCreateColor = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!user) return;
+    setSavingColor(true);
+    const form = e.currentTarget;
+    const formDataObj = new FormData(form);
+    const nombre = (formDataObj.get("colorName") as string).toUpperCase();
+
+    const payload = {
+      nombre,
+      nombreNormalizado: nombre.toLowerCase().trim(),
+      categoria: formDataObj.get("colorCategory") as CategoriaColor,
+      descripcion: "Creado desde ficha de animal",
+      codigoHex: newColorHex,
+      activo: true,
+      esSistema: isGlobalAdmin,
+      creadoPor: user.uid,
+      creadoPorEmail: user.email,
+      fechaCreacion: serverTimestamp(),
+      ultimaActualizacion: serverTimestamp(),
+    };
+
+    try {
+      const docRef = await addDoc(collection(db, "colores"), payload);
+      toast({ title: "Color Registrado" });
+      setFormData(prev => ({ ...prev, colorId: docRef.id }));
+      setIsCreateColorOpen(false);
+    } catch (err) {
+      toast({ variant: "destructive", title: "Error", description: "No se pudo crear el color." });
+    } finally {
+      setSavingColor(false);
+    }
+  };
+
   if (loadingContext) {
     return (
       <div className="flex flex-col items-center justify-center h-screen gap-4">
@@ -432,7 +477,19 @@ export default function CreateAnimalPage() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase text-muted-foreground">Color / Pelaje</Label>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Color / Pelaje</Label>
+                    <Button 
+                      type="button" 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-5 w-5 hover:bg-primary/10 text-primary"
+                      onClick={() => setIsCreateColorOpen(true)}
+                      title="Crear nuevo color"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                    </Button>
+                  </div>
                   <Select value={formData.colorId} onValueChange={v => setFormData({...formData, colorId: v})}>
                     <SelectTrigger className="h-11">
                       <SelectValue placeholder="Seleccione..." />
@@ -613,6 +670,62 @@ export default function CreateAnimalPage() {
           </Card>
         </div>
       </form>
+
+      {/* DIALOGO CREACIÓN RÁPIDA DE COLOR */}
+      <Dialog open={isCreateColorOpen} onOpenChange={setIsCreateColorOpen}>
+        <DialogContent className="sm:max-w-[400px]">
+          <form onSubmit={handleQuickCreateColor}>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-xl font-headline">
+                <Palette className="w-5 h-5 text-primary" />
+                Registrar Nuevo Pelaje
+              </DialogTitle>
+              <DialogDescription>Añade un color personalizado al catálogo global.</DialogDescription>
+            </DialogHeader>
+
+            <div className="grid gap-6 py-6">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] uppercase font-black">Nombre del Color</Label>
+                <Input name="colorName" required placeholder="Ej: BARCINO" className="font-bold uppercase" />
+              </div>
+              
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black">Categoría</Label>
+                  <Select name="colorCategory" defaultValue="OTRO">
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {COLOR_CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] uppercase font-black">Muestra HEX</Label>
+                  <div className="flex gap-2">
+                    <div className="relative w-10 h-10 overflow-hidden rounded-lg border shadow-inner shrink-0">
+                      <input 
+                        type="color" 
+                        className="absolute inset-[-5px] w-[150%] h-[150%] cursor-pointer"
+                        value={newColorHex}
+                        onChange={(e) => setNewColorHex(e.target.value.toUpperCase())}
+                      />
+                    </div>
+                    <Input value={newColorHex} readOnly className="font-data font-bold text-xs uppercase" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={() => setIsCreateColorOpen(false)}>Cancelar</Button>
+              <Button type="submit" className="bg-primary font-bold px-8" disabled={savingColor}>
+                {savingColor ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
+                Guardar Color
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
