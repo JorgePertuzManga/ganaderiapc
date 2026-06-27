@@ -123,7 +123,7 @@ export default function AnimalsManagementPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [formData, setFormData] = useState({
+  const initialFormState = {
     fincaId: "",
     numeroIdentificacion: "",
     nombre: "",
@@ -142,7 +142,13 @@ export default function AnimalsManagementPage() {
     padreId: "",
     madreId: "",
     observaciones: ""
-  });
+  };
+
+  const [formData, setFormData] = useState(initialFormState);
+
+  const resetForm = () => {
+    setFormData(initialFormState);
+  };
 
   const availableCategories = useMemo(() => {
     const globalCats = (globalCatsRaw as CategoriaAnimal[]) || [];
@@ -270,7 +276,7 @@ export default function AnimalsManagementPage() {
 
       toast({ title: "Animal Registrado", description: `El ejemplar #${nextConsecutivo} ha sido ingresado al hato.` });
       setIsCreateOpen(false);
-      setFormData(prev => ({ ...prev, numeroIdentificacion: "", nombre: "", esReproductor: false }));
+      resetForm();
     } catch (err) {
       console.error("Error al guardar animal:", err);
       toast({ variant: "destructive", title: "Error al registrar", description: "Ocurrió un error al procesar las fechas o guardar en la nube." });
@@ -314,7 +320,7 @@ export default function AnimalsManagementPage() {
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={() => setIsCreateOpen(true)} className="bg-primary hover:bg-secondary text-white font-bold gap-2 h-11 px-8 rounded-xl shadow-lg">
+          <Button onClick={() => { resetForm(); setIsCreateOpen(true); }} className="bg-primary hover:bg-secondary text-white font-bold gap-2 h-11 px-8 rounded-xl shadow-lg">
             <Plus className="w-5 h-5" /> Nuevo Animal
           </Button>
         </div>
@@ -362,7 +368,7 @@ export default function AnimalsManagementPage() {
                         {a.numeroIdentificacion || '---'} 
                         {a.esReproductor && <Badge variant="secondary" className="h-4 px-1.5 text-[8px] bg-accent/20 text-accent-foreground">R</Badge>}
                       </div>
-                      <span className="text-[10px] font-bold text-muted-foreground uppercase">{a.nombre || '(Sin Nombre)'}</span>
+                      <div className="text-[10px] font-bold text-muted-foreground uppercase">{a.nombre || '(Sin Nombre)'}</div>
                     </div>
                   </TableCell>
                   <TableCell>
@@ -370,24 +376,24 @@ export default function AnimalsManagementPage() {
                       <Badge variant="outline" className="w-fit text-[9px] font-black h-4 px-1.5 border-primary/20 text-primary bg-primary/5">
                         {a.categoriaAbreviatura}
                       </Badge>
-                      <span className={cn(
+                      <div className={cn(
                         "text-[9px] font-black tracking-tighter uppercase px-1.5 rounded-full w-fit",
                         a.sexo === 'MACHO' ? 'bg-blue-50 text-blue-600' : 'bg-pink-50 text-pink-600'
                       )}>
                         {a.sexo}
-                      </span>
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-col">
-                      <span className="text-xs font-bold text-foreground truncate max-w-[120px]">{a.fincaNombre}</span>
-                      <span className="text-[10px] text-muted-foreground font-medium italic">{a.loteNombre || 'Sin Lote'}</span>
+                      <div className="text-xs font-bold text-foreground truncate max-w-[120px]">{a.fincaNombre}</div>
+                      <div className="text-[10px] text-muted-foreground font-medium italic">{a.loteNombre || 'Sin Lote'}</div>
                     </div>
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Layers className="w-3.5 h-3.5 text-secondary" />
-                      <span className="text-xs font-medium text-foreground">{a.potreroNombre || 'No asignado'}</span>
+                      <div className="text-xs font-medium text-foreground">{a.potreroNombre || 'No asignado'}</div>
                     </div>
                   </TableCell>
                   <TableCell className="text-center">
@@ -411,7 +417,7 @@ export default function AnimalsManagementPage() {
                   <TableCell colSpan={7} className="h-48 text-center text-muted-foreground italic">
                     <div className="flex flex-col items-center gap-2">
                       <Cow className="w-12 h-12 opacity-10" />
-                      <p>No se encontraron animales registrados.</p>
+                      <div>No se encontraron animales registrados.</div>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -437,7 +443,7 @@ export default function AnimalsManagementPage() {
                         {a.numeroIdentificacion || 'S/N'}
                         {a.esReproductor && <Badge className="bg-accent h-4 text-[8px]">REP</Badge>}
                       </div>
-                      <p className="text-[10px] uppercase font-black text-muted-foreground">{a.nombre || 'Sin nombre'}</p>
+                      <div className="text-[10px] uppercase font-black text-muted-foreground">{a.nombre || 'Sin nombre'}</div>
                     </div>
                   </div>
                   <Badge variant="outline" className="text-[9px] font-black border-primary/20 bg-primary/5 text-primary">
@@ -447,14 +453,14 @@ export default function AnimalsManagementPage() {
 
                 <div className="grid grid-cols-2 gap-4 py-3 border-y border-dashed border-muted-foreground/20">
                   <div className="space-y-0.5">
-                    <p className="text-[9px] font-black uppercase text-muted-foreground">Ubicación</p>
-                    <p className="text-xs font-bold truncate">{a.fincaNombre}</p>
-                    <p className="text-[10px] text-muted-foreground italic">{a.potreroNombre || 'Sin potrero'}</p>
+                    <div className="text-[9px] font-black uppercase text-muted-foreground">Ubicación</div>
+                    <div className="text-xs font-bold truncate">{a.fincaNombre}</div>
+                    <div className="text-[10px] text-muted-foreground italic">{a.potreroNombre || 'Sin potrero'}</div>
                   </div>
                   <div className="text-right space-y-0.5">
-                    <p className="text-[9px] font-black uppercase text-muted-foreground">Propietario</p>
-                    <p className="text-xs font-bold truncate">{a.propietarioNombre}</p>
-                    <p className="text-[10px] font-data font-bold text-accent">{a.hierroIniciales || 'Sin hierro'}</p>
+                    <div className="text-[9px] font-black uppercase text-muted-foreground">Propietario</div>
+                    <div className="text-xs font-bold truncate">{a.propietarioNombre}</div>
+                    <div className="text-[10px] font-data font-bold text-accent">{a.hierroIniciales || 'Sin hierro'}</div>
                   </div>
                 </div>
 
@@ -604,9 +610,9 @@ export default function AnimalsManagementPage() {
 
               <div className="lg:col-span-5 space-y-6">
                 <div className="space-y-4">
-                  <p className="text-[10px] font-black uppercase text-secondary flex items-center gap-2 border-b pb-1">
+                  <div className="text-[10px] font-black uppercase text-secondary flex items-center gap-2 border-b pb-1">
                     <User className="w-3.5 h-3.5" /> Responsables y Propiedad
-                  </p>
+                  </div>
                   <div className="space-y-3">
                     <div className="space-y-1.5">
                       <Label className="text-[9px] font-bold">Propietario Legal</Label>
@@ -638,9 +644,9 @@ export default function AnimalsManagementPage() {
                 </div>
 
                 <div className="space-y-4">
-                  <p className="text-[10px] font-black uppercase text-primary flex items-center gap-2 border-b pb-1">
+                  <div className="text-[10px] font-black uppercase text-primary flex items-center gap-2 border-b pb-1">
                     <MapPin className="w-3.5 h-3.5" /> Ubicación en Finca
-                  </p>
+                  </div>
                   <div className="space-y-3">
                     <div className="space-y-1.5">
                       <Label className="text-[9px] font-bold">Seleccionar Hacienda</Label>
@@ -685,9 +691,9 @@ export default function AnimalsManagementPage() {
                 </div>
 
                 <div className="space-y-4">
-                  <p className="text-[10px] font-black uppercase text-accent flex items-center gap-2 border-b pb-1">
+                  <div className="text-[10px] font-black uppercase text-accent flex items-center gap-2 border-b pb-1">
                     <History className="w-3.5 h-3.5" /> Linaje / Progenitores
-                  </p>
+                  </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5"><Label className="text-[9px] font-bold">Padre (Chapa)</Label><Input value={formData.padreId} onChange={e => setFormData({...formData, padreId: e.target.value.toUpperCase()})} placeholder="Ej: 001" className="h-9" /></div>
                     <div className="space-y-1.5"><Label className="text-[9px] font-bold">Madre (Chapa)</Label><Input value={formData.madreId} onChange={e => setFormData({...formData, madreId: e.target.value.toUpperCase()})} placeholder="Ej: V-45" className="h-9" /></div>
