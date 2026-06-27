@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -51,7 +52,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { collection, doc, updateDoc, serverTimestamp, Timestamp, increment, query, where, getDocs, limit, setDoc, deleteDoc } from "firebase/firestore";
+import { collection, doc, updateDoc, serverTimestamp, Timestamp, increment, query, where, getDocs, limit, setDoc, deleteDoc, addDoc } from "firebase/firestore";
 import { cn } from "@/lib/utils";
 import { format, differenceInYears, differenceInMonths, differenceInDays, parseISO } from "date-fns";
 import Image from "next/image";
@@ -357,7 +358,8 @@ export default function EditAnimalPage() {
     e.preventDefault();
     if (!user) return;
     setSavingColor(true);
-    const formDataObj = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const formDataObj = new FormData(form);
     const nombre = (formDataObj.get("colorName") as string).toUpperCase();
 
     const payload = {
@@ -379,8 +381,9 @@ export default function EditAnimalPage() {
       toast({ title: "Color Registrado" });
       setFormData((prev: any) => ({ ...prev, colorId: docRef.id }));
       setIsCreateColorOpen(false);
-    } catch (err) {
-      toast({ variant: "destructive", title: "Error", description: "No se pudo crear el color." });
+    } catch (err: any) {
+      console.error("Error creating color:", err);
+      toast({ variant: "destructive", title: "Error", description: "No se pudo crear el color. Verifica tus permisos en el catálogo." });
     } finally {
       setSavingColor(false);
     }
@@ -432,7 +435,6 @@ export default function EditAnimalPage() {
             </CardHeader>
             <CardContent className="pt-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {/* Fotos Existentes */}
                 {existingPhotos.map((url, i) => (
                   <div key={`exist-${i}`} className="relative aspect-square rounded-2xl border overflow-hidden group shadow-sm">
                     <Image src={url} alt={`animal ${i}`} fill className="object-cover" />
@@ -445,7 +447,6 @@ export default function EditAnimalPage() {
                     </button>
                   </div>
                 ))}
-                {/* Fotos Nuevas (Temp) */}
                 {tempPhotos.map((photo, i) => (
                   <div key={`temp-${i}`} className="relative aspect-square rounded-2xl border-2 border-accent/40 overflow-hidden group shadow-sm">
                     <Image src={photo.preview} alt={`preview ${i}`} fill className="object-cover" />
@@ -534,15 +535,18 @@ export default function EditAnimalPage() {
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">Color / Pelaje</Label>
-                    <Button 
-                      type="button" 
-                      variant="ghost" 
-                      size="icon" 
-                      className="h-5 w-5 hover:bg-primary/10 text-primary"
-                      onClick={() => setIsCreateColorOpen(true)}
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </Button>
+                    {(isGlobalAdmin || isBusinessman || isOperator) && (
+                      <Button 
+                        type="button" 
+                        variant="ghost" 
+                        size="icon" 
+                        className="h-5 w-5 hover:bg-primary/10 text-primary"
+                        onClick={() => setIsCreateColorOpen(true)}
+                        title="Crear nuevo color"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
                   </div>
                   <Select value={formData.colorId} onValueChange={v => setFormData({...formData, colorId: v})}>
                     <SelectTrigger className="h-11">
