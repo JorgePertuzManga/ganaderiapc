@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -24,7 +23,8 @@ import {
   Stamp,
   Trash2,
   Edit,
-  AlertTriangle
+  AlertTriangle,
+  Info
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { 
@@ -53,6 +53,7 @@ import {
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
+import { deleteAnimalPhotos } from "@/app/actions/animal-actions";
 
 export default function AnimalsManagementPage() {
   const { user } = useUser();
@@ -135,18 +136,27 @@ export default function AnimalsManagementPage() {
     
     setIsDeleting(true);
     try {
+      // 1. ELIMINAR FOTOS DE CLOUDINARY PRIMERO
+      if (animalToDelete.fotos && animalToDelete.fotos.length > 0) {
+        const photoCleanup = await deleteAnimalPhotos(animalToDelete.fotos);
+        if (!photoCleanup.success) {
+          console.warn("Advertencia: No se pudieron borrar algunas fotos de Cloudinary:", photoCleanup.error);
+        }
+      }
+
+      // 2. PROCEDER CON EL BORRADO EN FIRESTORE (BATCH)
       const batch = writeBatch(db);
       const UGG_VAL = 1;
 
-      // 1. Eliminar documento del animal
+      // Eliminar documento del animal
       batch.delete(doc(db, `empresas/${empresaId}/animales`, animalToDelete.id!));
 
-      // 2. Si estaba en oferta, eliminar del marketplace
+      // Si estaba en oferta, eliminar del marketplace
       if (animalToDelete.enOferta) {
         batch.delete(doc(db, "animalesOfertados", animalToDelete.id!));
       }
 
-      // 3. Revertir cargas (U.G.G) en las ubicaciones
+      // Revertir cargas (U.G.G) en las ubicaciones
       if (animalToDelete.potreroId) {
         batch.update(doc(db, `empresas/${empresaId}/fincas/${animalToDelete.fincaId}/potreros`, animalToDelete.potreroId), {
           cargaActual: increment(-UGG_VAL)
@@ -167,7 +177,7 @@ export default function AnimalsManagementPage() {
       
       toast({ 
         title: "Ejemplar Eliminado", 
-        description: `El animal #${animalToDelete.consecutivo} ha sido removido y sus métricas de carga actualizadas.` 
+        description: `El animal #${animalToDelete.consecutivo} y sus fotos han sido removidos.` 
       });
       
       setIsDeleteAlertOpen(false);
@@ -370,7 +380,7 @@ export default function AnimalsManagementPage() {
                   </Badge>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4 py-3 border-y border-dashed border-muted-foreground/20">
+                <div className="grid grid-cols-2 gap-4 py-3 border-y border-muted-foreground/20 border-dashed">
                   <div className="space-y-0.5">
                     <div className="text-[9px] font-black uppercase text-muted-foreground">Ubicación</div>
                     <div className="text-xs font-bold truncate">{a.fincaNombre}</div>
@@ -420,7 +430,8 @@ export default function AnimalsManagementPage() {
               Estás a punto de eliminar al animal <span className="font-bold text-primary">#{animalToDelete?.consecutivo} {animalToDelete?.nombre}</span>. 
               Esta acción es irreversible y realizará lo siguiente:
               <ul className="list-disc pl-5 mt-3 space-y-1 font-medium">
-                <li>Eliminará la ficha técnica del inventario.</li>
+                <li><span className="text-primary font-bold">Eliminará físicamente las fotos</span> de Cloudinary.</li>
+                <li>Eliminará la ficha técnica del inventario privado.</li>
                 <li>Dará de baja la publicación en el marketplace si existía.</li>
                 <li><span className="text-primary">Actualizará las métricas de carga (U.G.G)</span> en potreros, lotes y grupos vinculados.</li>
               </ul>
@@ -439,10 +450,10 @@ export default function AnimalsManagementPage() {
               {isDeleting ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Procesando...
+                  Limpiando Datos...
                 </>
               ) : (
-                "Sí, Eliminar Registro"
+                "Sí, Eliminar Todo"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
