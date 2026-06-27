@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
@@ -730,7 +729,7 @@ export default function EditAnimalPage() {
 
       {/* DIALOGO CREACIÓN RÁPIDA DE COLOR */}
       <Dialog open={isCreateColorOpen} onOpenChange={setIsCreateColorOpen}>
-        <DialogContent className="sm:max-w-[400px]">
+        <DialogContent className="sm:max-w-[400px]" onInteractOutside={(e) => e.preventDefault()}>
           <form onSubmit={handleQuickCreateColor}>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2 text-xl font-headline">
