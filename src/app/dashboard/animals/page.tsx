@@ -68,7 +68,6 @@ export default function AnimalsManagementPage() {
   const db = useFirestore();
   const { toast } = useToast();
   
-  // 1. Cargar contexto de empresa
   const [empresaId, setEmpresaId] = useState<string | null>(null);
   const [loadingContext, setLoadingContext] = useState(true);
 
@@ -87,21 +86,22 @@ export default function AnimalsManagementPage() {
         const snap = await getDocs(q);
         
         if (!snap.empty) {
-          setEmpresaId((snap.docs[0].data() as UsuarioEmpresa).empresaId);
+          const vinculacion = snap.docs[0].data() as UsuarioEmpresa;
+          setEmpresaId(vinculacion.empresaId);
         } else if (isGlobalAdmin) {
-          // Si es Admin Global y no tiene vinculación, cargamos la primera empresa disponible para poder gestionar
           const companiesSnap = await getDocs(query(collection(db, "empresas"), limit(1)));
           if (!companiesSnap.empty) {
             setEmpresaId(companiesSnap.docs[0].id);
           }
         }
-      } catch (e) { console.error(e); }
+      } catch (e) { 
+        console.error("Error al detectar contexto de empresa:", e); 
+      }
       finally { setLoadingContext(false); }
     }
     findContext();
   }, [user, db, profile, isGlobalAdmin]);
 
-  // 2. Cargar colecciones necesarias
   const { data: fincasRaw } = useCollection(empresaId ? `empresas/${empresaId}/fincas` : null);
   const { data: animalesRaw, loading: loadingAnimals } = useCollection(empresaId ? `empresas/${empresaId}/animales` : null);
   const { data: tercerosRaw } = useCollection(empresaId ? `empresas/${empresaId}/terceros` : null);
@@ -116,7 +116,6 @@ export default function AnimalsManagementPage() {
   const marquillas = (marquillasRaw as Marquilla[]) || [];
   const colores = (coloresRaw as Color[]) || [];
 
-  // 3. Estado de la vista
   const [activeFincaId, setActiveFincaId] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -124,7 +123,6 @@ export default function AnimalsManagementPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // 4. Formulario de creación
   const [formData, setFormData] = useState({
     fincaId: "",
     numeroIdentificacion: "",
@@ -146,38 +144,33 @@ export default function AnimalsManagementPage() {
     observaciones: ""
   });
 
-  // 5. Lógica de categorías filtradas
   const availableCategories = useMemo(() => {
     const globalCats = (globalCatsRaw as CategoriaAnimal[]) || [];
     const customConfigs = (customCatsRaw as ConfiguracionCategoriaEmpresa[]) || [];
 
     return globalCats
       .filter(gc => {
-        // Filtrar por sexo
         const sexMatch = gc.sexo === formData.sexo || gc.sexo === 'AMBOS';
         if (!sexMatch) return false;
 
-        // Respetar personalización de empresa
         const config = customConfigs.find(c => c.categoriaGlobalId === gc.id);
         if (config) return config.activoEnEmpresa;
         
-        return gc.activo; // Si no hay config, usar estado global
+        return gc.activo;
       })
       .sort((a, b) => (a.orden || 0) - (b.orden || 0));
   }, [globalCatsRaw, customCatsRaw, formData.sexo]);
 
-  // 6. Cálculos de edad
   const ageInfo = useMemo(() => {
     const birth = new Date(formData.fechaNacimiento);
     const now = new Date();
     if (isNaN(birth.getTime())) return "Fecha inválida";
     const years = differenceInYears(now, birth);
     const months = differenceInMonths(now, birth) % 12;
-    const days = differenceInDays(now, birth) % 30; // Aproximación
+    const days = differenceInDays(now, birth) % 30;
     return `${years}a, ${months}m, ${days}d`;
   }, [formData.fechaNacimiento]);
 
-  // 7. Filtrado de listado
   const filteredAnimals = useMemo(() => {
     return animales.filter(a => {
       const matchesSearch = 
@@ -194,7 +187,6 @@ export default function AnimalsManagementPage() {
     return filteredAnimals.slice(start, start + pageSize);
   }, [filteredAnimals, currentPage, pageSize]);
 
-  // 8. Carga de datos de ubicación dinámicos
   const { data: potrerosRaw } = useCollection(formData.fincaId && empresaId ? `empresas/${empresaId}/fincas/${formData.fincaId}/potreros` : null);
   const { data: lotesRaw } = useCollection(formData.fincaId && empresaId ? `empresas/${empresaId}/fincas/${formData.fincaId}/lotes` : null);
   const { data: gruposRaw } = useCollection(formData.fincaId && empresaId ? `empresas/${empresaId}/fincas/${formData.fincaId}/grupos` : null);
@@ -203,17 +195,17 @@ export default function AnimalsManagementPage() {
   const lotes = (lotesRaw as Lote[])?.filter(l => l.activo) || [];
   const grupos = (gruposRaw as Grupo[])?.filter(g => g.activo) || [];
 
-  // 9. Manejo de guardado
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!empresaId || !formData.fincaId) return;
+    if (!empresaId || !formData.fincaId) {
+      toast({ variant: "destructive", title: "Datos incompletos", description: "Debes seleccionar una hacienda de destino." });
+      return;
+    }
     setSaving(true);
 
     try {
-      // Obtener el siguiente consecutivo
       const nextConsecutivo = animales.length > 0 ? Math.max(...animales.map(a => a.consecutivo)) + 1 : 1;
 
-      // Obtener nombres de referencias para desnormalización (facilidad de lectura)
       const selectedFinca = fincas.find(f => f.id === formData.fincaId);
       const selectedCat = availableCategories.find(c => c.id === formData.categoriaId);
       const selectedColor = colores.find(c => c.id === formData.colorId);
@@ -224,11 +216,14 @@ export default function AnimalsManagementPage() {
       const selectedLote = lotes.find(l => l.id === formData.loteId);
       const selectedGrupo = grupos.find(g => g.id === formData.grupoId);
 
+      const safeBirthDate = formData.fechaNacimiento ? new Date(formData.fechaNacimiento + 'T12:00:00') : new Date();
+      const safeEntryDate = formData.fechaEntrada ? new Date(formData.fechaEntrada + 'T12:00:00') : new Date();
+
       const payload: Omit<Animal, 'id'> = {
         consecutivo: nextConsecutivo,
         numeroIdentificacion: formData.numeroIdentificacion || null,
         nombre: formData.nombre || null,
-        fechaNacimiento: Timestamp.fromDate(new Date(formData.fechaNacimiento)),
+        fechaNacimiento: Timestamp.fromDate(safeBirthDate),
         sexo: formData.sexo,
         esReproductor: formData.sexo === 'MACHO' ? formData.esReproductor : false,
         categoriaId: formData.categoriaId,
@@ -238,7 +233,7 @@ export default function AnimalsManagementPage() {
         colorNombre: selectedColor?.nombre || "N/A",
         hierroId: formData.hierroId || null,
         hierroIniciales: selectedHierro?.iniciales || null,
-        fechaEntrada: Timestamp.fromDate(new Date(formData.fechaEntrada)),
+        fechaEntrada: Timestamp.fromDate(safeEntryDate),
         criadorId: formData.criadorId || null,
         criadorNombre: selectedCriador?.nombreCompleto || null,
         propietarioId: formData.propietarioId,
@@ -260,27 +255,25 @@ export default function AnimalsManagementPage() {
         empresaId
       };
 
-      // Guardar Animal
       await addDoc(collection(db, `empresas/${empresaId}/animales`), payload);
 
-      // Actualizar Métricas de Carga (U.G.G) - Incremento simple por ahora
       const UGG_VAL = 1;
       if (formData.potreroId) {
-        updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/potreros`, formData.potreroId), { cargaActual: increment(UGG_VAL) });
+        await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/potreros`, formData.potreroId), { cargaActual: increment(UGG_VAL) });
       }
       if (formData.loteId) {
-        updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/lotes`, formData.loteId), { cargaActual: increment(UGG_VAL) });
+        await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/lotes`, formData.loteId), { cargaActual: increment(UGG_VAL) });
       }
       if (formData.grupoId) {
-        updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/grupos`, formData.grupoId), { cargaActual: increment(UGG_VAL) });
+        await updateDoc(doc(db, `empresas/${empresaId}/fincas/${formData.fincaId}/grupos`, formData.grupoId), { cargaActual: increment(UGG_VAL) });
       }
 
       toast({ title: "Animal Registrado", description: `El ejemplar #${nextConsecutivo} ha sido ingresado al hato.` });
       setIsCreateOpen(false);
       setFormData(prev => ({ ...prev, numeroIdentificacion: "", nombre: "", esReproductor: false }));
     } catch (err) {
-      console.error(err);
-      toast({ variant: "destructive", title: "Error al registrar", description: "Ocurrió un error inesperado al guardar el animal." });
+      console.error("Error al guardar animal:", err);
+      toast({ variant: "destructive", title: "Error al registrar", description: "Ocurrió un error al procesar las fechas o guardar en la nube." });
     } finally {
       setSaving(false);
     }
@@ -297,7 +290,6 @@ export default function AnimalsManagementPage() {
 
   return (
     <div className="space-y-8 animate-fade-in-up">
-      {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
           <div className="bg-primary/10 p-4 rounded-2xl">
@@ -328,7 +320,6 @@ export default function AnimalsManagementPage() {
         </div>
       </div>
 
-      {/* Stats Summary */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <KPICard title="Total Animales" value={filteredAnimals.length.toString()} icon={<Cow className="text-primary" />} />
         <KPICard title="Hembras" value={filteredAnimals.filter(a => a.sexo === 'HEMBRA').length.toString()} icon={<Activity className="text-secondary" />} />
@@ -336,7 +327,6 @@ export default function AnimalsManagementPage() {
         <KPICard title="Productividad" value="85%" icon={<CheckCircle2 className="text-primary" />} />
       </div>
 
-      {/* Main Table Card */}
       <Card className="border-none shadow-sm overflow-hidden bg-white">
         <DataTableFilterBar 
           searchValue={search} 
@@ -355,7 +345,7 @@ export default function AnimalsManagementPage() {
               <TableRow>
                 <TableHead className="w-16 text-center text-[10px] font-black uppercase py-4">#</TableHead>
                 <TableHead className="text-[10px] font-black uppercase">Chapa / Nombre</TableHead>
-                <TableHead className="text-[10px) font-black uppercase">Categoría / Sexo</TableHead>
+                <TableHead className="text-[10px] font-black uppercase">Categoría / Sexo</TableHead>
                 <TableHead className="text-[10px] font-black uppercase">Hacienda / Lote</TableHead>
                 <TableHead className="text-[10px] font-black uppercase">Ubicación (Potrero)</TableHead>
                 <TableHead className="text-center text-[10px] font-black uppercase">Hierro</TableHead>
@@ -430,7 +420,6 @@ export default function AnimalsManagementPage() {
           </Table>
         </div>
 
-        {/* Mobile View */}
         <div className="grid grid-cols-1 gap-4 md:hidden p-4 bg-muted/5">
           {paginatedAnimals.map(a => (
             <Card key={a.id} className="border shadow-none bg-white">
@@ -487,7 +476,6 @@ export default function AnimalsManagementPage() {
         />
       </Card>
 
-      {/* CREATE MODAL */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <DialogContent className="sm:max-w-[850px] max-h-[95vh] overflow-y-auto">
           <form onSubmit={handleSave}>
@@ -500,7 +488,6 @@ export default function AnimalsManagementPage() {
             </DialogHeader>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 py-6">
-              {/* Columna Izquierda: Básicos y Bio */}
               <div className="lg:col-span-7 space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
@@ -615,7 +602,6 @@ export default function AnimalsManagementPage() {
                 </div>
               </div>
 
-              {/* Columna Derecha: Propietario, Ubicación y Linaje */}
               <div className="lg:col-span-5 space-y-6">
                 <div className="space-y-4">
                   <p className="text-[10px] font-black uppercase text-secondary flex items-center gap-2 border-b pb-1">
@@ -629,8 +615,8 @@ export default function AnimalsManagementPage() {
                           <SelectValue placeholder="Seleccionar dueño..." />
                         </SelectTrigger>
                         <SelectContent className="max-h-48">
-                          {terceros.filter(t => t.activo && ['PROPIETARIO', 'VETERINARIO', 'SOCIO'].includes(t.relacion)).map(t => (
-                            <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>
+                          {terceros.filter(t => t.activo && ['PROPIETARIO', 'VETERINARIO', 'SOCIO', 'ADMINISTRADOR'].includes(t.relacion)).map(t => (
+                            <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto} ({t.relacion})</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -639,11 +625,11 @@ export default function AnimalsManagementPage() {
                       <Label className="text-[9px] font-bold">Criador / Responsable (Opcional)</Label>
                       <Select value={formData.criadorId} onValueChange={v => setFormData({...formData, criadorId: v})}>
                         <SelectTrigger className="h-10">
-                          <SelectValue placeholder="Seleccionar..." />
+                          <SelectValue placeholder="Seleccionar responsable..." />
                         </SelectTrigger>
                         <SelectContent className="max-h-48">
-                          {terceros.filter(t => t.activo && ['VETERINARIO', 'MAYORDOMO', 'EMPLEADO', 'ADMINISTRADOR'].includes(t.relacion)).map(t => (
-                            <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto}</SelectItem>
+                          {terceros.filter(t => t.activo && ['VETERINARIO', 'MAYORDOMO', 'EMPLEADO', 'ADMINISTRADOR', 'PROPIETARIO', 'SOCIO'].includes(t.relacion)).map(t => (
+                            <SelectItem key={t.id} value={t.id!}>{t.nombreCompleto} ({t.relacion})</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
