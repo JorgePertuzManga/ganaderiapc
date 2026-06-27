@@ -7,8 +7,8 @@ import { Finca, FincaConfiguracion } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Edit, Settings, MapPin, Layers, Group as GroupIcon, Users } from "lucide-react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Plus, Edit, Settings, MapPin, Layers, Group as GroupIcon, Users, Loader2 } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -81,7 +81,6 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
       };
       const fincaRef = await addDoc(collection(db, `empresas/${empresaId}/fincas`), fincaData);
       
-      // Inicializar parámetros operativos por defecto
       await setDoc(doc(db, `empresas/${empresaId}/fincas/${fincaRef.id}/configuracion`, "default"), {
         precioLitroLeche: 1000,
         precioKgCarne: 0,
@@ -116,12 +115,12 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
     setConfigFinca(finca); 
     setIsConfigOpen(true); 
     setLoadingConfig(true);
+    setConfigValues(null);
     try {
       const snap = await getDoc(doc(db, `empresas/${empresaId}/fincas/${finca.id}/configuracion`, "default"));
       if (snap.exists()) {
         setConfigValues(snap.data() as FincaConfiguracion);
       } else {
-        // Valores por defecto si no existe
         setConfigValues({
           precioLitroLeche: 1000,
           precioKgCarne: 0,
@@ -202,17 +201,73 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
       <DataTablePagination totalItems={filteredFincas.length} pageSize={pageSize} onPageSizeChange={setPageSize} currentPage={currentPage} onPageChange={setCurrentPage} label="fincas" />
 
       {/* DIALOGS */}
-      <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}><DialogContent><form onSubmit={handleCreate}><DialogHeader><DialogTitle>Nueva Hacienda</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Código (Auto)</Label><Input disabled value={nextCodigo} /><Label>Nombre</Label><Input name="nombre" required /><Label>Propietario</Label><Input name="propietario" required /><Label>NIT</Label><Input name="nit" required /><Label>Fecha Inicio</Label><Input name="fechaInicio" type="date" required /></div><DialogFooter><Button type="submit">Crear</Button></DialogFooter></form></DialogContent></Dialog>
-      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}><DialogContent>{editingFinca && <form onSubmit={handleUpdate}><DialogHeader><DialogTitle>Editar {editingFinca.nombre}</DialogTitle></DialogHeader><div className="grid gap-4 py-4"><Label>Nombre</Label><Input name="nombre" defaultValue={editingFinca.nombre} /><Label>Propietario</Label><Input name="propietario" defaultValue={editingFinca.propietario} /><div className="flex items-center space-x-2"><Checkbox id="activo_finca" name="activo" defaultChecked={editingFinca.activo} /><Label htmlFor="activo_finca">Activo</Label></div></div><DialogFooter><Button type="submit">Actualizar</Button></DialogFooter></form>}</DialogContent></Dialog>
+      <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nueva Hacienda</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreate}>
+            <div className="grid gap-4 py-4">
+              <Label>Código (Auto)</Label>
+              <Input disabled value={nextCodigo} />
+              <Label>Nombre</Label>
+              <Input name="nombre" required />
+              <Label>Propietario</Label>
+              <Input name="propietario" required />
+              <Label>NIT</Label>
+              <Input name="nit" required />
+              <Label>Fecha Inicio</Label>
+              <Input name="fechaInicio" type="date" required />
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={saving}>
+                {saving ? "Creando..." : "Crear"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar Hacienda</DialogTitle>
+          </DialogHeader>
+          {editingFinca ? (
+            <form onSubmit={handleUpdate}>
+              <div className="grid gap-4 py-4">
+                <Label>Nombre</Label>
+                <Input name="nombre" defaultValue={editingFinca.nombre} />
+                <Label>Propietario</Label>
+                <Input name="propietario" defaultValue={editingFinca.propietario} />
+                <div className="flex items-center space-x-2">
+                  <Checkbox id="activo_finca" name="activo" defaultChecked={editingFinca.activo} />
+                  <Label htmlFor="activo_finca">Activo</Label>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={saving}>
+                  {saving ? "Actualizando..." : "Actualizar"}
+                </Button>
+              </DialogFooter>
+            </form>
+          ) : (
+            <div className="flex justify-center p-8"><Loader2 className="animate-spin text-primary" /></div>
+          )}
+        </DialogContent>
+      </Dialog>
       
       <Dialog open={isConfigOpen} onOpenChange={setIsConfigOpen}>
         <DialogContent className="sm:max-w-[500px]">
-          {configValues && (
+          <DialogHeader>
+            <DialogTitle>Configuración Operativa: {configFinca?.nombre || "Hacienda"}</DialogTitle>
+            <DialogDescription>Ajusta los parámetros financieros y reproductivos locales de esta hacienda.</DialogDescription>
+          </DialogHeader>
+          
+          {loadingConfig ? (
+            <div className="flex justify-center p-12"><Loader2 className="animate-spin w-8 h-8 text-primary" /></div>
+          ) : configValues ? (
             <form onSubmit={handleUpdateConfig}>
-              <DialogHeader>
-                <DialogTitle>Configuración Operativa: {configFinca?.nombre}</DialogTitle>
-                <DialogDescription>Ajusta los parámetros financieros y reproductivos locales de esta hacienda.</DialogDescription>
-              </DialogHeader>
               <div className="grid gap-6 py-6">
                 <div className="space-y-4">
                   <Label className="text-xs font-bold uppercase text-accent">Parámetros de Producción</Label>
@@ -263,6 +318,8 @@ export function FincasTab({ empresaId, fincas, isReadOnly, maxFincas }: FincasTa
                 </Button>
               </DialogFooter>
             </form>
+          ) : (
+            <div className="text-center p-8 text-muted-foreground italic">No se pudo cargar la configuración.</div>
           )}
         </DialogContent>
       </Dialog>
